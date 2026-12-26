@@ -1,5 +1,7 @@
 package com.itexpert120.yomu.feature.reader
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
@@ -12,14 +14,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +47,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetBottomInset
@@ -59,20 +59,17 @@ import com.itexpert120.yomu.core.designsystem.YomuTextField
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
+import com.itexpert120.yomu.core.designsystem.yomuContentSwap
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
 import com.itexpert120.yomu.core.model.CustomReaderTheme
 import com.itexpert120.yomu.core.model.ReaderSettings
-import com.itexpert120.yomu.core.model.ReaderThemeMode
 
 /**
- * Reading settings: one sheet, ordered by how often each thing is reached for —
- * 1. the page theme, the font (with "Get fonts" at the end of the row) and the text size;
- * 2. the page: layout, alignment, line spacing, margins, paragraph spacing;
- * 3. light: brightness (or the system's) and extra dim;
- * 4. what shows on the page: the footer and its items, keep-on, scrollbar, immersive;
- * then the way back to the Reading defaults. Chapter moves live in the menu's own panel. The title
- * row stays put while the settings scroll under it.
+ * The Display sheet: the shared [ReaderDisplayMenu] with the reader's own light controls. Its first
+ * level is text size, page layout, brightness and the page theme; "Customise" is a second page of the
+ * same sheet, with a way back, for fonts, spacing, page turns and the screen. The title row stays put
+ * while the page scrolls under it.
  */
 @Composable
 internal fun ReaderControlsSheet(
@@ -126,159 +123,129 @@ internal fun ReaderControlsSheetContent(
     onCommitBrightness: (Float) -> Unit,
     onPreviewDim: (Float) -> Unit,
     onCommitDim: (Float) -> Unit,
+    // Previews open a second-level page.
+    initialPage: ReaderDisplayPage = ReaderDisplayPage.Main,
 ) {
     val s = state.experience.settings
     val gutter = YomuTheme.space.lg
-    val scroll = rememberScrollState()
+    var page by rememberSaveable { mutableStateOf(initialPage) }
+    val parent = page.parent
+    BackHandler(enabled = parent != null) { if (parent != null) page = parent }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .readerSheetHeight(fraction = 0.7f, fill = false),
+            .readerSheetHeight(fraction = 0.75f, fill = false),
     ) {
-        YomuSheetHeader(title = "Reading settings", onClose = dismiss, modifier = Modifier.padding(horizontal = gutter))
-        Column(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .yomuScrollEdgeRule(top = scroll.canScrollBackward)
-                .verticalScroll(scroll)
-                // Custom theme's palettes come and go; the sheet's height follows on the spring.
-                .animateContentSize(if (yomuAnimationsEnabled()) MaterialTheme.motionScheme.defaultSpatialSpec() else snap())
-                .padding(top = YomuTheme.space.sm, bottom = YomuTheme.space.xs + LocalYomuSheetBottomInset.current),
-        ) {
-            Gutter {
-                ReaderThemeRow(s, onUpdateSettings, compact = true)
-                if (s.theme == ReaderThemeMode.Custom) {
-                    ReaderCustomThemes(
-                        settings = s,
-                        customThemes = state.customThemes,
-                        onOpenCustomTheme = onOpenCustomTheme,
-                        onApplyCustomTheme = onApplyCustomTheme,
-                        modifier = Modifier.padding(top = YomuTheme.space.sm),
-                    )
+        YomuSheetHeader(
+            title = page.title,
+            onClose = dismiss,
+            leading = if (parent == null) {
+                null
+            } else {
+                {
+                    IconButton(onClick = { page = parent }, shapes = IconButtonDefaults.shapes()) {
+                        Icon(StackIcons.ArrowBack, contentDescription = "Back")
+                    }
                 }
-            }
-            ReaderFontPicker(
-                settings = s,
-                onUpdateSettings = onUpdateSettings,
-                customFonts = state.installedFonts,
-                onGetFonts = onOpenFontLibrary,
-                gutter = gutter,
-                modifier = Modifier.padding(top = YomuTheme.space.md, bottom = YomuTheme.space.xxs),
-            )
-            Gutter { ReaderFontSizeLine(s, onUpdateSettings) }
-
-            SheetSection("Page")
-            Gutter {
-                ReaderLayoutLine(s, onUpdateSettings)
-                ReaderAlignmentLine(s, onUpdateSettings)
-                ReaderSpacingLines(s, onUpdateSettings)
-            }
-
-            SheetSection("Light")
-            Gutter {
-                BrightnessLine(s, onUpdateSettings, onPreviewBrightness, onCommitBrightness)
-                ExtraDimLine(s.dimLevel, onPreviewDim, onCommitDim)
-            }
-
-            SheetSection("On the page")
-            Gutter { ReaderChromeToggles(settings = s, onUpdateSettings = onUpdateSettings, compact = true) }
-
-            // Drop this book's overrides and follow the Reading defaults again.
-            Box(
+            },
+            modifier = Modifier.padding(horizontal = gutter),
+        )
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = { yomuContentSwap(forward = targetState.ordinal > initialState.ordinal) },
+            label = "displayPage",
+            modifier = Modifier.weight(1f, fill = false),
+        ) { shown ->
+            val scroll = rememberScrollState()
+            Column(
                 modifier = Modifier
-                    .padding(start = gutter - 12.dp, top = YomuTheme.space.sm)
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .yomuPressable(onClick = onResetSettings, shape = RoundedCornerShape(22.dp))
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.CenterStart,
+                    .fillMaxWidth()
+                    .yomuScrollEdgeRule(top = scroll.canScrollBackward)
+                    .verticalScroll(scroll)
+                    // Custom theme's palettes come and go; the sheet's height follows on the spring.
+                    .animateContentSize(if (yomuAnimationsEnabled()) MaterialTheme.motionScheme.defaultSpatialSpec() else snap())
+                    .padding(top = YomuTheme.space.sm, bottom = YomuTheme.space.xs + LocalYomuSheetBottomInset.current),
             ) {
-                Text(
-                    text = "Reset this book to the reading defaults",
-                    color = YomuTheme.stack.muted,
-                    style = StackType.Label.copy(fontSize = 14.sp),
+                ReaderDisplayMenu(
+                    page = shown,
+                    onOpenPage = { page = it },
+                    settings = s,
+                    onUpdateSettings = onUpdateSettings,
+                    customThemes = state.customThemes,
+                    customFonts = state.installedFonts,
+                    onOpenCustomTheme = onOpenCustomTheme,
+                    onApplyCustomTheme = onApplyCustomTheme,
+                    onGetFonts = onOpenFontLibrary,
+                    gutter = gutter,
+                    brightness = { BrightnessControl(s, onUpdateSettings, onPreviewBrightness, onCommitBrightness) },
+                    brightnessAuto = { BrightnessAutoButton(s, onUpdateSettings) },
+                    extraDim = { ExtraDimControl(s.dimLevel, onPreviewDim, onCommitDim) },
+                    onReset = onResetSettings,
                 )
             }
         }
     }
 }
 
+/** Brightness: a thick bar between a dim and a bright sun. Moving it takes over from the system. */
 @Composable
-private fun Gutter(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = YomuTheme.space.lg), content = content)
-}
-
-/** A group's label inside the sheet: Stack's 13/600 muted, with room above it. */
-@Composable
-private fun SheetSection(title: String) {
-    ReaderSectionLabel(
-        text = title,
-        modifier = Modifier.padding(start = YomuTheme.space.lg, end = YomuTheme.space.lg, top = YomuTheme.space.lg, bottom = 2.dp),
-    )
-}
-
-/**
- * Brightness: the slider, or "Follows the system" while "Auto" is on — both in the one line, so
- * switching never moves the rest of the sheet.
- */
-@Composable
-private fun BrightnessLine(
+private fun BrightnessControl(
     s: ReaderSettings,
     onUpdateSettings: (ReaderSettings) -> Unit,
     onPreviewBrightness: (Float) -> Unit,
     onCommitBrightness: (Float) -> Unit,
 ) {
     val stack = YomuTheme.stack
-    ReaderSettingLine("Brightness") {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (s.useSystemBrightness) {
-                Text("Follows the system", color = stack.muted, style = StackType.BodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else {
-                ReaderChromeSlider(
-                    fraction = s.brightness,
-                    onSeek = onCommitBrightness,
-                    onDrag = onPreviewBrightness,
-                    fill = stack.ink,
-                    track = stack.track,
-                    contentDescription = "Brightness",
-                    stateDescription = s.brightness.asPercent(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-        ReaderChip(
-            label = "Auto",
-            selected = s.useSystemBrightness,
-            onClick = { onUpdateSettings(s.copy(useSystemBrightness = !s.useSystemBrightness)) },
-            showCheck = true,
-            modifier = Modifier.semantics { contentDescription = "Use system brightness" },
+    val auto = s.useSystemBrightness
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(StackIcons.LightMode, contentDescription = null, tint = stack.muted, modifier = Modifier.size(16.dp))
+        ReaderChromeSlider(
+            fraction = s.brightness,
+            onSeek = {
+                if (auto) {
+                    onUpdateSettings(s.copy(useSystemBrightness = false, brightness = it))
+                } else {
+                    onCommitBrightness(it)
+                }
+            },
+            onDrag = onPreviewBrightness,
+            fill = if (auto) stack.faint.copy(alpha = 0.45f) else stack.ink,
+            track = stack.track,
+            look = ReaderSliderLook.Bar,
+            contentDescription = "Brightness",
+            stateDescription = if (auto) "Follows the system" else s.brightness.asPercent(),
+            modifier = Modifier.weight(1f),
         )
+        Icon(StackIcons.LightMode, contentDescription = null, tint = stack.muted, modifier = Modifier.size(24.dp))
     }
 }
 
-/** Extra dim below the device's lowest brightness: a slider and its level ("Off" at none). */
+/** The button beside the text size: brightness follows the system while it is on. */
 @Composable
-private fun ExtraDimLine(level: Float, onPreviewDim: (Float) -> Unit, onCommitDim: (Float) -> Unit) {
-    val stack = YomuTheme.stack
-    ReaderSettingLine("Extra dim") {
-        ReaderChromeSlider(
-            fraction = level,
-            onSeek = onCommitDim,
-            onDrag = onPreviewDim,
-            fill = stack.ink,
-            track = stack.track,
-            contentDescription = "Extra dim",
-            stateDescription = if (level > 0f) level.asPercent() else "Off",
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = if (level > 0f) level.asPercent() else "Off",
-            color = if (level > 0f) stack.ink else stack.muted,
-            style = ReaderFigures.copy(fontSize = 13.sp),
-            maxLines = 1,
-            modifier = Modifier.width(40.dp),
-        )
-    }
+private fun BrightnessAutoButton(s: ReaderSettings, onUpdateSettings: (ReaderSettings) -> Unit) {
+    ReaderRoundButton(
+        icon = if (s.useSystemBrightness) StackIcons.BrightnessAuto else StackIcons.LightMode,
+        description = "Automatic brightness",
+        onClick = { onUpdateSettings(s.copy(useSystemBrightness = !s.useSystemBrightness)) },
+        state = if (s.useSystemBrightness) "On" else "Off",
+        role = Role.Switch,
+    )
+}
+
+/** Extra dim below the device's lowest brightness; "Off" at none. */
+@Composable
+private fun ExtraDimControl(level: Float, onPreviewDim: (Float) -> Unit, onCommitDim: (Float) -> Unit) {
+    ReaderSliderRow(
+        label = "Extra dim",
+        value = if (level > 0f) level.asPercent() else "Off",
+        fraction = level,
+        onSeek = onCommitDim,
+        onDrag = onPreviewDim,
+    )
 }
 
 /** A saved page theme: an "Aa" disc in its colours and its name, with an optional delete. */

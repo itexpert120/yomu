@@ -298,6 +298,7 @@ private fun SearchNoResultsDarkPreview() = YomuDesignTheme(themeMode = YomuTheme
 private fun ReadingSettingsSample(
     theme: ReaderThemeMode = ReaderThemeMode.Light,
     settings: ReaderSettings = SampleSettings.copy(theme = theme, useSystemBrightness = false, brightness = 0.6f, dimLevel = 0.2f, lineHeight = 1.7f),
+    page: ReaderDisplayPage = ReaderDisplayPage.Main,
 ) = PreviewSheet(gutter = false) {
     ReaderControlsSheetContent(
         state = ReaderUiState(
@@ -318,8 +319,13 @@ private fun ReadingSettingsSample(
         onCommitBrightness = {},
         onPreviewDim = {},
         onCommitDim = {},
+        initialPage = page,
     )
 }
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun DisplayCustomisePagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReadingSettingsSample(page = ReaderDisplayPage.Customise) }
 
 // As it opens on a phone (capped, scrolling under its title).
 @Preview(widthDp = 390, heightDp = 844)
