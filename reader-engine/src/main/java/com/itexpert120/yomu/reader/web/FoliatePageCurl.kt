@@ -319,6 +319,9 @@ internal class FoliatePageCurl(
         private var lastPy = 0f
         private var dragSpeed = 0f
         private var finished = false
+
+        // Put back: the page is on its way back under the overlay.
+        private var returning = false
         private val startedAt = SystemClock.uptimeMillis()
 
         init {
@@ -365,9 +368,9 @@ internal class FoliatePageCurl(
             // The page reports `jumped` once the new page has painted; one more frame for it to be
             // on screen.
             webView.postOnAnimation {
-                if (turn !== this) return@postOnAnimation
+                if (turn !== this || returning) return@postOnAnimation
                 withSnapshot(freshFor = 0L) { shot ->
-                    if (turn !== this || shot == null) return@withSnapshot
+                    if (turn !== this || returning || shot == null) return@withSnapshot
                     // The WebView puts a page on screen some frames after the page has drawn it, more
                     // when it brings a large picture: a snapshot taken before that is still the page
                     // the turn left, and the curl ended on it before the live page showed. The page
@@ -523,9 +526,30 @@ internal class FoliatePageCurl(
             whenJumped { moved ->
                 if (!moved || committed) return@whenJumped reveal(committed && moved)
                 // Back where the turn began: undo the jump under the overlay first.
+                returning = true
                 val id = nextJumpId++
-                jumpWaiters[id] = { reveal(false) }
+                jumpWaiters[id] = { revealWhenBack(SystemClock.uptimeMillis()) }
                 jump(-dir, id)
+            }
+        }
+
+        /**
+         * Takes the overlay off once the window shows the page the turn began on again. The WebView
+         * puts it there some frames after the jump reports done, and until then the page the turn
+         * had gone to would flash.
+         */
+        private fun revealWhenBack(since: Long) {
+            if (!webView.isAttachedToWindow) return reveal(false)
+            webView.postOnAnimation {
+                if (turn !== this) return@postOnAnimation
+                withSnapshot(freshFor = 0L) { now ->
+                    if (turn !== this) return@withSnapshot
+                    if (now != null && !samePage(now, shot) && SystemClock.uptimeMillis() - since < STALE_TARGET_MS) {
+                        revealWhenBack(since)
+                    } else {
+                        reveal(false)
+                    }
+                }
             }
         }
 
@@ -646,11 +670,11 @@ internal class FoliatePageCurl(
                     val leftward = dx < 0
                     val dir = if (leftward != rtl) 1 else -1
                     log("curl-drag dx=$dx downX=$downX x=${event.x} rtl=$rtl spread=$spread dir=$dir")
-                    val startX = downX + offX
-                    val startY = downY + offY
                     withSnapshot(freshFor = DRAG_SNAPSHOT_MAX_AGE_MS) { shot ->
                         if (!dragging || shot == null || turn != null || !active) return@withSnapshot
-                        val t = Turn(dir, shot, byTap = false, startX = startX, startY = startY)
+                        // Held from where the finger is now, so the page lifts from flat instead of
+                        // jumping by what the finger moved before the turn could start.
+                        val t = Turn(dir, shot, byTap = false, startX = lastX + offX, startY = lastY + offY)
                         turn = t
                         dragTurn = t
                         t.start()

@@ -5,6 +5,8 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
+import kotlin.math.tanh
 
 /**
  * The shape of a page curl, in the curl's own ("canonical") coordinates: the turning leaf is hinged
@@ -48,7 +50,17 @@ internal data class CurlShape(
         val ramp = leafWidth * RADIUS_RAMP_FRACTION
         val lifted = (distance / ramp).coerceIn(0f, 1f)
         val landing = (hypot(pointX - turnedX, pointY - cornerY) / ramp).coerceIn(0f, 1f)
-        max * smooth(lifted) * smooth(landing)
+        min(max * smooth(lifted) * smooth(landing), spineRoom())
+    }
+
+    /**
+     * The widest roll that leaves the spine lying flat: the fold's axis is half the travel and half
+     * the roll back from the free-edge point, and must not get past either end of the hinge.
+     */
+    private fun spineRoom(): Float {
+        val toTop = (cornerX - hinge) * normalX + cornerY * normalY
+        val toBottom = (cornerX - hinge) * normalX + (cornerY - height) * normalY
+        return ((2 * min(toTop, toBottom) - distance) / PI.toFloat()).coerceAtLeast(0f)
     }
 
     /**
@@ -116,32 +128,36 @@ internal class CurlGrip(
             1f - (x - startX) / span
         }.coerceIn(-0.05f, 1.05f)
         val px = cornerX + (turnedX - cornerX) * t
-        val py = cornerY + (y - startY) * tilt
-        return constrain(px, py)
+        // The finger's height eases into what the bound paper allows, rather than hitting it.
+        val cx = px.coerceIn(hinge - leafWidth, hinge + leafWidth)
+        val (low, high) = heightRange(cx)
+        val wanted = (y - startY) * tilt
+        val room = (if (wanted < 0) cornerY - low else high - cornerY) * HEADROOM
+        val rise = if (room > 0f) room * tanh(wanted / room) else 0f
+        return constrain(cx, cornerY + rise)
     }
 
     /**
-     * Keeps the paper whole: the point can't get further from the hinge than the paper reaches —
-     * the leaf's width from the hinge at its own height, and the diagonal from the far corner.
+     * Keeps the paper whole and bound: the point stays no further from either end of the spine than
+     * the paper between them reaches, so the fold never crosses the spine and slices the page.
      */
     fun constrain(px: Float, py: Float): Pair<Float, Float> {
-        var x = px
-        var y = py
-        val near = hypot(x - hinge, y - cornerY)
-        if (near > leafWidth) {
-            x = hinge + (x - hinge) * leafWidth / near
-            y = cornerY + (y - cornerY) * leafWidth / near
+        val x = px.coerceIn(hinge - leafWidth, hinge + leafWidth)
+        val (low, high) = heightRange(x)
+        return x to py.coerceIn(low, high)
+    }
+
+    /** The heights the free-edge point can be at, carried to [x]. */
+    private fun heightRange(x: Float): Pair<Float, Float> {
+        val across = x - hinge
+        fun reach(spineY: Float): Float {
+            val length = hypot(leafWidth, cornerY - spineY)
+            return sqrt((length * length - across * across).coerceAtLeast(0f))
         }
-        if (cornerY == 0f || cornerY == height) {
-            val farY = height - cornerY
-            val diagonal = hypot(leafWidth, height)
-            val far = hypot(x - hinge, y - farY)
-            if (far > diagonal) {
-                x = hinge + (x - hinge) * diagonal / far
-                y = farY + (y - farY) * diagonal / far
-            }
-        }
-        return x to y.coerceIn(-height * 0.25f, height * 1.25f)
+        val low = height - reach(height)
+        val high = reach(0f)
+        // Rounding can cross the two where they meet, at the rests.
+        return min(low, cornerY) to max(high, cornerY)
     }
 
     /** The rest positions: flat ([commit] false) and turned over ([commit] true). */
@@ -168,6 +184,8 @@ internal class CurlGrip(
 
         const val COMMIT_SHARE = 0.33f
         const val FLING_FACTOR = 3f
+        /** How much of the height the paper allows a drag uses, leaving the roll room. */
+        const val HEADROOM = 0.9f
         private const val MIN_SPAN = 48f
     }
 }

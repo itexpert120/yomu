@@ -51,6 +51,25 @@ class PageCurlGeometryTest {
     }
 
     @Test
+    fun theFoldNeverCrossesTheSpine() {
+        for ((leaf, tall) in listOf(2560f to 1600f, w to h, 1080f to 2340f)) {
+            for (grab in listOf(0.05f, 0.5f, 0.6f, 0.95f)) {
+                val grip = CurlGrip(0f, leaf, tall, startX = leaf * 0.9f, startY = tall * grab, fromTurned = false)
+                for (i in 0..40) {
+                    for (j in 0..40) {
+                        val (x, y) = grip.point(leaf * i / 40, tall * (j / 30f - 0.15f))
+                        val s = CurlShape(0f, leaf, tall, grip.cornerX, grip.cornerY, x, y)
+                        for (spineY in listOf(0f, tall)) {
+                            val past = -s.axisX * s.normalX + (spineY - s.axisY) * s.normalY
+                            assertTrue("spine lifted by $past px", past <= 1f)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun releaseCommitsByDistanceOrFling() {
         val grip = CurlGrip(0f, w, h, startX = 900f, startY = 700f, fromTurned = false)
         assertFalse(grip.commits(pointX = 900f, velocityX = 0f, minFling = 100f))
