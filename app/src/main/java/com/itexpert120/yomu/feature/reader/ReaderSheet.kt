@@ -67,9 +67,9 @@ import com.itexpert120.yomu.core.model.ReaderSettings
 
 /**
  * The Display sheet: the shared [ReaderDisplayMenu] with the reader's own light controls. Its first
- * level is text size, brightness, page theme and font; "Customise" leads to layout and spacing, and on
- * to the footer and to page turns and screen, each a page of the same sheet with a way back. The title
- * row stays put while the page scrolls under it.
+ * level is text size, page layout, brightness and the page theme; "Customise" is a second page of the
+ * same sheet, with a way back, for fonts, spacing, page turns and the screen. The title row stays put
+ * while the page scrolls under it.
  */
 @Composable
 internal fun ReaderControlsSheet(
@@ -178,6 +178,7 @@ internal fun ReaderControlsSheetContent(
                     onGetFonts = onOpenFontLibrary,
                     gutter = gutter,
                     brightness = { BrightnessControl(s, onUpdateSettings, onPreviewBrightness, onCommitBrightness) },
+                    brightnessAuto = { BrightnessAutoButton(s, onUpdateSettings) },
                     extraDim = { ExtraDimControl(s.dimLevel, onPreviewDim, onCommitDim) },
                     onReset = onResetSettings,
                 )
@@ -186,10 +187,7 @@ internal fun ReaderControlsSheetContent(
     }
 }
 
-/**
- * Brightness between a dim and a bright sun. "Auto" follows the system and greys the slider; moving
- * the slider takes over from it.
- */
+/** Brightness: a thick bar between a dim and a bright sun. Moving it takes over from the system. */
 @Composable
 private fun BrightnessControl(
     s: ReaderSettings,
@@ -202,9 +200,9 @@ private fun BrightnessControl(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(StackIcons.BrightnessLow, contentDescription = null, tint = stack.muted, modifier = Modifier.size(20.dp))
+        Icon(StackIcons.LightMode, contentDescription = null, tint = stack.muted, modifier = Modifier.size(16.dp))
         ReaderChromeSlider(
             fraction = s.brightness,
             onSeek = {
@@ -215,30 +213,39 @@ private fun BrightnessControl(
                 }
             },
             onDrag = onPreviewBrightness,
-            fill = if (auto) stack.track else stack.ink,
-            track = if (auto) stack.rule else stack.track,
+            fill = if (auto) stack.faint.copy(alpha = 0.45f) else stack.ink,
+            track = stack.track,
+            look = ReaderSliderLook.Bar,
             contentDescription = "Brightness",
             stateDescription = if (auto) "Follows the system" else s.brightness.asPercent(),
             modifier = Modifier.weight(1f),
         )
-        Icon(StackIcons.BrightnessHigh, contentDescription = null, tint = stack.muted, modifier = Modifier.size(24.dp))
-        ReaderAutoToggle(on = auto, description = "Use system brightness") { onUpdateSettings(s.copy(useSystemBrightness = it)) }
+        Icon(StackIcons.LightMode, contentDescription = null, tint = stack.muted, modifier = Modifier.size(24.dp))
     }
 }
 
-/** Extra dim below the device's lowest brightness: a slider and its level ("Off" at none). */
+/** The button beside the text size: brightness follows the system while it is on. */
+@Composable
+private fun BrightnessAutoButton(s: ReaderSettings, onUpdateSettings: (ReaderSettings) -> Unit) {
+    ReaderRoundButton(
+        icon = if (s.useSystemBrightness) StackIcons.BrightnessAuto else StackIcons.LightMode,
+        description = "Automatic brightness",
+        onClick = { onUpdateSettings(s.copy(useSystemBrightness = !s.useSystemBrightness)) },
+        state = if (s.useSystemBrightness) "On" else "Off",
+        role = Role.Switch,
+    )
+}
+
+/** Extra dim below the device's lowest brightness; "Off" at none. */
 @Composable
 private fun ExtraDimControl(level: Float, onPreviewDim: (Float) -> Unit, onCommitDim: (Float) -> Unit) {
-    val text = if (level > 0f) level.asPercent() else "Off"
     ReaderSliderRow(
         label = "Extra dim",
+        value = if (level > 0f) level.asPercent() else "Off",
         fraction = level,
         onSeek = onCommitDim,
         onDrag = onPreviewDim,
-        stateDescription = text,
-    ) {
-        Text(text = text, color = YomuTheme.stack.muted, style = StackType.Value)
-    }
+    )
 }
 
 /** A saved page theme: an "Aa" disc in its colours and its name, with an optional delete. */

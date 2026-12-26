@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.feature.reader
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +20,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -35,11 +37,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -134,6 +140,9 @@ internal fun ReaderRule(modifier: Modifier = Modifier, color: Color = YomuTheme.
     Box(modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
+/** How [ReaderChromeSlider] draws: Stack's bar handle, a round knob, or a thick filled bar. */
+internal enum class ReaderSliderLook { Handle, Knob, Bar }
+
 /**
  * Stack's slider in explicit colours (4dp track, ink fill, 6×24 handle), for chrome drawn in the
  * page's colours. The drag position is held here and read only while drawing; [onDrag] reports it
@@ -151,6 +160,7 @@ internal fun ReaderChromeSlider(
     enabled: Boolean = true,
     onDrag: ((Float) -> Unit)? = null,
     onDragEnd: (() -> Unit)? = null,
+    look: ReaderSliderLook = ReaderSliderLook.Handle,
 ) {
     val currentOnSeek by rememberUpdatedState(onSeek)
     val currentOnDrag by rememberUpdatedState(onDrag)
@@ -161,6 +171,8 @@ internal fun ReaderChromeSlider(
     fun fractionAt(x: Float, width: Int) = (if (rtl) 1f - x / width else x / width).coerceIn(0f, 1f)
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(fraction) }
+    // The bar swells under the finger.
+    val held = animateFloatAsState(if (dragging) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "sliderHeld")
     val shown = { if (dragging) dragFraction else fraction.coerceIn(0f, 1f) }
     Box(
         modifier = modifier
@@ -213,6 +225,14 @@ internal fun ReaderChromeSlider(
                 },
             )
             .drawBehind {
+                if (look == ReaderSliderLook.Bar) {
+                    drawBar(shown(), rtl, (10f + 6f * held.value).dp.toPx(), fill, track)
+                    return@drawBehind
+                }
+                if (look == ReaderSliderLook.Knob) {
+                    drawKnob(shown(), rtl, fill, track)
+                    return@drawBehind
+                }
                 val trackHeight = 4.dp.toPx()
                 val handleWidth = 6.dp.toPx()
                 val handleHeight = 24.dp.toPx()
@@ -230,6 +250,33 @@ internal fun ReaderChromeSlider(
                 )
             },
     )
+}
+
+/** A capsule filled from its start, with no handle; the fill is cut by the capsule's own ends. */
+private fun DrawScope.drawBar(fraction: Float, rtl: Boolean, height: Float, fill: Color, track: Color) {
+    val top = (size.height - height) / 2
+    val capsule = Path().apply { addRoundRect(RoundRect(0f, top, size.width, top + height, CornerRadius(height / 2))) }
+    val filled = size.width * fraction
+    clipPath(capsule) {
+        drawRect(track, Offset(0f, top), Size(size.width, height))
+        drawRect(fill, Offset(if (rtl) size.width - filled else 0f, top), Size(filled, height))
+    }
+}
+
+/** A thin track and a white knob that stays inside its ends. */
+private fun DrawScope.drawKnob(fraction: Float, rtl: Boolean, fill: Color, track: Color) {
+    val height = 4.dp.toPx()
+    val radius = 12.dp.toPx()
+    val y = size.height / 2
+    val along = radius + (size.width - radius * 2) * fraction
+    val x = if (rtl) size.width - along else along
+    val round = CornerRadius(height / 2)
+    drawRoundRect(track, Offset(0f, y - height / 2), Size(size.width, height), round)
+    drawRoundRect(fill, Offset(if (rtl) x else 0f, y - height / 2), Size(along, height), round)
+    // A soft static shadow: two rings, so it costs no blur.
+    drawCircle(Color.Black, radius + 1.5.dp.toPx(), Offset(x, y + 1.dp.toPx()), alpha = 0.05f)
+    drawCircle(Color.Black, radius + 0.5.dp.toPx(), Offset(x, y + 0.5.dp.toPx()), alpha = 0.12f)
+    drawCircle(Color.White, radius, Offset(x, y))
 }
 
 /** A 2dp indeterminate line — Stack's only loading indicator besides skeletons. */

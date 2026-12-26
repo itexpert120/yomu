@@ -2,6 +2,7 @@ package com.itexpert120.yomu.feature.reader
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -121,7 +122,7 @@ internal fun ReaderDefaultsScreen(
     var page by rememberSaveable { mutableStateOf(ReaderDisplayPage.Main) }
     val up = { page = page.parent ?: page }
     BackHandler(enabled = page.parent != null, onBack = up)
-    // The same menu as the in-reader Display sheet. It pads itself, so the font names scroll edge to edge.
+    // The same menu as the in-reader Display sheet. It pads itself.
     val controls: @Composable ColumnScope.(Dp) -> Unit = { gutter ->
         // In the tablet pane there is no top row to carry the way back.
         if (onBack == null && page.parent != null) {
@@ -155,7 +156,7 @@ internal fun ReaderDefaultsScreen(
             }
             if (sideBySide) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                    DefaultsColumn(gutter = gutter, endGutter = 24.dp, modifier = Modifier.weight(1f)) {
+                    DefaultsColumn(page = page, gutter = gutter, endGutter = 24.dp, modifier = Modifier.weight(1f)) {
                         if (onBack == null) PaneTitle()
                         Explainer()
                         controls(gutter)
@@ -174,7 +175,7 @@ internal fun ReaderDefaultsScreen(
                     }
                 }
             } else {
-                DefaultsColumn(gutter = gutter, endGutter = gutter, modifier = Modifier.weight(1f)) {
+                DefaultsColumn(page = page, gutter = gutter, endGutter = gutter, modifier = Modifier.weight(1f)) {
                     if (onBack == null) PaneTitle()
                     Explainer()
                     ReaderDefaultsPreview(settings = settings, modifier = Modifier.padding(top = 14.dp))
@@ -187,16 +188,19 @@ internal fun ReaderDefaultsScreen(
 
 @Composable
 private fun DefaultsColumn(
+    page: ReaderDisplayPage,
     gutter: Dp,
     endGutter: Dp,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Each page of the menu starts at its top.
+    val scroll = remember(page) { ScrollState(0) }
     Column(
         modifier = modifier
             .fillMaxHeight()
             .imePadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(start = gutter, end = endGutter)
             .widthIn(max = YomuReadableMaxWidth)
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom))
@@ -274,7 +278,7 @@ internal fun ReaderDefaultsPreview(
 }
 
 @Composable
-private fun rememberReadingFontFamily(settings: ReaderSettings): FontFamily? {
+internal fun rememberReadingFontFamily(settings: ReaderSettings): FontFamily? {
     val assets = LocalContext.current.assets
     val custom = settings.customFont
     return remember(settings.font, custom?.regularPath) {

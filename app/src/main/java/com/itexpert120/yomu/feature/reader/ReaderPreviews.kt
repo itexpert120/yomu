@@ -335,14 +335,6 @@ private fun ReadingSettingsSample(
 @Composable
 private fun DisplayCustomisePagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReadingSettingsSample(page = ReaderDisplayPage.Customise) }
 
-@Preview(widthDp = 390, heightDp = 844)
-@Composable
-private fun DisplayFooterPagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { ReadingSettingsSample(page = ReaderDisplayPage.Footer) }
-
-@Preview(widthDp = 390, heightDp = 844)
-@Composable
-private fun DisplayScreenPagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReadingSettingsSample(page = ReaderDisplayPage.Screen) }
-
 // As it opens on a phone (capped, scrolling under its title).
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
