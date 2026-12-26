@@ -245,8 +245,8 @@ private fun StackCheckbox(membership: Membership) {
 }
 
 /**
- * Shelves: every library tab — All, the status tabs, then "Your collections" — to show or hide with
- * a switch and to reorder by dragging a row's handle (within its group; All stays first). Tapping a
+ * Shelves: every library tab — Default, the status tabs, then "Your collections" — to show or hide with
+ * a switch and to reorder by dragging a row's handle (within its group; Default stays first). Tapping a
  * collection's name renames or deletes it, and the last row adds a new one.
  */
 @Composable
@@ -345,12 +345,12 @@ private fun ShelfRows(
     var rowHeight by remember { mutableIntStateOf(0) }
 
     fun groupOf(key: String) = when {
-        key == LibraryTabKeys.ALL -> 0
+        key == LibraryTabKeys.DEFAULT -> 0
         LibraryTabKeys.collectionId(key) == null -> 1
         else -> 2
     }
 
-    fun movable(key: String) = key != LibraryTabKeys.ALL
+    fun movable(key: String) = key != LibraryTabKeys.DEFAULT
 
     // Moves [key] one place (when its neighbour is in the same group); returns whether it moved.
     fun step(key: String, down: Boolean): Boolean {

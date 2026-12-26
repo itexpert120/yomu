@@ -3,6 +3,7 @@ package com.itexpert120.yomu.data.collections
 import com.itexpert120.yomu.core.model.Book
 import com.itexpert120.yomu.core.model.BookCollection
 import com.itexpert120.yomu.core.model.BookId
+import com.itexpert120.yomu.core.model.LibraryPreferences
 import com.itexpert120.yomu.core.model.ManualStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,9 +28,10 @@ class CatalogTest {
 
     @Test
     fun tabCountsFollowShelfStatusAndCollections() {
-        val tabs = catalog(unread, reading, finished, dropped).tabs(emptyList(), emptySet(), LibraryTabKeys.ALL)
+        val tabs = catalog(unread, reading, finished, dropped).tabs(emptyList(), emptySet(), LibraryTabKeys.DEFAULT)
         val counts = tabs.all.associate { it.key to it.count }
-        assertEquals(4, counts[LibraryTabKeys.ALL])
+        // unread and finished are in no collection.
+        assertEquals(2, counts[LibraryTabKeys.DEFAULT])
         assertEquals(1, counts[LibraryTabKeys.READING])
         assertEquals(1, counts[LibraryTabKeys.TO_READ])
         // The dropped book is at 100% but its manual status wins.
@@ -44,7 +46,7 @@ class CatalogTest {
 
     @Test
     fun optionalStatusTabsOnlyShowWhenTheyHoldBooksOrAreOpen() {
-        val tabs = catalog(unread, reading, collections = listOf(fantasy)).tabs(emptyList(), emptySet(), LibraryTabKeys.ALL)
+        val tabs = catalog(unread, reading, collections = listOf(fantasy)).tabs(emptyList(), emptySet(), LibraryTabKeys.DEFAULT)
         assertEquals(listOf("all", "reading", "toRead", "finished", LibraryTabKeys.collection("c1")), tabs.keys())
 
         // Emptying the open On hold tab keeps it visible instead of yanking it away.
@@ -54,16 +56,16 @@ class CatalogTest {
     }
 
     @Test
-    fun aDeletedCollectionsTabFallsBackToAll() {
+    fun aDeletedCollectionsTabFallsBackToDefault() {
         val tabs = catalog(reading, collections = listOf(club)).tabs(emptyList(), emptySet(), LibraryTabKeys.collection("c1"))
-        assertEquals(LibraryTabKeys.ALL, tabs.selected)
+        assertEquals(LibraryTabKeys.DEFAULT, tabs.selected)
         assertFalse(tabs.all.any { it.key == LibraryTabKeys.collection("c1") })
     }
 
     @Test
     fun userOrderAppliesWithinEachGroupAndNewOnesFollowIt() {
-        val order = listOf(LibraryTabKeys.collection("c2"), LibraryTabKeys.FINISHED, LibraryTabKeys.ALL)
-        val tabs = catalog(finished).tabs(order, emptySet(), LibraryTabKeys.ALL)
+        val order = listOf(LibraryTabKeys.collection("c2"), LibraryTabKeys.FINISHED, LibraryTabKeys.DEFAULT)
+        val tabs = catalog(finished).tabs(order, emptySet(), LibraryTabKeys.DEFAULT)
         assertEquals(
             listOf("all", "finished", "reading", "toRead", LibraryTabKeys.collection("c2"), LibraryTabKeys.collection("c1")),
             tabs.keys(),
@@ -71,12 +73,12 @@ class CatalogTest {
     }
 
     @Test
-    fun hiddenTabsLeaveTheStripButAllCannotBeHidden() {
-        val hidden = setOf(LibraryTabKeys.FINISHED, LibraryTabKeys.ALL, LibraryTabKeys.collection("c1"))
+    fun hiddenTabsLeaveTheStripButDefaultCannotBeHidden() {
+        val hidden = setOf(LibraryTabKeys.FINISHED, LibraryTabKeys.DEFAULT, LibraryTabKeys.collection("c1"))
         val tabs = catalog(finished, collections = listOf(fantasy)).tabs(emptyList(), hidden, LibraryTabKeys.FINISHED)
         assertEquals(listOf("all", "reading", "toRead"), tabs.keys())
-        assertEquals(LibraryTabKeys.ALL, tabs.selected)
-        assertFalse(tabs.all.first { it.key == LibraryTabKeys.ALL }.hideable)
+        assertEquals(LibraryTabKeys.DEFAULT, tabs.selected)
+        assertFalse(tabs.all.first { it.key == LibraryTabKeys.DEFAULT }.hideable)
         assertTrue(tabs.all.first { it.key == LibraryTabKeys.FINISHED }.hideable)
     }
 
@@ -119,5 +121,37 @@ class CatalogTest {
         assertEquals(StatusChoice.Finished, StatusChoice.of(listOf(ManualStatus.Finished)))
         assertEquals(StatusChoice.Mixed, StatusChoice.of(listOf(ManualStatus.ToRead, ManualStatus.Reading)))
         assertEquals(StatusChoice.Auto, StatusChoice.of(emptyList()))
+    }
+
+    @Test
+    fun defaultHoldsOnlyBooksInNoCollectionWhateverTheirStatus() {
+        val onHold = entry("onHold", status = ManualStatus.OnHold)
+        val catalog = catalog(unread, reading, finished, dropped, onHold)
+        assertEquals(
+            listOf("unread", "finished", "onHold"),
+            catalog.entries.filter { it.belongsTo(LibraryTabKeys.DEFAULT) }.map { it.book.id.value },
+        )
+    }
+
+    @Test
+    fun aMembershipOfAnUnknownCollectionLeavesTheBookInDefault() {
+        val early = entry("early", 0f, null, "notSyncedYet")
+        val both = entry("both", 0f, null, "c1", "notSyncedYet")
+        val catalog = catalog(early, both)
+        assertTrue(catalog.entry(BookId("early"))!!.belongsTo(LibraryTabKeys.DEFAULT))
+        assertEquals(setOf("c1"), catalog.entry(BookId("both"))!!.collectionIds)
+    }
+
+    @Test
+    fun defaultStaysWhenEveryBookIsInACollection() {
+        val tabs = catalog(reading, dropped).tabs(emptyList(), emptySet(), LibraryTabKeys.DEFAULT)
+        assertEquals(LibraryTabKeys.DEFAULT, tabs.selected)
+        assertEquals(0, tabs.visible.first().count)
+    }
+
+    @Test
+    fun theRememberedAllTabOpensDefault() {
+        assertEquals(LibraryPreferences().lastTab, LibraryTabKeys.DEFAULT)
+        assertEquals("all", LibraryTabKeys.DEFAULT)
     }
 }

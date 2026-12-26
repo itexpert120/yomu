@@ -27,7 +27,7 @@ data class LibraryPreferences(
     // The user's tab order (tab keys); tabs not listed keep their default place after these.
     // Device-local: older builds would drop it from the synced library settings and echo forever.
     val tabOrder: List<String> = emptyList(),
-    // Built-in status tabs the user turned off (All can't be hidden). Device-local, like tabOrder.
+    // Built-in status tabs the user turned off (Default can't be hidden). Device-local, like tabOrder.
     val hiddenTabs: Set<String> = emptySet(),
 ) {
     companion object {
