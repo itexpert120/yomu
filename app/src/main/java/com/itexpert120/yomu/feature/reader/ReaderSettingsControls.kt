@@ -188,7 +188,8 @@ private val ControlVisualHeight = 44.dp
 /**
  * Text size (5% steps): one capsule, a small A and a large A either side of a hairline. A press
  * lights only its own half. The step just taken shows as a row of dots under the capsule for a
- * moment, so the control itself never changes shape.
+ * moment, so the control itself never changes shape. At either end of the range that end's A is
+ * dimmed and the dots stay, with "Min" or "Max" beside them.
  */
 @Composable
 internal fun ReaderTextSizeControl(
@@ -202,7 +203,12 @@ internal fun ReaderTextSizeControl(
     val max = ReaderSettings.MAX_FONT_SCALE
     val step = ReaderSettings.FONT_SCALE_STEP
     val scale = settings.fontScale
-    val percent = "${(scale * 100).roundToInt()}%"
+    val limit = when {
+        scale <= min + 0.001f -> TextSizeLimit.Min
+        scale >= max - 0.001f -> TextSizeLimit.Max
+        else -> null
+    }
+    val percent = "${(scale * 100).roundToInt()}%" + limit?.let { ", ${it.spoken}" }.orEmpty()
     // Previews show the dots; on a device they come with a tap.
     val inspecting = LocalInspectionMode.current
     var shown by remember { mutableStateOf<Float?>(null) }
@@ -228,40 +234,63 @@ internal fun ReaderTextSizeControl(
                 .background(stack.raised),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextSizeButton(15.sp, "Smaller text", percent, scale > min + 0.001f, Modifier.weight(1f)) { set(scale - step) }
+            TextSizeButton(15.sp, "Smaller text", percent, limit != TextSizeLimit.Min, Modifier.weight(1f)) { set(scale - step) }
             Box(Modifier.size(width = 1.dp, height = 20.dp).background(stack.track))
-            TextSizeButton(22.sp, "Larger text", percent, scale < max - 0.001f, Modifier.weight(1f)) { set(scale + step) }
+            TextSizeButton(22.sp, "Larger text", percent, limit != TextSizeLimit.Max, Modifier.weight(1f)) { set(scale + step) }
         }
-        ReaderStepDots(fraction = (scale - min) / (max - min), visible = shown != null || inspecting)
+        ReaderStepDots(fraction = (scale - min) / (max - min), visible = shown != null || limit != null || inspecting, limit = limit)
     }
 }
+
+private enum class TextSizeLimit(val spoken: String) { Min("smallest"), Max("largest") }
 
 private const val StepDotsMillis = 1_600L
 private const val StepDots = 14
 
-/** Where a value sits in its range, as a row of dots; the last lit one fades in by parts of a step. */
+/**
+ * Where a value sits in its range, as a row of dots: one lit at the smallest, all at the largest, the
+ * last lit one fading in by parts of a step. [limit] is named at its own end of the row.
+ */
 @Composable
-private fun ReaderStepDots(fraction: Float, visible: Boolean) {
+private fun ReaderStepDots(fraction: Float, visible: Boolean, limit: TextSizeLimit?) {
     val stack = YomuTheme.stack
     val alpha = animateFloatAsState(if (visible) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "stepDots")
-    val lit = animateFloatAsState(fraction * StepDots, MaterialTheme.motionScheme.fastEffectsSpec(), label = "stepDotsLit")
-    Spacer(
-        Modifier
+    val lit = animateFloatAsState(1f + fraction * (StepDots - 1), MaterialTheme.motionScheme.fastEffectsSpec(), label = "stepDotsLit")
+    // The row's height is fixed, so its word keeps one size; TalkBack hears it on the buttons.
+    val wordSize = with(LocalDensity.current) { 11.dp.toSp() }
+    Row(
+        modifier = Modifier
             .fillMaxWidth()
-            .height(8.dp)
+            .height(StepDotsHeight)
             .graphicsLayer { this.alpha = alpha.value }
-            .drawBehind {
-                val dot = 3.dp.toPx()
-                val pitch = 8.dp.toPx()
-                val start = (size.width - pitch * (StepDots - 1)) / 2
-                repeat(StepDots) { index ->
-                    val center = Offset(start + index * pitch, size.height / 2)
-                    drawCircle(stack.track, dot / 2, center)
-                    drawCircle(stack.ink, dot / 2, center, alpha = (lit.value - index).coerceIn(0f, 1f))
-                }
-            },
-    )
+            .clearAndSetSemantics { },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val word: @Composable (TextSizeLimit, Alignment) -> Unit = { end, alignment ->
+            Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = alignment) {
+                if (limit == end) Text(end.name, color = stack.muted, style = StackType.Label.copy(fontSize = wordSize, lineHeight = wordSize * 1.2f), maxLines = 1)
+            }
+        }
+        word(TextSizeLimit.Min, Alignment.CenterEnd)
+        Spacer(
+            Modifier
+                .size(width = StepDotPitch * (StepDots - 1) + StepDotSize, height = StepDotsHeight)
+                .drawBehind {
+                    val radius = StepDotSize.toPx() / 2
+                    repeat(StepDots) { index ->
+                        val center = Offset(radius + index * StepDotPitch.toPx(), size.height / 2)
+                        drawCircle(stack.track, radius, center)
+                        drawCircle(stack.ink, radius, center, alpha = (lit.value - index).coerceIn(0f, 1f))
+                    }
+                },
+        )
+        word(TextSizeLimit.Max, Alignment.CenterStart)
+    }
 }
+
+private val StepDotsHeight = 14.dp
+private val StepDotSize = 3.dp
+private val StepDotPitch = 8.dp
 
 @Composable
 private fun TextSizeButton(
