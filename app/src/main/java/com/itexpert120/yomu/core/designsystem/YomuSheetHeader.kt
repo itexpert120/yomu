@@ -66,6 +66,8 @@ fun YomuSheetHeader(
     onClose: (() -> Unit)? = null,
     scrolledUnder: (() -> Boolean)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    // Before the title: a back button, for a sheet with a second level.
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val stack = YomuTheme.stack
     Row(
@@ -77,11 +79,12 @@ fun YomuSheetHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CompositionLocalProvider(LocalContentColor provides stack.ink) {
+            leading?.invoke()
             Text(
                 text = title,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = HeaderBleed, end = if (trailing == null && onClose == null) HeaderBleed else 4.dp)
+                    .padding(start = if (leading == null) HeaderBleed else 4.dp, end = if (trailing == null && onClose == null) HeaderBleed else 4.dp)
                     .semantics { heading() },
                 style = if (LocalYomuSheetPresentation.current == YomuSheetPresentation.Side) SideSheetTitle else PhoneSheetTitle,
                 color = stack.ink,

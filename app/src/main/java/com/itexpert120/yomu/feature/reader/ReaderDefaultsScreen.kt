@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.feature.reader
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,10 +31,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -115,16 +118,27 @@ internal fun ReaderDefaultsScreen(
     modifier: Modifier = Modifier,
 ) {
     val stack = YomuTheme.stack
+    var page by rememberSaveable { mutableStateOf(ReaderDisplayPage.Main) }
+    val toMain = { page = ReaderDisplayPage.Main }
+    BackHandler(enabled = page != ReaderDisplayPage.Main, onBack = toMain)
+    // The same menu as the in-reader Display sheet. It pads itself, so the font tiles scroll edge to edge.
     val controls: @Composable ColumnScope.(Dp) -> Unit = { gutter ->
-        ReaderDefaultsControls(
-            gutter = gutter,
+        // In the tablet pane there is no top row to carry the way back.
+        if (onBack == null && page != ReaderDisplayPage.Main) {
+            SettingsTopRow(title = page.title, onBack = toMain)
+        }
+        ReaderDisplayMenu(
+            page = page,
+            onOpenPage = { page = it },
             settings = settings,
+            onUpdateSettings = onUpdate,
             customThemes = customThemes,
             customFonts = customFonts,
-            onUpdate = onUpdate,
             onOpenCustomTheme = onOpenCustomTheme,
             onApplyCustomTheme = onApplyCustomTheme,
-            onOpenFontLibrary = onOpenFontLibrary,
+            onGetFonts = onOpenFontLibrary,
+            gutter = gutter,
+            modifier = Modifier.bleedHorizontally(gutter).padding(top = 20.dp),
         )
     }
     BoxWithConstraints(
@@ -135,7 +149,10 @@ internal fun ReaderDefaultsScreen(
         val sideBySide = YomuWidthClass.fromWidth(maxWidth).isExpanded
         val gutter = if (onBack == null || sideBySide) 32.dp else 24.dp
         Column(Modifier.fillMaxSize().then(if (onBack != null) Modifier.statusBarsPadding() else Modifier)) {
-            if (onBack != null) SettingsTopRow(title = ReaderDefaultsTitle, onBack = onBack)
+            if (onBack != null) {
+                val main = page == ReaderDisplayPage.Main
+                SettingsTopRow(title = if (main) ReaderDefaultsTitle else page.title, onBack = if (main) onBack else toMain)
+            }
             if (sideBySide) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     DefaultsColumn(gutter = gutter, endGutter = 24.dp, modifier = Modifier.weight(1f)) {
@@ -208,64 +225,6 @@ private fun Explainer() {
         color = YomuTheme.stack.muted,
         modifier = Modifier.padding(top = 4.dp),
     )
-}
-
-/** The reader's own controls, grouped under Stack section labels. */
-@Composable
-private fun ColumnScope.ReaderDefaultsControls(
-    gutter: Dp,
-    settings: ReaderSettings,
-    customThemes: List<CustomReaderTheme>,
-    customFonts: List<CustomFontRef>,
-    onUpdate: (ReaderSettings) -> Unit,
-    onOpenCustomTheme: () -> Unit,
-    onApplyCustomTheme: (CustomReaderTheme) -> Unit,
-    onOpenFontLibrary: () -> Unit,
-) {
-    // The same controls, in the same order, as the in-reader Reading settings sheet.
-    DefaultsSection("Theme") {
-        ReaderThemeRow(settings, onUpdate, compact = true)
-        if (settings.theme == ReaderThemeMode.Custom) {
-            ReaderCustomThemes(settings, customThemes, onOpenCustomTheme, onApplyCustomTheme)
-        }
-    }
-    DefaultsSection("Font", spacing = 4.dp) {
-        // The row scrolls edge to edge, through the column's gutter.
-        ReaderFontPicker(
-            settings = settings,
-            onUpdateSettings = onUpdate,
-            customFonts = customFonts,
-            onGetFonts = onOpenFontLibrary,
-            gutter = gutter,
-            modifier = Modifier.layout { measurable, constraints ->
-                val bleed = gutter.roundToPx() * 2
-                val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + bleed, minWidth = constraints.maxWidth + bleed))
-                layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed / 2, 0) }
-            },
-        )
-        ReaderFontSizeLine(settings, onUpdate)
-    }
-    DefaultsSection("Page", spacing = 0.dp) {
-        ReaderLayoutLine(settings, onUpdate)
-        ReaderAlignmentLine(settings, onUpdate)
-        ReaderSpacingLines(settings, onUpdate)
-    }
-    DefaultsSection("While reading") {
-        // The rows' group card is the sheet's own colour here, so its 16dp inset would only push
-        // the rows off the gutter every other control sits on.
-        Box(Modifier.bleedHorizontally(16.dp)) { ReaderChromeToggles(settings, onUpdate) }
-    }
-}
-
-@Composable
-private fun DefaultsSection(title: String, spacing: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier.padding(top = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(spacing),
-    ) {
-        SettingsSectionLabel(title, top = 0.dp)
-        content()
-    }
 }
 
 /** A miniature of the page itself: reading-theme colours, the chosen font, size and spacing. */
