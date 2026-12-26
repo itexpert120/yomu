@@ -119,13 +119,13 @@ internal fun ReaderDefaultsScreen(
 ) {
     val stack = YomuTheme.stack
     var page by rememberSaveable { mutableStateOf(ReaderDisplayPage.Main) }
-    val toMain = { page = ReaderDisplayPage.Main }
-    BackHandler(enabled = page != ReaderDisplayPage.Main, onBack = toMain)
-    // The same menu as the in-reader Display sheet. It pads itself, so the font tiles scroll edge to edge.
+    val up = { page = page.parent ?: page }
+    BackHandler(enabled = page.parent != null, onBack = up)
+    // The same menu as the in-reader Display sheet. It pads itself, so the font names scroll edge to edge.
     val controls: @Composable ColumnScope.(Dp) -> Unit = { gutter ->
         // In the tablet pane there is no top row to carry the way back.
-        if (onBack == null && page != ReaderDisplayPage.Main) {
-            SettingsTopRow(title = page.title, onBack = toMain)
+        if (onBack == null && page.parent != null) {
+            SettingsTopRow(title = page.title, onBack = up)
         }
         ReaderDisplayMenu(
             page = page,
@@ -151,7 +151,7 @@ internal fun ReaderDefaultsScreen(
         Column(Modifier.fillMaxSize().then(if (onBack != null) Modifier.statusBarsPadding() else Modifier)) {
             if (onBack != null) {
                 val main = page == ReaderDisplayPage.Main
-                SettingsTopRow(title = if (main) ReaderDefaultsTitle else page.title, onBack = if (main) onBack else toMain)
+                SettingsTopRow(title = if (main) ReaderDefaultsTitle else page.title, onBack = if (main) onBack else up)
             }
             if (sideBySide) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {

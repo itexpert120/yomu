@@ -333,7 +333,7 @@ private fun ReadingSettingsSample(
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
-private fun DisplayLayoutPagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReadingSettingsSample(page = ReaderDisplayPage.Layout) }
+private fun DisplayCustomisePagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReadingSettingsSample(page = ReaderDisplayPage.Customise) }
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable

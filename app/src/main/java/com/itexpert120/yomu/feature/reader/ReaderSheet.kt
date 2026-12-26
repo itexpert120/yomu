@@ -67,9 +67,9 @@ import com.itexpert120.yomu.core.model.ReaderSettings
 
 /**
  * The Display sheet: the shared [ReaderDisplayMenu] with the reader's own light controls. Its first
- * level is text size, page theme, font and brightness; rows lead to layout and spacing, the footer,
- * and page turns and screen, each a page of the same sheet with a way back. The title row stays put
- * while the page scrolls under it.
+ * level is text size, brightness, page theme and font; "Customise" leads to layout and spacing, and on
+ * to the footer and to page turns and screen, each a page of the same sheet with a way back. The title
+ * row stays put while the page scrolls under it.
  */
 @Composable
 internal fun ReaderControlsSheet(
@@ -129,7 +129,8 @@ internal fun ReaderControlsSheetContent(
     val s = state.experience.settings
     val gutter = YomuTheme.space.lg
     var page by rememberSaveable { mutableStateOf(initialPage) }
-    BackHandler(enabled = page != ReaderDisplayPage.Main) { page = ReaderDisplayPage.Main }
+    val parent = page.parent
+    BackHandler(enabled = parent != null) { if (parent != null) page = parent }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -138,11 +139,11 @@ internal fun ReaderControlsSheetContent(
         YomuSheetHeader(
             title = page.title,
             onClose = dismiss,
-            leading = if (page == ReaderDisplayPage.Main) {
+            leading = if (parent == null) {
                 null
             } else {
                 {
-                    IconButton(onClick = { page = ReaderDisplayPage.Main }, shapes = IconButtonDefaults.shapes()) {
+                    IconButton(onClick = { page = parent }, shapes = IconButtonDefaults.shapes()) {
                         Icon(StackIcons.ArrowBack, contentDescription = "Back")
                     }
                 }
@@ -151,7 +152,7 @@ internal fun ReaderControlsSheetContent(
         )
         AnimatedContent(
             targetState = page,
-            transitionSpec = { yomuContentSwap(forward = targetState != ReaderDisplayPage.Main) },
+            transitionSpec = { yomuContentSwap(forward = targetState.ordinal > initialState.ordinal) },
             label = "displayPage",
             modifier = Modifier.weight(1f, fill = false),
         ) { shown ->
@@ -178,33 +179,15 @@ internal fun ReaderControlsSheetContent(
                     gutter = gutter,
                     brightness = { BrightnessControl(s, onUpdateSettings, onPreviewBrightness, onCommitBrightness) },
                     extraDim = { ExtraDimControl(s.dimLevel, onPreviewDim, onCommitDim) },
+                    onReset = onResetSettings,
                 )
-                if (shown == ReaderDisplayPage.Main) {
-                    // Drop this book's overrides and follow the Reading defaults again.
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(top = YomuTheme.space.sm)
-                            .heightIn(min = 48.dp)
-                            .clip(CircleShape)
-                            .yomuPressable(onClick = onResetSettings, shape = CircleShape)
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "Reset this book to the reading defaults",
-                            color = YomuTheme.stack.muted,
-                            style = StackType.Label.copy(fontSize = 14.sp),
-                        )
-                    }
-                }
             }
         }
     }
 }
 
 /**
- * Brightness between a dim and a bright sun. "Auto" follows the system and fades the slider; moving
+ * Brightness between a dim and a bright sun. "Auto" follows the system and greys the slider; moving
  * the slider takes over from it.
  */
 @Composable
@@ -215,63 +198,46 @@ private fun BrightnessControl(
     onCommitBrightness: (Float) -> Unit,
 ) {
     val stack = YomuTheme.stack
+    val auto = s.useSystemBrightness
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(StackIcons.BrightnessLow, contentDescription = null, tint = stack.muted)
+        Icon(StackIcons.BrightnessLow, contentDescription = null, tint = stack.muted, modifier = Modifier.size(20.dp))
         ReaderChromeSlider(
             fraction = s.brightness,
             onSeek = {
-                if (s.useSystemBrightness) {
+                if (auto) {
                     onUpdateSettings(s.copy(useSystemBrightness = false, brightness = it))
                 } else {
                     onCommitBrightness(it)
                 }
             },
             onDrag = onPreviewBrightness,
-            fill = if (s.useSystemBrightness) stack.faint else stack.ink,
-            track = stack.track,
+            fill = if (auto) stack.track else stack.ink,
+            track = if (auto) stack.rule else stack.track,
             contentDescription = "Brightness",
-            stateDescription = if (s.useSystemBrightness) "Follows the system" else s.brightness.asPercent(),
+            stateDescription = if (auto) "Follows the system" else s.brightness.asPercent(),
             modifier = Modifier.weight(1f),
         )
-        Icon(StackIcons.BrightnessHigh, contentDescription = null, tint = stack.muted)
-        ReaderChip(
-            label = "Auto",
-            selected = s.useSystemBrightness,
-            onClick = { onUpdateSettings(s.copy(useSystemBrightness = !s.useSystemBrightness)) },
-            showCheck = true,
-            modifier = Modifier.semantics { contentDescription = "Use system brightness" },
-        )
+        Icon(StackIcons.BrightnessHigh, contentDescription = null, tint = stack.muted, modifier = Modifier.size(24.dp))
+        ReaderAutoToggle(on = auto, description = "Use system brightness") { onUpdateSettings(s.copy(useSystemBrightness = it)) }
     }
 }
 
 /** Extra dim below the device's lowest brightness: a slider and its level ("Off" at none). */
 @Composable
 private fun ExtraDimControl(level: Float, onPreviewDim: (Float) -> Unit, onCommitDim: (Float) -> Unit) {
-    val stack = YomuTheme.stack
-    ReaderSettingBlock(
+    val text = if (level > 0f) level.asPercent() else "Off"
+    ReaderSliderRow(
         label = "Extra dim",
-        trailing = {
-            Text(
-                text = if (level > 0f) level.asPercent() else "Off",
-                color = if (level > 0f) stack.ink else stack.muted,
-                style = ReaderFigures.copy(fontSize = 13.sp),
-            )
-        },
+        fraction = level,
+        onSeek = onCommitDim,
+        onDrag = onPreviewDim,
+        stateDescription = text,
     ) {
-        ReaderChromeSlider(
-            fraction = level,
-            onSeek = onCommitDim,
-            onDrag = onPreviewDim,
-            fill = stack.ink,
-            track = stack.track,
-            contentDescription = "Extra dim",
-            stateDescription = if (level > 0f) level.asPercent() else "Off",
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Text(text = text, color = YomuTheme.stack.muted, style = StackType.Value)
     }
 }
 
