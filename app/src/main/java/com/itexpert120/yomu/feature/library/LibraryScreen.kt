@@ -655,6 +655,7 @@ private fun StackedLibrary(
             }
             when {
                 content == ShelfContent.Loading -> LibraryPileSkeleton(Modifier.padding(top = pileLayout.topGap), gutter = gutter)
+
                 showPile -> LibraryPile(
                     books = state.pile,
                     chapters = state.chapters,
@@ -706,12 +707,15 @@ private fun StackedLibrary(
             ) { mode ->
                 when (mode) {
                     ShelfContent.Loading -> LibraryShelfSkeleton(gutter = gutter)
+
                     ShelfContent.Empty -> EmptyLibrary(
                         onImport = onImport,
                         onHaveSyncWords = onHaveSyncWords,
                         gutter = gutter,
                     )
+
                     ShelfContent.Search -> search()
+
                     ShelfContent.Shelf -> Column(Modifier.fillMaxSize()) { shelf(null) }
                 }
             }

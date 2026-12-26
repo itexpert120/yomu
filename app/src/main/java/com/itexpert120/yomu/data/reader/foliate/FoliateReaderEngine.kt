@@ -167,7 +167,9 @@ class FoliateReaderEngine @Inject constructor(
         val warm = warmReader ?: return
         when (warm.bookFile) {
             null -> warm.preload(file)
+
             file -> Unit
+
             // It holds another book: replace it with an empty page for the new one.
             else -> {
                 warm.close()
@@ -481,18 +483,30 @@ private class FoliateReaderSession(
                 _renderState.value = ReaderRenderState.Ready(_currentLocator.value?.href)
                 drawSearchHits()
             }
+
             "highlight-tap" -> JSONObject(json).optString("id").takeIf { it.isNotEmpty() }?.let(_highlightTaps::tryEmit)
+
             "relocate" -> onRelocate(JSONObject(json))
+
             "center-tap" -> _centerTaps.tryEmit(Unit)
+
             "curl-start" -> _pageTurnStarts.tryEmit(Unit)
+
             "footnote" -> JSONObject(json).optString("html").takeIf { it.isNotBlank() }?.let(_footnotes::tryEmit)
+
             // Emitted before the page moves, so the current position is the one left.
             "link-jump" -> _currentLocator.value?.let(_linkJumps::tryEmit)
+
             "page-list" -> _pageList.value = pageTargets(JSONObject(json).optJSONArray("pages"))
+
             "image" -> onImage(JSONObject(json))
+
             "search-hits", "search-done" -> onSearchEvent(name, JSONObject(json))
+
             "continue" -> JSONObject(json).let { continueReading(it.optInt("index", -1), it.optBoolean("forward")) }
+
             "script", "book", "view-open", "section-loaded" -> ReaderOpenTrace.mark("reader.foliate-$name")
+
             "error" -> Log.w(TAG, "page: $json")
         }
     }
@@ -623,10 +637,13 @@ private class FoliateReaderSession(
         return JSONObject().put("index", index).apply {
             when {
                 cfi != null -> put("cfi", cfi)
+
                 // A position the Readium engine wrote (bookmark, highlight, synced position) is
                 // found by its text, as Readium would.
                 text != null -> put("text", text).put("fraction", progression ?: 0.0)
+
                 fragment != null -> put("href", "${book.paths[index]}#$fragment")
+
                 else -> put("fraction", progression ?: 0.0)
             }
         }

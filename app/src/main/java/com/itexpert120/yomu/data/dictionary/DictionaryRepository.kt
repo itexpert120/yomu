@@ -66,6 +66,7 @@ class DictionaryRepository @Inject constructor() {
                 }
 
                 HttpURLConnection.HTTP_NOT_FOUND -> DictionaryResult.NotFound
+
                 else -> {
                     // Drain the error stream so the socket can be reused / released cleanly.
                     runCatching { connection.errorStream?.bufferedReader()?.use { it.readText() } }

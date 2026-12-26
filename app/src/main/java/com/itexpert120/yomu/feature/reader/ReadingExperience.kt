@@ -413,51 +413,91 @@ internal class ReadingExperience(
         if (closed) return
         when (action) {
             ReadingExperienceAction.RetryOpen -> retry()
+
             ReadingExperienceAction.Resume -> resume()
+
             ReadingExperienceAction.Pause -> pause()
+
             ReadingExperienceAction.ResetSettings -> settingsEditor.reset()
+
             ReadingExperienceAction.RetrySettings -> settingsEditor.retry()
+
             ReadingExperienceAction.RetryAnnotations -> retryAnnotations()
+
             ReadingExperienceAction.SubmitSearch -> submitSearch()
+
             ReadingExperienceAction.ClearSearch -> clearSearch()
+
             ReadingExperienceAction.RetryLookup -> retryLookup()
+
             ReadingExperienceAction.LookupBack -> lookupBack()
+
             ReadingExperienceAction.CloseLookup -> closeLookup()
+
             ReadingExperienceAction.CloseFootnote -> _state.update { it.copy(footnoteHtml = null) }
+
             ReadingExperienceAction.ToggleBookmark -> toggleBookmark()
+
             ReadingExperienceAction.DeleteEditingHighlight -> deleteEditingHighlight()
+
             ReadingExperienceAction.CloseEditingHighlight -> _state.update { it.copy(editingHighlight = null) }
+
             ReadingExperienceAction.AcceptSyncOffer -> {
                 _state.value.syncOffer?.let { navigate(ReaderNavigation.Locator(it.locatorJson)) }
                 dismissSyncOffer()
             }
+
             ReadingExperienceAction.DismissSyncOffer -> dismissSyncOffer()
+
             is ReadingExperienceAction.ApplySettings -> applySettings(action.settings, persist = true)
+
             is ReadingExperienceAction.Navigate -> navigate(action.target)
+
             is ReadingExperienceAction.ChangeSearchQuery -> changeSearchQuery(action.query)
+
             is ReadingExperienceAction.LookUpWord -> lookUpWord(action.text, action.resetHistory)
+
             is ReadingExperienceAction.Pronounce -> speak(action.text)
+
             is ReadingExperienceAction.DeleteBookmark -> deleteBookmark(action.id)
+
             is ReadingExperienceAction.DeleteHighlight -> deleteHighlight(action.id)
+
             is ReadingExperienceAction.SetEditingHighlightColor -> setEditingHighlightColor(action.colorArgb)
+
             ReadingExperienceAction.JumpBack -> jumpBack()
+
             ReadingExperienceAction.DismissJumpBack -> dismissJumpBack()
+
             ReadingExperienceAction.CloseImage -> {
                 imageJob?.cancel()
                 _state.update { it.copy(viewedImage = null, imageMessage = null) }
             }
+
             ReadingExperienceAction.SaveImage -> saveImage()
+
             ReadingExperienceAction.ShareImage -> shareImage()
+
             is ReadingExperienceAction.SetEditingHighlightStyle -> setEditingHighlightStyle(action.style)
+
             is ReadingExperienceAction.SetHighlightNote -> setHighlightNote(action.id, action.note)
+
             ReadingExperienceAction.CopyEditingHighlight -> _state.value.editingHighlight?.let { selectionOutlet.copy(it.text) }
+
             ReadingExperienceAction.ShareEditingHighlight -> _state.value.editingHighlight?.let { selectionOutlet.share(it.text) }
+
             is ReadingExperienceAction.UndoDelete -> undoDelete(action.key)
+
             is ReadingExperienceAction.DismissUndo -> _state.update { if (it.undo?.key == action.key) it.copy(undo = null) else it }
+
             is ReadingExperienceAction.SelectLookupTab -> selectLookupTab(action.tab)
+
             ReadingExperienceAction.LookUpInEnglish -> lookUpInEnglish()
+
             ReadingExperienceAction.RetryWikipedia -> retryWikipedia()
+
             is ReadingExperienceAction.Translate -> action.text.trim().takeIf { it.isNotEmpty() }?.let(selectionOutlet::translate)
+
             is ReadingExperienceAction.SearchFor -> searchFor(action.text)
         }
     }
@@ -738,11 +778,17 @@ internal class ReadingExperience(
         val text = selection.text
         when (selection.action) {
             ReaderSelection.Action.Copy -> selectionOutlet.copy(text)
+
             ReaderSelection.Action.Share -> selectionOutlet.share(text)
+
             ReaderSelection.Action.SearchWeb -> selectionOutlet.searchWeb(text)
+
             ReaderSelection.Action.ReadAloud -> speak(text)
+
             ReaderSelection.Action.SearchInBook -> _events.tryEmit(ReadingExperienceEvent.SearchInBook(text))
+
             ReaderSelection.Action.CopyWithCitation -> selectionOutlet.copy(formatCitation(text, bookAuthor, _state.value.title, _state.value.pageLabel?.substringBefore('–')))
+
             // A short phrase is looked up on Wikipedia in the sheet. The menu hides "Look up" for
             // longer ones, but one that hasn't re-prepared yet can still fire it: those go to the web.
             ReaderSelection.Action.LookUp -> when (val term = LookupTerm.of(text)) {
@@ -751,9 +797,12 @@ internal class ReadingExperience(
                 } else {
                     selectionOutlet.searchWeb("${term.text} meaning")
                 }
+
                 is LookupTerm.Word -> lookUp(term, resetHistory = true, language = lookupLanguage(selection.language), query = text)
+
                 null -> Unit
             }
+
             // A new highlight opens its sheet straight away, for a note or another colour or style.
             ReaderSelection.Action.Highlight -> mutateAnnotation("Highlight wasn't saved.") {
                 val existing = highlights.observeForBook(bookId).first().firstOrNull {
@@ -766,7 +815,7 @@ internal class ReadingExperience(
     }
 
     private fun applySettings(settings: ReaderSettings, persist: Boolean) {
-        if (closed || settings == _state.value.settings && persist) return
+        if (closed || (settings == _state.value.settings && persist)) return
         if (persist) settingsEditor.edit(settings) else settingsEditor.observe(settings)
         val edit = settingsEditor.state.value
         _state.update { it.copy(settings = edit.settings, settingsPending = edit.pending, settingsError = edit.error) }
@@ -777,11 +826,14 @@ internal class ReadingExperience(
         val active = session ?: return
         when (target) {
             ReaderNavigation.NextChapter -> active.nextChapter()
+
             ReaderNavigation.PreviousChapter -> active.previousChapter()
+
             is ReaderNavigation.Locator -> {
                 recordJump()
                 active.goToLocator(target.locatorJson)
             }
+
             is ReaderNavigation.ChapterProgression -> {
                 // Scrubbing several times goes back to where the first scrub started.
                 recordJump(coalesce = true)

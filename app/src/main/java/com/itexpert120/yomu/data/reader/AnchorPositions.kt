@@ -20,11 +20,13 @@ internal fun anchorPositions(markup: String, ids: Set<String>): Map<String, Doub
             c == '<' -> {
                 when {
                     markup.startsWith("<!--", i) -> i = markup.indexOf("-->", i + 4).let { if (it < 0) n else it + 3 }
+
                     markup.startsWith("<![CDATA[", i) -> {
                         val end = markup.indexOf("]]>", i + 9).let { if (it < 0) n else it }
                         text += countText(markup, i + 9, end)
                         i = (end + 3).coerceAtMost(n)
                     }
+
                     else -> {
                         val end = tagEnd(markup, i)
                         val tag = markup.substring(i + 1, end)
@@ -40,12 +42,14 @@ internal fun anchorPositions(markup: String, ids: Set<String>): Map<String, Doub
                     }
                 }
             }
+
             c == '&' -> {
                 // An entity is one character on the page.
                 val semi = markup.indexOf(';', i)
                 i = if (semi in (i + 1)..(i + 10)) semi + 1 else i + 1
                 text++
             }
+
             else -> {
                 if (!c.isWhitespace()) text++
                 i++

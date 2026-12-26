@@ -363,6 +363,7 @@ private fun LazyListScope.contentsItems(
     rows.forEach { row ->
         when (row) {
             is ContentsRow.Chapter -> run += row
+
             is ContentsRow.Volume -> {
                 flush()
                 stickyHeader(key = row.key, contentType = "volume") {
@@ -480,9 +481,11 @@ private fun ContentsChapterRow(
         row.read -> {
             { Icon(StackIcons.Check, contentDescription = null, tint = stack.faint, modifier = Modifier.size(18.dp)) }
         }
+
         started -> {
             { Text("${(row.progress * 100).roundToInt()}%", color = stack.muted, style = ReaderFigures) }
         }
+
         else -> null
     }
     ReaderBrowseRow(

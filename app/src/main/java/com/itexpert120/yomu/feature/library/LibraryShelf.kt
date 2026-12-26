@@ -78,12 +78,14 @@ internal fun LibraryTabPager(
         val tab = tabs[index]
         when {
             page.bookCount > 0 -> pageContent(page)
+
             state.searchActive && state.searchQuery.isNotBlank() -> NoSearchResults(
                 query = state.searchQuery,
                 tabLabel = null,
                 onShowAll = null,
                 onClear = onClearSearch,
             )
+
             else -> EmptyTab(tab = tab, onShowAll = onShowAll)
         }
     }

@@ -127,12 +127,17 @@ data class ReaderChromeState(
  */
 internal fun reduceChrome(state: ReaderChromeState, action: ReaderAction): ReaderChromeState = when (action) {
     ReaderAction.ToggleChrome -> state.copy(controlsVisible = !state.controlsVisible)
+
     ReaderAction.HideControls -> state.copy(controlsVisible = false)
 
     ReaderAction.OpenDisplay -> state.copy(displaySheetVisible = true, controlsVisible = false)
+
     ReaderAction.CloseDisplay -> state.copy(displaySheetVisible = false)
+
     ReaderAction.NextChapter, ReaderAction.PreviousChapter -> state.copy(controlsVisible = false)
+
     ReaderAction.OpenCustomTheme -> state.copy(customThemeSheetVisible = true, displaySheetVisible = false)
+
     ReaderAction.CloseCustomTheme -> state.copy(customThemeSheetVisible = false)
 
     ReaderAction.OpenBrowse -> state.copy(
@@ -141,7 +146,9 @@ internal fun reduceChrome(state: ReaderChromeState, action: ReaderAction): Reade
         displaySheetVisible = false,
         controlsVisible = false,
     )
+
     is ReaderAction.SelectBrowseTab -> state.copy(browseTab = action.tab)
+
     ReaderAction.CloseBrowse,
     is ReaderAction.JumpToTocEntry,
     is ReaderAction.JumpToBookmark,
@@ -155,12 +162,14 @@ internal fun reduceChrome(state: ReaderChromeState, action: ReaderAction): Reade
         displaySheetVisible = false,
         controlsVisible = false,
     )
+
     is ReaderAction.SearchInBook -> state.copy(
         searchSheetVisible = true,
         browseTab = null,
         displaySheetVisible = false,
         controlsVisible = false,
     )
+
     ReaderAction.CloseSearch, is ReaderAction.JumpToSearchResult -> state.copy(searchSheetVisible = false)
 
     else -> state
@@ -169,51 +178,97 @@ internal fun reduceChrome(state: ReaderChromeState, action: ReaderAction): Reade
 /** The book-scoped work an action asks of the reading experience, if any. */
 internal fun ReaderAction.toExperienceAction(): ReadingExperienceAction? = when (this) {
     ReaderAction.RetryOpen -> ReadingExperienceAction.RetryOpen
+
     is ReaderAction.SelectChapter -> navigateTo(locatorJson)
+
     is ReaderAction.SeekInChapter -> ReadingExperienceAction.Navigate(ReaderNavigation.ChapterProgression(progression))
+
     ReaderAction.NextChapter -> ReadingExperienceAction.Navigate(ReaderNavigation.NextChapter)
+
     ReaderAction.PreviousChapter -> ReadingExperienceAction.Navigate(ReaderNavigation.PreviousChapter)
+
     is ReaderAction.UpdateSettings -> ReadingExperienceAction.ApplySettings(settings)
+
     ReaderAction.ResetSettings -> ReadingExperienceAction.ResetSettings
+
     is ReaderAction.JumpToTocEntry -> navigateTo(locatorJson)
+
     is ReaderAction.JumpToBookmark -> navigateTo(locatorJson)
+
     is ReaderAction.JumpToHighlight -> navigateTo(locatorJson)
+
     is ReaderAction.DeleteBookmark -> ReadingExperienceAction.DeleteBookmark(id)
+
     is ReaderAction.DeleteHighlight -> ReadingExperienceAction.DeleteHighlight(id)
+
     ReaderAction.CloseSearch -> ReadingExperienceAction.ClearSearch
+
     is ReaderAction.ChangeSearchQuery -> ReadingExperienceAction.ChangeSearchQuery(query)
+
     ReaderAction.SubmitSearch -> ReadingExperienceAction.SubmitSearch
+
     is ReaderAction.JumpToSearchResult -> navigateTo(locatorJson)
+
     is ReaderAction.GoToPage -> navigateTo(locatorJson)
+
     ReaderAction.JumpBack -> ReadingExperienceAction.JumpBack
+
     ReaderAction.DismissJumpBack -> ReadingExperienceAction.DismissJumpBack
+
     ReaderAction.CloseImageViewer -> ReadingExperienceAction.CloseImage
+
     ReaderAction.SaveImage -> ReadingExperienceAction.SaveImage
+
     ReaderAction.ShareImage -> ReadingExperienceAction.ShareImage
+
     is ReaderAction.LookUpWord -> ReadingExperienceAction.LookUpWord(word)
+
     ReaderAction.RetryLookup -> ReadingExperienceAction.RetryLookup
+
     ReaderAction.LookupBack -> ReadingExperienceAction.LookupBack
+
     is ReaderAction.Pronounce -> ReadingExperienceAction.Pronounce(word)
+
     ReaderAction.CloseLookup -> ReadingExperienceAction.CloseLookup
+
     is ReaderAction.SelectLookupTab -> ReadingExperienceAction.SelectLookupTab(tab)
+
     ReaderAction.LookUpInEnglish -> ReadingExperienceAction.LookUpInEnglish
+
     ReaderAction.RetryWikipedia -> ReadingExperienceAction.RetryWikipedia
+
     is ReaderAction.Translate -> ReadingExperienceAction.Translate(text)
+
     is ReaderAction.SearchInBook -> ReadingExperienceAction.SearchFor(text)
+
     ReaderAction.CloseFootnote -> ReadingExperienceAction.CloseFootnote
+
     ReaderAction.ToggleBookmark -> ReadingExperienceAction.ToggleBookmark
+
     is ReaderAction.SetHighlightColor -> ReadingExperienceAction.SetEditingHighlightColor(colorArgb)
+
     is ReaderAction.SetHighlightStyle -> ReadingExperienceAction.SetEditingHighlightStyle(style)
+
     is ReaderAction.SetHighlightNote -> ReadingExperienceAction.SetHighlightNote(id, note)
+
     ReaderAction.CopyEditingHighlight -> ReadingExperienceAction.CopyEditingHighlight
+
     ReaderAction.ShareEditingHighlight -> ReadingExperienceAction.ShareEditingHighlight
+
     ReaderAction.DeleteEditingHighlight -> ReadingExperienceAction.DeleteEditingHighlight
+
     ReaderAction.CloseHighlightEditor -> ReadingExperienceAction.CloseEditingHighlight
+
     ReaderAction.RetrySettings -> ReadingExperienceAction.RetrySettings
+
     ReaderAction.RetryAnnotations -> ReadingExperienceAction.RetryAnnotations
+
     ReaderAction.AcceptSyncOffer -> ReadingExperienceAction.AcceptSyncOffer
+
     ReaderAction.DismissSyncOffer -> ReadingExperienceAction.DismissSyncOffer
+
     is ReaderAction.UndoDelete -> ReadingExperienceAction.UndoDelete(key)
+
     is ReaderAction.DismissUndo -> ReadingExperienceAction.DismissUndo(key)
 
     // Chrome-only, navigation-only, or handled by the view model itself.

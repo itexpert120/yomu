@@ -214,13 +214,16 @@ fun YomuNavHost(
                         backMotion.sheetEnter = false
                         if (motionEnabled && initialState.id != targetState.id) fadeIn(YomuMotion.scheme.defaultEffectsSpec()) else EnterTransition.None
                     }
+
                     targetState.destination.hasRoute<BookDetails>() -> {
                         backMotion.sheetEnter = initialState.id != targetState.id
                         EnterTransition.None
                     }
+
                     // ReaderEntranceFrame draws the Resume motion; with animations off it is a crossfade.
                     initialState.id != targetState.id && readerEntrance(initialState.destination, targetState.destination) != null ->
                         if (motionEnabled) EnterTransition.None else fadeIn(tween(ResumeCrossfadeMillis))
+
                     else -> transitions.pushEnter(this)
                 }
             },
@@ -229,12 +232,15 @@ fun YomuNavHost(
                 when {
                     targetState.destination.hasRoute<BookDetails>() && initialState.destination.hasRoute<BookDetails>() ->
                         if (motionEnabled && initialState.id != targetState.id) fadeOut(YomuMotion.scheme.fastEffectsSpec()) else ExitTransition.None
+
                     // The library holds still under an opening book; only the sheet moves.
                     targetState.destination.hasRoute<BookDetails>() && initialState.id != targetState.id && motionEnabled ->
                         ExitTransition.KeepUntilTransitionsFinished
+
                     // Resume: the page underneath stays until the reader has covered it.
                     initialState.id != targetState.id && readerEntrance(initialState.destination, targetState.destination) != null ->
                         ExitTransition.KeepUntilTransitionsFinished
+
                     else -> transitions.pushExit(this)
                 }
             },
@@ -487,7 +493,9 @@ private fun TopLevelNavigationShell(
                 select(YomuTopLevelDestination.Statistics)
                 onShortcutShown()
             }
+
             AppShortcut.SearchLibrary, AppShortcut.ImportBooks -> select(YomuTopLevelDestination.Library)
+
             is AppShortcut.Continue, null -> Unit
         }
     }
@@ -517,10 +525,12 @@ private fun TopLevelNavigationShell(
                     entryAction = libraryAction,
                     onEntryActionHandled = onShortcutShown,
                 )
+
                 YomuTopLevelDestination.Statistics -> StatsRoute(
                     onBack = null,
                     onOpenLibrary = { select(YomuTopLevelDestination.Library) },
                 )
+
                 YomuTopLevelDestination.Settings -> SettingsRoute(
                     appViewModel = appViewModel,
                     onBack = null,

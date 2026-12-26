@@ -596,7 +596,9 @@ private fun SingleColumnBody(
         StateCrossfade(contentState, Modifier.weight(1f)) { state ->
             when (state) {
                 BookDetailsContentState.Loading -> BookSheetSkeleton(gutter = gutter, coverWidth = 132.dp, modifier = Modifier.padding(top = 8.dp))
+
                 BookDetailsContentState.Missing -> MissingBook(onBack = actions.onBack)
+
                 BookDetailsContentState.Ready -> if (book != null) {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         val stacked = headerStacked(maxWidth - gutter * 2 - 152.dp)
@@ -673,7 +675,9 @@ private fun WideBody(
         StateCrossfade(contentState, Modifier.weight(1f)) { state ->
             when (state) {
                 BookDetailsContentState.Loading -> BookSheetSkeleton(gutter = gutter, coverWidth = 132.dp, modifier = Modifier.padding(top = 8.dp).width(leadingWidth + gutter))
+
                 BookDetailsContentState.Missing -> MissingBook(onBack = actions.onBack)
+
                 BookDetailsContentState.Ready -> if (book != null) {
                     Row(Modifier.fillMaxSize()) {
                         val stacked = headerStacked(leadingWidth - gutter * 2 - 152.dp)

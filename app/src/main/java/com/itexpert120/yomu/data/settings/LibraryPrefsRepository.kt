@@ -98,6 +98,7 @@ private fun <E : Enum<E>> String?.toEnum(entries: List<E>, default: E): E = this
 internal fun String?.toLibraryViewMode(): LibraryViewMode = when (this) {
     // The old persisted Grid value is intentionally treated as the richer default presentation.
     "Grid" -> LibraryViewMode.ComfortableGrid
+
     else -> toEnum(LibraryViewMode.entries, LibraryViewMode.ComfortableGrid)
 }
 

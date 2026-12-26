@@ -102,17 +102,26 @@ class AnnotationTransfer(
     fun onAction(action: AnnotationTransferAction) {
         when (action) {
             AnnotationTransferAction.MenuOpened -> checkCalibre()
+
             AnnotationTransferAction.Export -> _state.update { it.copy(choosingFormat = true) }
+
             AnnotationTransferAction.CancelExport -> _state.update { it.copy(choosingFormat = false) }
+
             AnnotationTransferAction.PickFile -> Unit
+
             is AnnotationTransferAction.ExportAs -> export(action.format)
+
             is AnnotationTransferAction.CheckImport -> check(fromCalibre = false) { port.checkImport(bookId, action.uri) }
+
             AnnotationTransferAction.ImportCalibre -> check(fromCalibre = true) { port.checkCalibreImport(bookId) }
+
             AnnotationTransferAction.ConfirmImport -> apply()
+
             AnnotationTransferAction.CancelImport -> {
                 pendingFile = null
                 _state.update { it.copy(importing = null) }
             }
+
             is AnnotationTransferAction.DismissNotice -> _state.update { if (it.notice?.key == action.key) it.copy(notice = null) else it }
         }
     }
@@ -144,9 +153,13 @@ class AnnotationTransfer(
                 pendingFile = check.file
                 _state.update { it.copy(importing = AnnotationImportUi(check.preview, fromCalibre)) }
             }
+
             AnnotationImportCheck.NotAnnotationFile -> notify("That file isn't an Open Reader highlights file.")
+
             is AnnotationImportCheck.NewerVersion -> notify("That file is from a newer version of Open Reader. Update the app to import it.")
+
             AnnotationImportCheck.BookMissing -> notify("This book is no longer in your library.")
+
             null -> notify("This book has no Calibre highlights.")
         }
     }

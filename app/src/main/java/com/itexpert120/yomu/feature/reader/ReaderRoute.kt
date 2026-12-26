@@ -38,9 +38,12 @@ fun ReaderRoute(onBack: () -> Unit, onOpenFontLibrary: () -> Unit = {}) {
         { action: ReaderAction ->
             when {
                 action == ReaderAction.Back -> onBack()
+
                 // The Reading settings sheet stays open underneath, to pick the new font on return.
                 action == ReaderAction.OpenFontLibrary -> onOpenFontLibrary()
+
                 action is ReaderAction.Annotations && action.action == AnnotationTransferAction.PickFile -> pickAnnotationFile()
+
                 else -> viewModel.onAction(action)
             }
         }

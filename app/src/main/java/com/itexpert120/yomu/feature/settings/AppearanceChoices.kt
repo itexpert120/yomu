@@ -137,7 +137,9 @@ private fun ThemeMiniature(theme: ThemePreference) {
             .drawBehind {
                 when (theme) {
                     ThemePreference.Light -> drawRect(light.desk)
+
                     ThemePreference.Dark -> drawRect(dark.desk)
+
                     ThemePreference.System -> {
                         drawRect(light.desk, size = Size(size.width / 2, size.height))
                         drawRect(dark.desk, topLeft = Offset(size.width / 2, 0f), size = Size(size.width / 2, size.height))
@@ -171,7 +173,9 @@ private fun MiniBar(
             .drawBehind {
                 when (theme) {
                     ThemePreference.Light -> drawRect(lightColor)
+
                     ThemePreference.Dark -> drawRect(darkColor)
+
                     ThemePreference.System -> {
                         // Split on the miniature's centre line (the bar starts at its 8dp inset).
                         val split = (size.width / fraction / 2f).coerceAtMost(size.width)

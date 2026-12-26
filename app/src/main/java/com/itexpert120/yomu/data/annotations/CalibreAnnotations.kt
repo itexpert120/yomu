@@ -144,9 +144,13 @@ object CalibreAnnotations {
         for (c in path.trim()) {
             when {
                 escaped -> escaped = false
+
                 c == '^' -> escaped = true
+
                 inAssertion -> if (c == ']') inAssertion = false
+
                 c == '[' -> inAssertion = true
+
                 c == '/' -> {
                     if (current.isNotEmpty()) steps += current.toString()
                     current.clear()

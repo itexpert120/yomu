@@ -179,7 +179,9 @@ class ReadAloudPlayer internal constructor(
         val at = cursor ?: return@post
         when {
             pastChapterEnd -> moveTo(at)
+
             at.index > 0 -> moveTo(Pos(at.chapter, at.index - 1))
+
             else -> {
                 val chapter = load { loadBefore(src, at.chapter) }
                 if (chapter == null) {
@@ -217,7 +219,9 @@ class ReadAloudPlayer internal constructor(
         }
         _sleepTimer.value = when (request) {
             SleepTimerRequest.Off -> ReadAloudSleepTimer.Off
+
             SleepTimerRequest.EndOfChapter -> ReadAloudSleepTimer.EndOfChapter
+
             is SleepTimerRequest.Minutes -> {
                 val millis = request.minutes.coerceAtLeast(1) * 60_000L
                 sleepJob = scope.launch {
@@ -404,8 +408,11 @@ class ReadAloudPlayer internal constructor(
         } else {
             when (nextStatus) {
                 NextStatus.EndOfBook -> return finish()
+
                 NextStatus.Failed -> return fail(ReadAloudError.SourceFailed)
+
                 NextStatus.Loaded -> moveTo(Pos(next!!, 0))
+
                 NextStatus.Unknown, NextStatus.Loading -> {
                     if (!isAt(item.pos)) moveTo(item.pos)
                     pastChapterEnd = true
@@ -444,10 +451,12 @@ class ReadAloudPlayer internal constructor(
                 resumeOnFocusGain = false
                 pauseInternal(abandonFocus = true)
             }
+
             AudioInterruption.TransientLoss -> if (playing) {
                 resumeOnFocusGain = true
                 pauseInternal(abandonFocus = false)
             }
+
             AudioInterruption.Gain -> if (resumeOnFocusGain) resumeInternal()
         }
     }

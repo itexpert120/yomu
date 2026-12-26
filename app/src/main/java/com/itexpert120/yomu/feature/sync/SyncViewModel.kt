@@ -144,13 +144,16 @@ class SyncViewModel @Inject constructor(
         val suggestions = if (typing) sync.suggestions(join.input.trim().split(Regex("\\s+")).last()) else emptyList()
         val (valid, error) = when (val parsed = sync.parse(join.input)) {
             is SyncPhrase.ParseResult.Valid -> true to null
+
             // Only complain once all 12 words are in.
             is SyncPhrase.ParseResult.WrongWordCount ->
                 false to
                     (if (parsed.count > SyncPhrase.WORD_COUNT) "That's more than ${SyncPhrase.WORD_COUNT} words." else null)
+
             is SyncPhrase.ParseResult.UnknownWords ->
                 false to
                     (if (typing && parsed.positions == listOf(wordCount(join.input))) null else unknownMessage(parsed.positions))
+
             SyncPhrase.ParseResult.BadChecksum -> false to "These words don't add up. Look for a typo."
         }
         return join.copy(valid = valid, error = error, suggestions = suggestions.takeUnless { valid }.orEmpty())

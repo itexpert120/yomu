@@ -77,6 +77,7 @@ private class YomuPressNode(
                             fadeIn = launch { strength.animateTo(1f, YomuMotion.scheme.fastEffectsSpec()) }
                         }
                     }
+
                     is PressInteraction.Release, is PressInteraction.Cancel -> {
                         val press = (interaction as? PressInteraction.Release)?.press ?: (interaction as PressInteraction.Cancel).press
                         held -= press

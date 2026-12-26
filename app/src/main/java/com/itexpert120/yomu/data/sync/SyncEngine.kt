@@ -306,7 +306,9 @@ internal class SyncEngine @Inject constructor(
                 // Pre-sync data is dated by its own timestamp so the genuinely newest copy wins
                 // when devices that both have history join the same group.
                 row == null -> Hlc(maxOf(record.timeHint, 1), 0, device)
+
                 row.deleted || row.payloadJson != record.payload -> clock.tick()
+
                 else -> continue
             }
             changed += record.toLedger(stamp)

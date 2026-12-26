@@ -568,8 +568,11 @@ private fun formatReadingDuration(seconds: Long): String? {
     return when {
         // Past 100 hours the minutes are noise, and they keep the chip narrow on small phones.
         hours >= 100 -> "${hours}h"
+
         hours > 0 -> "${hours}h ${minutes}m"
+
         minutes > 0 -> "${minutes}m"
+
         else -> "<1m"
     }
 }

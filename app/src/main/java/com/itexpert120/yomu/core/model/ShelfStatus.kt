@@ -18,7 +18,9 @@ enum class ShelfStatus(val label: String) {
         fun of(progress: Float, manualStatus: ManualStatus?): ShelfStatus = manualStatus?.shelfStatus ?: when {
             // Progress is capped below 1 until the book's real end is reached.
             progress >= 1f -> Finished
+
             progress > 0f -> Reading
+
             else -> ToRead
         }
     }

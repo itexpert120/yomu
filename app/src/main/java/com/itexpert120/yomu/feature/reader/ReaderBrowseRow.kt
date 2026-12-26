@@ -183,6 +183,7 @@ internal fun ReaderSwatch(
                     .clip(CircleShape)
                     .background(innerColor),
             )
+
             selected -> Icon(
                 imageVector = StackIcons.Check,
                 contentDescription = null,

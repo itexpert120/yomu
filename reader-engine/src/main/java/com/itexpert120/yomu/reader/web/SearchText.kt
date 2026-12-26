@@ -39,6 +39,7 @@ object SearchText {
             val c = markup[i]
             when {
                 c == '<' -> i = skipMarkup(markup, i)
+
                 c == '&' -> {
                     val end = entityEnd(markup, i)
                     val decoded = end?.let { entity(markup.substring(i + 1, it)) }
@@ -50,6 +51,7 @@ object SearchText {
                         i++
                     }
                 }
+
                 else -> {
                     val next = nextMarkup(markup, i)
                     folder.append(markup, i, next)

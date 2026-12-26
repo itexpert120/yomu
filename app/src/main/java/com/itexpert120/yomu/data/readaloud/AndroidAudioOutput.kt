@@ -43,7 +43,9 @@ class AndroidAudioOutput @Inject constructor(
         .setOnAudioFocusChangeListener { change ->
             when (change) {
                 AudioManager.AUDIOFOCUS_GAIN -> events.tryEmit(AudioInterruption.Gain)
+
                 AudioManager.AUDIOFOCUS_LOSS -> events.tryEmit(AudioInterruption.Loss)
+
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK,
                 -> events.tryEmit(AudioInterruption.TransientLoss)

@@ -184,6 +184,7 @@ internal class CurlGrip(
 
         const val COMMIT_SHARE = 0.33f
         const val FLING_FACTOR = 3f
+
         /** How much of the height the paper allows a drag uses, leaving the roll room. */
         const val HEADROOM = 0.9f
         private const val MIN_SPAN = 48f

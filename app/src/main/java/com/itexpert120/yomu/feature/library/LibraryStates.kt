@@ -51,10 +51,15 @@ import com.itexpert120.yomu.feature.collections.icon
 internal fun EmptyTab(tab: LibraryTab, onShowAll: () -> Unit) {
     val (title, body) = when (tab.status) {
         ShelfStatus.Reading -> "Nothing in progress" to "Books you’ve started reading show up here."
+
         ShelfStatus.ToRead -> "Nothing waiting" to "Books you haven’t opened yet line up here."
+
         ShelfStatus.Finished -> "Nothing finished yet" to "Books you finish land here."
+
         ShelfStatus.OnHold -> "Nothing on hold" to "Set a book to On hold from Organize to park it here."
+
         ShelfStatus.Dropped -> "Nothing dropped" to "Books you set to Dropped are kept here."
+
         null -> if (tab.isCollection) {
             "“${tab.label}” is empty" to "Long-press books in the library, then tap Organize to add them."
         } else {

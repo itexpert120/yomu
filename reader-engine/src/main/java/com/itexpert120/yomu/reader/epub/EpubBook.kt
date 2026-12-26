@@ -70,6 +70,7 @@ class EpubBook private constructor(
                 if (parser.eventType != XmlPullParser.START_TAG) continue
                 when (parser.name.localName()) {
                     "title" -> if (title == null) title = parser.nextText().trim().ifEmpty { null }
+
                     "item" -> {
                         val id = parser.getAttributeValue(null, "id")
                         val href = parser.getAttributeValue(null, "href")
@@ -77,6 +78,7 @@ class EpubBook private constructor(
                             manifest[id] = ManifestItem(href, parser.getAttributeValue(null, "media-type").orEmpty())
                         }
                     }
+
                     "itemref" -> parser.getAttributeValue(null, "idref")?.let(spine::add)
                 }
             }

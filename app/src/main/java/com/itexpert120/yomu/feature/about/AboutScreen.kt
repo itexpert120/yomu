@@ -81,9 +81,13 @@ internal fun AboutPane(onBack: (() -> Unit)?, diagnostics: @Composable (onBack: 
                 onOpen = { pageName = it.name },
                 onSendFeedback = { sendFeedback(context) },
             )
+
             AboutPage.Privacy -> PrivacyPage(onBack = home)
+
             AboutPage.Terms -> ProsePage(title = "Terms", onBack = home, sections = TermsSections)
+
             AboutPage.Acknowledgements -> ProsePage(title = "Acknowledgements", onBack = home, sections = AcknowledgementSections)
+
             AboutPage.Diagnostics -> diagnostics(home)
         }
     }

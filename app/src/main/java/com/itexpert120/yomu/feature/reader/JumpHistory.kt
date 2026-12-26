@@ -96,7 +96,9 @@ internal fun jumpBackLabel(origin: ReaderLocator, chapterTitle: String?): String
     val chapter = (origin.chapterTitle ?: chapterTitle)?.trim()?.takeIf { it.isNotEmpty() }
     return when {
         page != null -> "Back to p. $page"
+
         chapter != null -> "Back to $chapter"
+
         else -> {
             val percent = ((origin.bookProgress ?: 0.0) * 100).roundToInt()
             if (percent < 1) "Back to the beginning" else "Back to $percent%"

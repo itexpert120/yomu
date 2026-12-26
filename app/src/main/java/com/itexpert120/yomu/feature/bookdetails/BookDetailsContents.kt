@@ -127,7 +127,9 @@ internal fun LazyListScope.tocSection(
 
     when {
         toc.loading -> item { TocBuilding(gutter) }
+
         toc.items.isEmpty() -> item { TocEmpty(gutter) }
+
         // No item key: a book's TOC can legitimately repeat an href, and duplicate keys crash
         // LazyColumn. Positional binding is fine here (sort just rebinds in place).
         else -> items(motion.rows(toc.items), contentType = { TocRowContentType }) { entry ->
@@ -302,11 +304,15 @@ private fun TocRow(
     val titleColor by animateColorAsState(
         targetValue = when {
             entry.selected || entry.current -> stack.ink
+
             entry.readRun -> stack.muted
+
             // A volume's title heads its chapters, so it stays ink unless it is a read chapter itself.
             entry.children > 0 && !entry.jumpable -> stack.ink
+
             // Read chapters recede (like visited links) so unread ones stand out at a glance.
             !entry.jumpable || entry.read -> stack.muted
+
             else -> stack.ink
         },
         animationSpec = colorSpec,

@@ -42,6 +42,7 @@ object AnnotationRenderer {
                         h.note?.let { note -> append('\n').append(note.lines().joinToString("\\\n") { md(it) }).append('\n') }
                         append('\n').append('*').append(highlightCaption(h, zone)).append("*\n")
                     }
+
                     is AnnotationItem.Bookmark -> append("**Bookmark** · ").append(bookmarkCaption(item.bookmark, zone)).append('\n')
                 }
             }
@@ -68,6 +69,7 @@ object AnnotationRenderer {
                         h.note?.let { append("<p class=\"note\">").append(esc(it).replace("\n", "<br>")).append("</p>\n") }
                         append("<figcaption>").append(esc(highlightCaption(h, zone))).append("</figcaption>\n</figure>\n")
                     }
+
                     is AnnotationItem.Bookmark ->
                         append("<p class=\"bookmark\"><strong>Bookmark</strong> · ").append(esc(bookmarkCaption(item.bookmark, zone))).append("</p>\n")
                 }

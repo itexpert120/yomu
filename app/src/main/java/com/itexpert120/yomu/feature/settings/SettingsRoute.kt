@@ -90,13 +90,17 @@ fun SettingsRoute(
             ) { pane ->
                 when (pane) {
                     SettingsPane.Sync -> SyncRoute(onBack = null, viewModel = syncViewModel)
+
                     SettingsPane.Appearance -> AppearancePane(
                         state = state,
                         onSelectTheme = appViewModel::onSelectTheme,
                         onToggleOled = appViewModel::onSetOledDark,
                     )
+
                     SettingsPane.ReadingDefaults -> readingDefaults(null)
+
                     SettingsPane.Fonts -> FontLibraryRoute(onBack = null)
+
                     SettingsPane.About -> AboutPane(onBack = null)
                 }
             }
@@ -115,10 +119,14 @@ fun SettingsRoute(
                             onOpenPane = { pane ->
                                 when (pane) {
                                     SettingsPane.Sync -> onOpenSync?.invoke() ?: run { pageName = SettingsPage.Sync.name }
+
                                     SettingsPane.ReadingDefaults ->
                                         onOpenReaderDefaults?.invoke() ?: run { pageName = SettingsPage.ReadingDefaults.name }
+
                                     SettingsPane.Fonts -> onOpenFontLibrary()
+
                                     SettingsPane.About -> onOpenAbout()
+
                                     // Appearance is inline on the phone list; there is no page to open.
                                     SettingsPane.Appearance -> Unit
                                 }
@@ -128,7 +136,9 @@ fun SettingsRoute(
                             onSendFeedback = { sendFeedback(context) },
                         ),
                     )
+
                     SettingsPage.ReadingDefaults -> readingDefaults(home)
+
                     SettingsPage.Sync -> SyncRoute(onBack = home, viewModel = syncViewModel)
                 }
             }

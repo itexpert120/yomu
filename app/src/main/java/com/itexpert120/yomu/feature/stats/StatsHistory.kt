@@ -169,10 +169,12 @@ internal fun consolidateSessions(history: List<ReadingSessionItem>): List<Readin
         val bothRemoved = current.bookId == null && next.bookId == null && sameDay(current.startedAt, next.startedAt)
         current = if (
             bothRemoved ||
-            current.bookId != null &&
-            current.bookId == next.bookId &&
-            bothShort &&
-            gapSeconds <= MergeGapSeconds
+            (
+                current.bookId != null &&
+                    current.bookId == next.bookId &&
+                    bothShort &&
+                    gapSeconds <= MergeGapSeconds
+                )
         ) {
             current.copy(
                 seconds = current.seconds + next.seconds,

@@ -207,6 +207,7 @@ class FontRepository @Inject constructor(
                         result[style] = src
                         latinStyles += style
                     }
+
                     style !in latinStyles && style !in result -> result[style] = src
                 }
             }

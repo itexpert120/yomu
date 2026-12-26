@@ -66,7 +66,9 @@ class WikipediaRepository @Inject constructor() {
                         else -> parsed
                     }
                 }
+
                 HttpURLConnection.HTTP_NOT_FOUND -> WikipediaResult.NotFound
+
                 else -> {
                     runCatching { connection.errorStream?.bufferedReader()?.use { it.readText() } }
                     WikipediaResult.Error

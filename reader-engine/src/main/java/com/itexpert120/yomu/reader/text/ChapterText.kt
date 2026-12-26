@@ -46,6 +46,7 @@ object ChapterText {
                     }
                     builder.open(tag)
                 }
+
                 XmlPullParser.END_TAG -> {
                     if (skipDepth > 0) {
                         skipDepth--
@@ -53,6 +54,7 @@ object ChapterText {
                     }
                     builder.close(parser.name.substringAfter(':').lowercase())
                 }
+
                 XmlPullParser.TEXT -> if (skipDepth == 0) builder.text(parser.text)
             }
         }
@@ -85,6 +87,7 @@ object ChapterText {
                     }
                     if (tag == "ul" || tag == "ol") listDepth++
                 }
+
                 "br" -> {
                     text.append('\n')
                     pendingSpace = false

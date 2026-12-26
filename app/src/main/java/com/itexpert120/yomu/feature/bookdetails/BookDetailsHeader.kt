@@ -165,14 +165,19 @@ private fun ProgressFigure(book: BookDetailsUi, toc: TocUiState, centered: Boole
     val percent = (book.progress.coerceIn(0f, 1f) * 100).toInt()
     val caption = when {
         book.progress >= 1f -> "Finished"
+
         book.progress <= 0f -> "Not started"
+
         // A flat contents: the chapter's place in it, matching the number column.
         toc.flat && toc.currentNumber != null && toc.chapterTotal > 1 -> "Chapter ${toc.currentNumber} of ${toc.chapterTotal}"
+
         // In volumes the book's own numbering ("Chapter 121: …") reads truer than a position that
         // counts front matter.
         toc.chapterTotal > 1 && toc.currentTitle?.let { ChapterNumberPrefix.find(it) } != null ->
             "Chapter ${ChapterNumberPrefix.find(toc.currentTitle)!!.groupValues[1]} of ${toc.chapterTotal}"
+
         toc.currentTitle != null -> toc.currentTitle
+
         else -> "Read so far"
     }
     Column(

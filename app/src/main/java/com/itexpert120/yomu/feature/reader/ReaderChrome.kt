@@ -1,6 +1,5 @@
 package com.itexpert120.yomu.feature.reader
 
-import androidx.compose.ui.text.style.TextAlign
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -62,6 +61,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -178,6 +178,7 @@ internal fun chapterRemainingLabel(layout: ReaderLayout, pagesLeft: Int?, chapte
             else -> "$it pages left in chapter"
         }
     }
+
     ReaderLayout.Scroll -> "${chapterPercentLeft(chapterProgression)}% of chapter left"
 }
 
@@ -190,6 +191,7 @@ private fun footerRemainingLabel(layout: ReaderLayout, pagesLeft: Int?, chapterP
             else -> "$it pages left"
         }
     }
+
     ReaderLayout.Scroll -> "${chapterPercentLeft(chapterProgression)}% chapter left"
 }
 

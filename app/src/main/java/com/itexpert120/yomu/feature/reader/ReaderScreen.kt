@@ -308,9 +308,12 @@ fun ReaderScreen(
         targetValue = when {
             // Above a hinge there is no navigation bar to keep clear of.
             immersive && reading.settings.layout == ReaderLayout.Paged -> if (tabletop) 0.dp else pagedSafeBottom
+
             immersive -> 0.dp
+
             // Paged with no footer: still keep the last line clear of the gesture area.
             reading.settings.layout == ReaderLayout.Paged && !reading.settings.showFooter -> if (tabletop) 0.dp else pagedSafeBottom
+
             else -> baseBottomInset
         },
         animationSpec = if (yomuAnimationsEnabled()) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
@@ -373,6 +376,7 @@ fun ReaderScreen(
                 onBack = { onAction(ReaderAction.Back) },
                 onRetry = { onAction(ReaderAction.RetryOpen) },
             )
+
             navigator != null -> {
                 // Host the navigator even while loading so it can paint and fire its ready signal;
                 // an opaque scrim below covers the half-rendered page until that first paint.

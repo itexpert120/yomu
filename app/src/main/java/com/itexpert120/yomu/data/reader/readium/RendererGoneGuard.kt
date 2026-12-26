@@ -51,6 +51,7 @@ private fun View.guardWebViews(onRendererGone: () -> Unit) {
                 }
             }
         }
+
         is ViewGroup -> for (i in 0 until childCount) getChildAt(i).guardWebViews(onRendererGone)
     }
 }

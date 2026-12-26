@@ -61,10 +61,12 @@ internal fun contentsOutline(toc: List<ReaderTocItem>, currentHref: String?): Co
                 // A volume's own page (its title page) stays reachable as its first entry.
                 if (item.locatorJson != null) entries += index
             }
+
             item.depth == top -> {
                 if (header != null) close()
                 entries += index
             }
+
             item.locatorJson != null -> entries += index
         }
     }

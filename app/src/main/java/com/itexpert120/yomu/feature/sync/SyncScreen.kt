@@ -173,34 +173,42 @@ internal data class SyncSummary(val title: String, val detail: String, val icon:
 @Composable
 internal fun syncSummary(state: SyncUiState): SyncSummary = when (state.mode) {
     SyncMode.Unavailable -> SyncSummary("Sync isn't available", "Not included in this build", StackIcons.SyncDisabled)
+
     SyncMode.Off -> if (state.status.phase == Phase.GroupDeleted) {
         SyncSummary("Sync is off", "Turned off on another device", StackIcons.SyncDisabled)
     } else {
         SyncSummary("Sync is off", "Keep your reading the same on every device", StackIcons.Sync)
     }
+
     SyncMode.On -> statusSummary(state.status)
 }
 
 @Composable
 private fun statusSummary(status: SyncStatus): SyncSummary = when (status.phase) {
     Phase.Off, Phase.Connecting -> SyncSummary("Connecting…", "Opening a secure connection.", StackIcons.CloudSync)
+
     Phase.Syncing -> SyncSummary("Syncing…", "Sending and receiving changes.", StackIcons.Sync)
+
     Phase.UpToDate -> SyncSummary("Up to date", lastSyncedText(status.lastSyncedAt), StackIcons.CloudDone)
+
     Phase.Offline -> SyncSummary(
         "Offline",
         "Changes are saved and will sync when you're back online.",
         StackIcons.CloudOff,
     )
+
     Phase.UpdateRequired -> SyncSummary(
         "Update needed",
         "Update Open Reader to keep syncing. Nothing is lost meanwhile.",
         StackIcons.SystemUpdate,
     )
+
     Phase.ServerOutdated -> SyncSummary(
         "Sync server unavailable",
         "Your changes are saved here and will sync once it's back.",
         StackIcons.Dns,
     )
+
     Phase.GroupDeleted -> SyncSummary(
         "Turned off on another device",
         "Turn it on again here with your sync words.",

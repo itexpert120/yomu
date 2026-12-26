@@ -166,6 +166,7 @@ fun PagedReader(
                                     offset.snapTo(-1f)
                                     settle(-FLING_PX_PER_S * 2)
                                 }
+
                                 tap.x < size.width / 3 && previous(position) != null -> {
                                     offset.snapTo(1f)
                                     settle(FLING_PX_PER_S * 2)
@@ -213,11 +214,13 @@ fun PagedReader(
                     next(current)?.let { key(it) { Page(chapters, it, Modifier.fillMaxSize()) } }
                     key(current) { Page(chapters, current, moving) }
                 }
+
                 // Backward: the previous page comes back on top of the current one.
                 direction > 0 -> {
                     key(current) { Page(chapters, current, Modifier.fillMaxSize()) }
                     previous(current)?.let { key(it) { Page(chapters, it, moving) } }
                 }
+
                 else -> key(current) { Page(chapters, current, Modifier.fillMaxSize(), onDrawn = onFirstPage) }
             }
         }
