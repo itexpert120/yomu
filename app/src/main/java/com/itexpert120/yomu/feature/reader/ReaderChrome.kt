@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.feature.reader
 
+import androidx.compose.ui.text.style.TextAlign
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -234,23 +235,24 @@ internal fun ReaderFooter(
     ) {
         if (showBattery) FooterBattery(color = footerInk, background = colors.page, active = deviceStatusActive)
         if (showClock) FooterClock(color = footerInk, active = deviceStatusActive)
-        Spacer(Modifier.weight(1f))
         val page = printedPageLabel(pageLabel)
-        if (settings.footerShowPageNumber && page != null) {
-            Text(text = page, color = footerInk, style = ReaderFigures, maxLines = 1)
-        }
         val remaining = footerRemainingLabel(settings.layout, chapterPagesLeft, chapterProgression)
-        if (settings.footerShowPagesLeft && remaining != null) {
-            Text(text = remaining, color = footerInk, style = ReaderFigures, maxLines = 1)
-        }
-        val chapterTime = ReadingTime.footerChapterLabel(minutesLeftInChapter)
-        if (settings.footerShowTimeLeft && chapterTime != null) {
-            Text(text = chapterTime, color = footerInk, style = ReaderFigures, maxLines = 1)
-        }
-        val bookTime = ReadingTime.footerBookLabel(minutesLeftInBook)
-        if (settings.footerShowBookTimeLeft && bookTime != null) {
-            Text(text = bookTime, color = footerInk, style = ReaderFigures, maxLines = 1)
-        }
+        // One line that gives way at its end, so a narrow phone never squeezes out the percentage.
+        val details = listOfNotNull(
+            page.takeIf { settings.footerShowPageNumber },
+            remaining.takeIf { settings.footerShowPagesLeft },
+            ReadingTime.footerChapterLabel(minutesLeftInChapter).takeIf { settings.footerShowTimeLeft },
+            ReadingTime.footerBookLabel(minutesLeftInBook).takeIf { settings.footerShowBookTimeLeft },
+        ).joinToString("   ")
+        Text(
+            text = details,
+            color = footerInk,
+            style = ReaderFigures,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
         if (settings.footerShowProgress) {
             Text(text = progressPercent?.let { "$it%" } ?: "", color = footerInk, style = ReaderFigures)
         }

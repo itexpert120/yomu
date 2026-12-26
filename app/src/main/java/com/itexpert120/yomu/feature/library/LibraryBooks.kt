@@ -265,6 +265,8 @@ private fun SelectableCover(
                     scaleY = scale.value
                 }
                 .stackCoverShadow(shape),
+            // Every card names its book itself; TalkBack shouldn't hear the title twice.
+            described = false,
         )
         SelectionMark(selecting = selecting, selected = selected, small = thumbnail)
     }
@@ -319,6 +321,8 @@ internal fun BookCoverImage(
     shape: androidx.compose.ui.graphics.Shape = YomuShapeTokens.cover,
     // Thumbnails are too small to set a title on; they show the colour alone.
     showTitle: Boolean = true,
+    // False where the surrounding card already names the book to accessibility.
+    described: Boolean = true,
 ) {
     Box(
         modifier = modifier
@@ -339,7 +343,7 @@ internal fun BookCoverImage(
             }
             AsyncImage(
                 model = request,
-                contentDescription = book.title,
+                contentDescription = book.title.takeIf { described },
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )

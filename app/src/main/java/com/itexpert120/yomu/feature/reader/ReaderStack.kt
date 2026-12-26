@@ -1,5 +1,7 @@
 package com.itexpert120.yomu.feature.reader
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -153,12 +155,16 @@ internal fun ReaderChromeSlider(
     val currentOnSeek by rememberUpdatedState(onSeek)
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Where along the track a touch at x is: it runs from the right under right-to-left.
+    fun fractionAt(x: Float, width: Int) = (if (rtl) 1f - x / width else x / width).coerceIn(0f, 1f)
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(fraction) }
     val shown = { if (dragging) dragFraction else fraction.coerceIn(0f, 1f) }
     Box(
         modifier = modifier
-            .height(28.dp)
+            // The minimum touch target; the track and handle are drawn in its middle.
+            .height(48.dp)
             .semantics {
                 this.contentDescription = contentDescription
                 stateDescription?.let { this.stateDescription = it }
@@ -173,16 +179,16 @@ internal fun ReaderChromeSlider(
             .then(
                 if (enabled) {
                     Modifier
-                        .pointerInput(Unit) {
+                        .pointerInput(rtl) {
                             detectTapGestures { offset ->
-                                currentOnSeek((offset.x / size.width).coerceIn(0f, 1f))
+                                currentOnSeek(fractionAt(offset.x, size.width))
                             }
                         }
-                        .pointerInput(Unit) {
+                        .pointerInput(rtl) {
                             detectHorizontalDragGestures(
                                 onDragStart = { offset ->
                                     dragging = true
-                                    dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                    dragFraction = fractionAt(offset.x, size.width)
                                     currentOnDrag?.invoke(dragFraction)
                                 },
                                 onDragEnd = {
@@ -196,7 +202,8 @@ internal fun ReaderChromeSlider(
                                 },
                             ) { change, amount ->
                                 change.consume()
-                                dragFraction = (dragFraction + amount / size.width).coerceIn(0f, 1f)
+                                val moved = if (rtl) -amount else amount
+                                dragFraction = (dragFraction + moved / size.width).coerceIn(0f, 1f)
                                 currentOnDrag?.invoke(dragFraction)
                             }
                         }
@@ -209,9 +216,11 @@ internal fun ReaderChromeSlider(
                 val handleWidth = 6.dp.toPx()
                 val handleHeight = 24.dp.toPx()
                 val y = size.height / 2
-                val x = shown() * size.width
+                val x = (if (rtl) 1f - shown() else shown()) * size.width
                 drawRoundRect(track, Offset(0f, y - trackHeight / 2), Size(size.width, trackHeight), CornerRadius(trackHeight / 2))
-                drawRoundRect(fill, Offset(0f, y - trackHeight / 2), Size(x, trackHeight), CornerRadius(trackHeight / 2))
+                val filledFrom = if (rtl) x else 0f
+                val filled = if (rtl) size.width - x else x
+                drawRoundRect(fill, Offset(filledFrom, y - trackHeight / 2), Size(filled, trackHeight), CornerRadius(trackHeight / 2))
                 drawRoundRect(
                     fill,
                     Offset((x - handleWidth / 2).coerceIn(0f, size.width - handleWidth), y - handleHeight / 2),

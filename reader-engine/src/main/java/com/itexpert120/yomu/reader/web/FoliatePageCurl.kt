@@ -1,8 +1,10 @@
 package com.itexpert120.yomu.reader.web
 
 import android.app.Activity
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
@@ -94,11 +96,13 @@ internal class FoliatePageCurl(
         webView.addOnAttachStateChangeListener(
             object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) {
+                    v.context.applicationContext.registerComponentCallbacks(memoryCallbacks)
                     if (surface.parent != null) return
                     (webView.rootView as? ViewGroup)?.addView(surface, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 }
 
                 override fun onViewDetachedFromWindow(v: View) {
+                    v.context.applicationContext.unregisterComponentCallbacks(memoryCallbacks)
                     cancelAll()
                     (surface.parent as? ViewGroup)?.removeView(surface)
                 }
@@ -379,8 +383,13 @@ internal class FoliatePageCurl(
                         captureTarget(since)
                         return@withSnapshot
                     }
+                    val replaced = target
                     target = shot
                     redraw()
+                    // A retake (the section settled later) frees the one it replaces.
+                    if (replaced != null && replaced !== shot && replaced !== this.shot && replaced !== current) {
+                        surface.releaseAfterDrawing(listOf(replaced))
+                    }
                 }
             }
         }
@@ -715,6 +724,25 @@ internal class FoliatePageCurl(
 
     // endregion
 
+    /** Frees the full-screen snapshots; the next touch takes a new one. */
+    private fun dropSnapshots() {
+        if (turn != null || capturing) return
+        adopt(null)
+        staging?.recycle()
+        staging = null
+    }
+
+    private val memoryCallbacks = object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) {
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) dropSnapshots()
+        }
+
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() = dropSnapshots()
+    }
+
     fun release() {
         cancelAll()
         velocity?.recycle()
@@ -722,7 +750,8 @@ internal class FoliatePageCurl(
         surface.release()
         current?.let { surface.releaseAfterDrawing(listOf(it)) }
         current = null
-        staging?.recycle()
+        // A capture under way still writes to or reads from it: the collector takes it then.
+        if (!capturing) staging?.recycle()
         staging = null
     }
 

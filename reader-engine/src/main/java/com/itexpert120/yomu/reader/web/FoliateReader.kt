@@ -13,6 +13,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.ActionMode
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -151,13 +152,16 @@ class FoliateReader(
     // The page's own safe area (see updateSafeArea), last sent, in px.
     private var safeArea: Pair<Int, Int>? = null
 
+    // Kept to remove on close: once attached it lives on the window's observer, which outlives us.
+    private val safeAreaListener = ViewTreeObserver.OnGlobalLayoutListener { updateSafeArea() }
+
     init {
         // Debug builds: the page can be inspected from chrome://inspect.
         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
         webView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateSafeArea() }
         // The view can also move without changing size (its container settling after an
         // animation), which changes how much of it the bars cover.
-        webView.viewTreeObserver.addOnGlobalLayoutListener { updateSafeArea() }
+        webView.viewTreeObserver.addOnGlobalLayoutListener(safeAreaListener)
         ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
             view.post { updateSafeArea() }
             ViewCompat.onApplyWindowInsets(view, insets)
@@ -231,10 +235,10 @@ class FoliateReader(
     fun setHighlights(highlightsJson: String) = call("globalThis.yomuSetHighlights?.($highlightsJson)")
 
     /** Restyles the page; [settingsJson] as `settings` in [open]. */
-    fun applySettings(settingsJson: String) = webView.evaluateJavascript("globalThis.yomuApplySettings?.($settingsJson)", null)
+    fun applySettings(settingsJson: String) = call("globalThis.yomuApplySettings?.($settingsJson)")
 
     /** Jumps to [targetJson]: `{ cfi }`, `{ href }` or `{ index, fraction }`. */
-    fun goTo(targetJson: String) = webView.evaluateJavascript("globalThis.yomuGoTo?.($targetJson)", null)
+    fun goTo(targetJson: String) = call("globalThis.yomuGoTo?.($targetJson)")
 
     /**
      * Searches the book: [requestJson] is `{ id, query, sections, limit }` (see yomuSearch in
@@ -271,6 +275,7 @@ class FoliateReader(
 
     override fun close() {
         curl?.release()
+        webView.viewTreeObserver.removeOnGlobalLayoutListener(safeAreaListener)
         (view.parent as? ViewGroup)?.removeView(view)
         webView.destroy()
         zip?.close()
