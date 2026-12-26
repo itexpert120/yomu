@@ -57,7 +57,7 @@ private val PreviewBooks = PreviewTitles.mapIndexed { index, (title, author) ->
 }
 
 private val PreviewTabs = listOf(
-    LibraryTab(LibraryTabKeys.ALL, "All", 9),
+    LibraryTab(LibraryTabKeys.DEFAULT, "Default", 7),
     LibraryTab(LibraryTabKeys.READING, "Reading", 4, status = ShelfStatus.Reading),
     LibraryTab(LibraryTabKeys.TO_READ, "To read", 3, status = ShelfStatus.ToRead),
     LibraryTab(LibraryTabKeys.FINISHED, "Finished", 0, status = ShelfStatus.Finished),
@@ -66,7 +66,7 @@ private val PreviewTabs = listOf(
 
 private fun previewState(
     viewMode: LibraryViewMode = LibraryViewMode.ComfortableGrid,
-    selectedTab: String = LibraryTabKeys.ALL,
+    selectedTab: String = LibraryTabKeys.DEFAULT,
     selecting: Boolean = false,
     searchQuery: String? = null,
     empty: Boolean = false,
@@ -78,7 +78,7 @@ private fun previewState(
         LibraryPage(
             tab.key,
             when (tab.key) {
-                LibraryTabKeys.ALL -> matching
+                LibraryTabKeys.DEFAULT -> matching.drop(2)
                 LibraryTabKeys.READING -> matching.filter { it.progress in 0.01f..0.99f }
                 LibraryTabKeys.TO_READ -> matching.filter { it.progress == 0f }
                 LibraryTabKeys.FINISHED -> emptyList()
@@ -90,13 +90,14 @@ private fun previewState(
     return LibraryUiState(
         isLoading = loading,
         totalCount = if (empty) 0 else PreviewBooks.size,
-        selectableCount = current.bookCount,
         pile = if (searchQuery == null && !empty) PreviewBooks.filter { it.progress in 0.01f..0.99f }.take(3) else emptyList(),
         chapters = mapOf("0" to "Chapter VII", "1" to "Chapter 17", "2" to "Chapter 3: It Is a Truth"),
-        books = current.books,
+        books = if (searchQuery != null) matching else current.books,
         viewMode = viewMode,
         searchActive = searchQuery != null,
         searchQuery = query,
+        searchShelf = PreviewTabs.firstOrNull { it.key == selectedTab && searchQuery != null && it.key != LibraryTabKeys.DEFAULT },
+        collectionLabels = PreviewBooks.take(2).associate { it.id to "Classics" },
         recentSearches = listOf("grahame", "dalloway", "the river bank"),
         selectionMode = selecting,
         selectedIds = if (selecting) setOf("0", "3", "5") else emptySet(),
@@ -104,6 +105,7 @@ private fun previewState(
         selectedTab = selectedTab,
         pages = pages,
         allTabs = PreviewTabs,
+        selectedTitles = if (selecting) listOf("0", "3", "5").map { PreviewBooks[it.toInt()].title } else emptyList(),
     )
 }
 

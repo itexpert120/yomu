@@ -39,8 +39,9 @@ internal fun LibraryTabPager(
     state: LibraryUiState,
     pagerState: PagerState,
     onSelectTab: (String) -> Unit,
-    onClearSearch: () -> Unit,
-    onShowAll: () -> Unit,
+    onShowDefault: () -> Unit,
+    onShowTab: (String) -> Unit,
+    onEditTabs: () -> Unit,
     modifier: Modifier = Modifier,
     pageContent: @Composable (LibraryPage) -> Unit,
 ) {
@@ -76,17 +77,10 @@ internal fun LibraryTabPager(
     ) { index ->
         val page = state.pages.getOrNull(index) ?: return@HorizontalPager
         val tab = tabs[index]
-        when {
-            page.bookCount > 0 -> pageContent(page)
-
-            state.searchActive && state.searchQuery.isNotBlank() -> NoSearchResults(
-                query = state.searchQuery,
-                tabLabel = null,
-                onShowAll = null,
-                onClear = onClearSearch,
-            )
-
-            else -> EmptyTab(tab = tab, onShowAll = onShowAll)
+        if (page.bookCount > 0) {
+            pageContent(page)
+        } else {
+            EmptyTab(tab = tab, tabs = tabs, onShowDefault = onShowDefault, onShowTab = onShowTab, onEditTabs = onEditTabs)
         }
     }
 }

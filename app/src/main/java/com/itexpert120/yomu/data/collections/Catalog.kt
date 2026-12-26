@@ -9,9 +9,9 @@ import com.itexpert120.yomu.core.model.shelfStatus
 
 /** One book in the library with the ids of the collections it is in. */
 data class CatalogEntry(val book: Book, val collectionIds: Set<String>) {
-    /** Whether this book is listed under the library tab [key]: All, its shelf status, or a collection it is in. */
+    /** Whether this book is listed under the library tab [key]: Default (in no collection), its shelf status, or a collection it is in. */
     fun belongsTo(key: String): Boolean {
-        if (key == LibraryTabKeys.ALL) return true
+        if (key == LibraryTabKeys.DEFAULT) return collectionIds.isEmpty()
         LibraryTabKeys.status(key)?.let { return book.shelfStatus == it }
         return LibraryTabKeys.collectionId(key)?.let { it in collectionIds } ?: false
     }
@@ -22,8 +22,14 @@ data class CatalogEntry(val book: Book, val collectionIds: Set<String>) {
  * order. Library, Book Details and Organize all read from it, so tabs, counts and the Organize
  * projection are computed one way.
  */
-class Catalog(val entries: List<CatalogEntry>, val collections: List<BookCollection>) {
-    private val byId: Map<String, CatalogEntry> by lazy { entries.associateBy { it.book.id.value } }
+class Catalog(entries: List<CatalogEntry>, val collections: List<BookCollection>) {
+    // A synced membership can arrive before its collection does. Until then the book counts as
+    // uncategorised, or it would be on no tab at all.
+    val entries: List<CatalogEntry> = collections.mapTo(HashSet()) { it.id }.let { known ->
+        entries.map { if (known.containsAll(it.collectionIds)) it else it.copy(collectionIds = it.collectionIds intersect known) }
+    }
+
+    private val byId: Map<String, CatalogEntry> by lazy { this.entries.associateBy { it.book.id.value } }
 
     fun entry(id: BookId): CatalogEntry? = byId[id.value]
 
@@ -49,7 +55,7 @@ class Catalog(val entries: List<CatalogEntry>, val collections: List<BookCollect
     }
 
     /**
-     * The library tabs for a device's [order] and [hidden] tabs, with [selected] falling back to All
+     * The library tabs for a device's [order] and [hidden] tabs, with [selected] falling back to Default
      * when its tab no longer shows (a collection deleted here or on a synced device, or a hidden tab).
      */
     fun tabs(order: List<String>, hidden: Set<String>, selected: String): LibraryTabs {
@@ -60,17 +66,17 @@ class Catalog(val entries: List<CatalogEntry>, val collections: List<BookCollect
             // doesn't yank it away mid-use.
             !hiddenByUser && (!isOptionalTab(tab.key) || tab.count > 0 || tab.key == selected)
         }
-        val selectedKey = selected.takeIf { key -> visible.any { it.key == key } } ?: LibraryTabKeys.ALL
+        val selectedKey = selected.takeIf { key -> visible.any { it.key == key } } ?: LibraryTabKeys.DEFAULT
         return LibraryTabs(all = all, visible = visible, selected = selectedKey)
     }
 
     /**
-     * Every tab, shown or not: All first, then the status tabs, then the collections, each group in
+     * Every tab, shown or not: Default first, then the status tabs, then the collections, each group in
      * the user's [order]; tabs the order doesn't mention (a new collection) keep their default place.
      */
     private fun allTabs(order: List<String>): List<LibraryTab> {
         fun count(key: String) = entries.count { it.belongsTo(key) }
-        val defaults = StatusTabs.map { (key, status) -> LibraryTab(key, status?.label ?: "All", count(key), status = status) } +
+        val defaults = StatusTabs.map { (key, status) -> LibraryTab(key, status?.label ?: "Default", count(key), status = status) } +
             collections.map { c ->
                 val key = LibraryTabKeys.collection(c.id)
                 LibraryTab(key, c.name, count(key), isCollection = true)
@@ -92,7 +98,7 @@ class Catalog(val entries: List<CatalogEntry>, val collections: List<BookCollect
     }
 }
 
-/** A library tab: All, a shelf status ([status]) or one of the user's collections. */
+/** A library tab: Default, a shelf status ([status]) or one of the user's collections. */
 data class LibraryTab(
     val key: String,
     val label: String,
@@ -110,7 +116,8 @@ data class LibraryTabs(val all: List<LibraryTab>, val visible: List<LibraryTab>,
 
 /** Stable tab keys; they are stored device-locally (last tab, order, hidden tabs). */
 object LibraryTabKeys {
-    const val ALL = "all"
+    // Stored as "all", its value when the tab listed every book, so a remembered tab carries over.
+    const val DEFAULT = "all"
     const val READING = "reading"
     const val TO_READ = "toRead"
     const val FINISHED = "finished"
@@ -120,16 +127,16 @@ object LibraryTabKeys {
 
     fun collection(id: String) = COLLECTION_PREFIX + id
 
-    /** The collection id a tab key refers to, or null for All and status tabs. */
+    /** The collection id a tab key refers to, or null for Default and status tabs. */
     fun collectionId(key: String): String? = if (key.startsWith(COLLECTION_PREFIX)) key.substring(COLLECTION_PREFIX.length) else null
 
-    /** The shelf status a tab key shows, or null for All and collection tabs. */
+    /** The shelf status a tab key shows, or null for Default and collection tabs. */
     fun status(key: String): ShelfStatus? = StatusTabs.firstOrNull { it.first == key }?.second
 }
 
-/** The built-in tabs (All, then each shelf status), in their default order. */
+/** The built-in tabs (Default, then each shelf status), in their default order. */
 private val StatusTabs: List<Pair<String, ShelfStatus?>> = listOf(
-    LibraryTabKeys.ALL to null,
+    LibraryTabKeys.DEFAULT to null,
     LibraryTabKeys.READING to ShelfStatus.Reading,
     LibraryTabKeys.TO_READ to ShelfStatus.ToRead,
     LibraryTabKeys.FINISHED to ShelfStatus.Finished,
@@ -137,12 +144,12 @@ private val StatusTabs: List<Pair<String, ShelfStatus?>> = listOf(
     LibraryTabKeys.DROPPED to ShelfStatus.Dropped,
 )
 
-/** Tabs the user may turn off: every status tab and collection; All always stays. */
-fun isHideableTab(key: String) = key != LibraryTabKeys.ALL
+/** Tabs the user may turn off: every status tab and collection; Default always stays. */
+fun isHideableTab(key: String) = key != LibraryTabKeys.DEFAULT
 
-/** All, then the status tabs, then the collections: the order only moves tabs within their group. */
+/** Default, then the status tabs, then the collections: the order only moves tabs within their group. */
 private fun tabGroup(key: String): Int = when {
-    key == LibraryTabKeys.ALL -> 0
+    key == LibraryTabKeys.DEFAULT -> 0
     LibraryTabKeys.collectionId(key) == null -> 1
     else -> 2
 }

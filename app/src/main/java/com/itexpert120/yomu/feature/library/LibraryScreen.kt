@@ -140,6 +140,9 @@ fun LibraryScreen(
     onSetTabHidden: (key: String, hidden: Boolean) -> Unit = { _, _ -> },
     onSetSelectedInCollection: (id: String, member: Boolean) -> Unit = { _, _ -> },
     onSetSelectedStatus: (ManualStatus?) -> Unit = {},
+    onOrganizeOpened: () -> Unit = {},
+    onOrganizeClosed: () -> Unit = {},
+    onSearchEverywhere: () -> Unit = {},
     onRememberSearch: (String) -> Unit = {},
     onForgetSearch: (String) -> Unit = {},
     // Shown on the empty library when the app can take the user to join sync.
@@ -184,7 +187,8 @@ fun LibraryScreen(
     }
 
     val selecting = state.selectionMode
-    val searching = state.searchActive && !selecting
+    // Selecting from search keeps the results on screen: the picked book may not be on the open tab.
+    val searching = state.searchActive
     val content = when {
         state.isLoading -> ShelfContent.Loading
         state.totalCount == 0 -> ShelfContent.Empty
@@ -199,15 +203,14 @@ fun LibraryScreen(
         rememberPagerState(initialPage = selectedIndex) { state.tabs.size }
     }
     val pagerScope = rememberCoroutineScope()
-    val showAllBooks: () -> Unit = {
-        val all = state.tabs.indexOfFirst { it.key == LibraryTabKeys.ALL }
-        onSelectTab(LibraryTabKeys.ALL)
-        // From search the pager isn't on screen: just move it there for when it returns.
-        if (all >= 0 && searching) {
-            pagerState.requestScrollToPage(all)
-        } else if (all >= 0) {
-            pagerScope.launch { pagerState.animateScrollToPage(all) }
-        }
+    val showDefaultTab: () -> Unit = {
+        val index = state.tabs.indexOfFirst { it.key == LibraryTabKeys.DEFAULT }
+        onSelectTab(LibraryTabKeys.DEFAULT)
+        if (index >= 0) pagerScope.launch { pagerState.animateScrollToPage(index) }
+    }
+    val showTab: (String) -> Unit = { key ->
+        val index = state.tabs.indexOfFirst { it.key == key }
+        if (index >= 0) pagerScope.launch { pagerState.animateScrollToPage(index) }
     }
 
     YomuAppSurface {
@@ -319,8 +322,9 @@ fun LibraryScreen(
                 state = state,
                 pagerState = pagerState,
                 onSelectTab = onSelectTab,
-                onClearSearch = { onSearchQueryChange("") },
-                onShowAll = showAllBooks,
+                onShowDefault = showDefaultTab,
+                onShowTab = showTab,
+                onEditTabs = { showManageCollections = true },
                 modifier = Modifier.weight(1f),
                 pageContent = bookPage,
             )
@@ -366,11 +370,14 @@ fun LibraryScreen(
                         onQueryChange = onSearchQueryChange,
                         onForgetSearch = onForgetSearch,
                         onOpen = { book ->
-                            onRememberSearch(state.searchQuery)
-                            onOpenDetails(book.id)
+                            if (!state.selectionMode) onRememberSearch(state.searchQuery)
+                            onCardClick(book)
                         },
-                        onLongPress = { book -> onEnterSelection(book.id) },
-                        onShowAll = showAllBooks,
+                        onLongPress = { book ->
+                            focusManager.clearFocus()
+                            onCardLongPress(book)
+                        },
+                        onSearchEverywhere = onSearchEverywhere,
                     )
                 },
                 onSearchQueryChange = onSearchQueryChange,
@@ -402,7 +409,10 @@ fun LibraryScreen(
         ) {
             LibrarySelectionToolbar(
                 selectedCount = state.selectedIds.size,
-                onOrganize = { showOrganize = true },
+                onOrganize = {
+                    onOrganizeOpened()
+                    showOrganize = true
+                },
                 onMarkRead = onMarkSelectedRead,
                 onMarkUnread = onMarkSelectedUnread,
                 onDelete = { showDeleteConfirm = true },
@@ -428,7 +438,10 @@ fun LibraryScreen(
             onSetStatus = onSetSelectedStatus,
             onSetCollection = onSetSelectedInCollection,
             onCreateCollection = { onCreateCollection(it, true) },
-            onDismiss = { showOrganize = false },
+            onDismiss = {
+                showOrganize = false
+                onOrganizeClosed()
+            },
         )
 
         ManageTabsSheet(
@@ -445,7 +458,7 @@ fun LibraryScreen(
 
         ConfirmRemoveDialog(
             visible = showDeleteConfirm,
-            titles = if (showDeleteConfirm) state.selectedTitles() else emptyList(),
+            titles = if (showDeleteConfirm) state.selectedTitles else emptyList(),
             onCancel = { showDeleteConfirm = false },
             onConfirm = {
                 showDeleteConfirm = false
@@ -454,13 +467,6 @@ fun LibraryScreen(
         )
     }
 }
-
-private fun LibraryUiState.selectedTitles(): List<String> = pages.asSequence()
-    .flatMap { it.books }
-    .filter { it.id in selectedIds }
-    .distinctBy { it.id }
-    .map { it.title }
-    .toList()
 
 /**
  * Stack's library on a phone or tablet: the title and the pile of books in progress lie on the desk;
@@ -631,7 +637,7 @@ private fun StackedLibrary(
             when {
                 state.selectionMode -> LibrarySelectionHeader(
                     selectedCount = state.selectedIds.size,
-                    allSelected = state.selectedIds.isNotEmpty() && state.selectedIds.size == state.selectableCount,
+                    allSelected = state.allSelected,
                     onExitSelection = onExitSelection,
                     onSelectAll = onSelectAll,
                     onDeselectAll = onDeselectAll,

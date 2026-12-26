@@ -46,9 +46,21 @@ import com.itexpert120.yomu.data.collections.LibraryTab
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
 import com.itexpert120.yomu.feature.collections.icon
 
-/** An empty shelf: what lands here, and (unless this is All) a way back to every book. */
+/**
+ * An empty shelf: what lands here, and a way on. Elsewhere that is back to Default; an empty
+ * Default means every book is in a collection, so it leads to one of them (or, with those hidden,
+ * to the Shelves sheet).
+ */
 @Composable
-internal fun EmptyTab(tab: LibraryTab, onShowAll: () -> Unit) {
+internal fun EmptyTab(
+    tab: LibraryTab,
+    tabs: List<LibraryTab>,
+    onShowDefault: () -> Unit,
+    onShowTab: (String) -> Unit,
+    onEditTabs: () -> Unit,
+) {
+    val isDefault = tab.key == LibraryTabKeys.DEFAULT
+    val filled = tabs.firstOrNull { it.isCollection && it.count > 0 }
     val (title, body) = when (tab.status) {
         ShelfStatus.Reading -> "Nothing in progress" to "Books you’ve started reading show up here."
 
@@ -61,9 +73,9 @@ internal fun EmptyTab(tab: LibraryTab, onShowAll: () -> Unit) {
         ShelfStatus.Dropped -> "Nothing dropped" to "Books you set to Dropped are kept here."
 
         null -> if (tab.isCollection) {
-            "“${tab.label}” is empty" to "Long-press books in the library, then tap Organize to add them."
+            "“${tab.label}” is empty" to "Long-press books on another shelf, then tap Organize to add them."
         } else {
-            "No books here" to "Import a book to start your library."
+            "Every book is in a collection" to "Books you haven’t put in a collection show up here."
         }
     }
     Box(
@@ -76,10 +88,13 @@ internal fun EmptyTab(tab: LibraryTab, onShowAll: () -> Unit) {
             title = title,
             body = body,
             modifier = Modifier.padding(top = 20.dp),
-            actions = if (tab.key != LibraryTabKeys.ALL) {
-                { YomuButton(text = "See all books", onClick = onShowAll, emphasis = YomuButtonEmphasis.Secondary) }
-            } else {
-                null
+            actions = {
+                val (label, onClick) = when {
+                    !isDefault -> "Go to Default" to onShowDefault
+                    filled != null -> "Open ${filled.label}" to { onShowTab(filled.key) }
+                    else -> "Choose shelves to show" to onEditTabs
+                }
+                YomuButton(text = label, onClick = onClick, emphasis = YomuButtonEmphasis.Secondary)
             },
         )
     }

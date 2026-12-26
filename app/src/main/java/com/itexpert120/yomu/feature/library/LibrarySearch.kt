@@ -42,11 +42,10 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
-import com.itexpert120.yomu.data.collections.LibraryTabKeys
 
 /**
  * The body of library search: recent searches while the field is empty, then live results as rows
- * with a count (and, when a shelf other than All is open, a chip naming it that widens the search).
+ * with a count (and, when a tab narrows the search, a chip naming it that widens it to every book).
  */
 @Composable
 internal fun LibrarySearchResults(
@@ -58,11 +57,10 @@ internal fun LibrarySearchResults(
     onForgetSearch: (String) -> Unit,
     onOpen: (LibraryBook) -> Unit,
     onLongPress: (LibraryBook) -> Unit,
-    onShowAll: () -> Unit,
+    onSearchEverywhere: () -> Unit,
 ) {
     val query = state.searchQuery.trim()
-    val shelf = state.tabs.firstOrNull { it.key == state.selectedTab }
-        ?.takeIf { it.key != LibraryTabKeys.ALL }
+    val shelf = state.searchShelf
     if (query.isEmpty()) {
         RecentSearches(
             recent = state.recentSearches,
@@ -81,7 +79,7 @@ internal fun LibrarySearchResults(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (shelf != null) ShelfFilterChip(label = shelf.label, onRemove = onShowAll)
+            if (shelf != null) ShelfFilterChip(label = shelf.label, onRemove = onSearchEverywhere)
             Text(
                 text = if (books.size == 1) "1 result" else "${books.size} results",
                 style = MaterialTheme.typography.labelLarge,
@@ -93,7 +91,7 @@ internal fun LibrarySearchResults(
             NoSearchResults(
                 query = query,
                 tabLabel = shelf?.label,
-                onShowAll = shelf?.let { onShowAll },
+                onShowAll = shelf?.let { onSearchEverywhere },
                 onClear = { onQueryChange("") },
             )
         } else {
@@ -111,7 +109,11 @@ internal fun LibrarySearchResults(
                         onLongPress = { onLongPress(book) },
                         title = book.title.emphasizing(query),
                         titleWeight = FontWeight.Medium,
-                        caption = listOf(book.author, book.shelf.label).filter { it.isNotBlank() }.joinToString(" · "),
+                        caption = listOf(book.author, book.shelf.label, state.collectionLabels[book.id].orEmpty())
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · "),
+                        selected = book.id in state.selectedIds,
+                        selecting = state.selectionMode,
                         showProgress = false,
                         divider = book !== books.last(),
                     )
