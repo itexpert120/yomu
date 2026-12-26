@@ -95,6 +95,7 @@ import com.itexpert120.yomu.data.collections.LibraryTabKeys
 import com.itexpert120.yomu.feature.collections.ManageTabsSheet
 import com.itexpert120.yomu.feature.collections.OrganizeSheet
 import kotlinx.coroutines.launch
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** What the shelf sheet is showing. */
@@ -597,7 +598,9 @@ private fun StackedLibrary(
     val headerProgress: () -> Float = if (flat || travel <= 0f) {
         { 0f }
     } else {
-        { stackHeaderProgress(sheetTop.value + sheetLift.floatValue, collapsedTop, headerFade) }
+        // With no pile the sheet rests closer to the header than the fade is long: fade over the
+        // travel there is, so the title is whole at rest instead of stuck half-way to compact.
+        { stackHeaderProgress(sheetTop.value + sheetLift.floatValue, collapsedTop, min(headerFade, travel)) }
     }
     // 0 on the desk, 1 when the whole screen is sheet (search, selection, the empty library).
     val flatness = animateFloatAsState(

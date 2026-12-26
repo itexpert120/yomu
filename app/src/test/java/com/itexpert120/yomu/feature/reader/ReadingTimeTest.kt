@@ -46,8 +46,6 @@ class ReadingTimeTest {
         assertEquals("3 h 10 min", ReadingTime.duration(189))
         assertEquals("6 min left in chapter", ReadingTime.chapterLabel(6))
         assertEquals("Less than a minute left in chapter", ReadingTime.chapterLabel(1))
-        assertEquals("6 min left", ReadingTime.footerChapterLabel(6))
-        assertEquals("3 h 10 min in book", ReadingTime.footerBookLabel(189))
         assertNull(ReadingTime.chapterLabel(null))
     }
 

@@ -56,19 +56,6 @@ internal object ReadingTime {
         0, 1 -> "Less than a minute left in chapter"
         else -> "${duration(minutes)} left in chapter"
     }
-
-    /** The footer's shorter forms: "6 min left" (chapter) and "3 h 10 min in book". */
-    fun footerChapterLabel(minutes: Int?): String? = when (minutes) {
-        null -> null
-        0, 1 -> "<1 min left"
-        else -> "${duration(minutes)} left"
-    }
-
-    fun footerBookLabel(minutes: Int?): String? = when (minutes) {
-        null -> null
-        0, 1 -> "<1 min in book"
-        else -> "${duration(minutes)} in book"
-    }
 }
 
 /** "p. 112", or "pp. 112–113" across a spread; null without a page. */

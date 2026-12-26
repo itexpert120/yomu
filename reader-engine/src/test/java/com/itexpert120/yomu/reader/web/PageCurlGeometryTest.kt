@@ -61,11 +61,40 @@ class PageCurlGeometryTest {
                         val s = CurlShape(0f, leaf, tall, grip.cornerX, grip.cornerY, x, y)
                         for (spineY in listOf(0f, tall)) {
                             val past = -s.axisX * s.normalX + (spineY - s.axisY) * s.normalY
-                            assertTrue("spine lifted by $past px", past <= 1f)
+                            // A single page's spine is the screen's edge: the roll may pass it, no further.
+                            assertTrue("spine lifted by $past px", past <= s.radius + 1f)
                         }
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    fun aSpreadsFoldStopsAtTheSpine() {
+        val grip = CurlGrip(w, w, h, startX = 1.9f * w, startY = h / 2, fromTurned = false)
+        for (i in 0..40) {
+            val (x, y) = grip.point(2 * w * i / 40, h / 2)
+            val s = CurlShape(w, w, h, grip.cornerX, grip.cornerY, x, y)
+            assertTrue(s.axisX >= w - 1f)
+        }
+    }
+
+    @Test
+    fun aSinglePagesRollLeavesTheScreenBeforeTheTurnEnds() {
+        for (share in listOf(0.93f, 0.96f, 0.99f)) {
+            val s = CurlShape(0f, w, h, w, h / 2, w - 2 * w * share, h / 2)
+            // At most a hair at the very landing, where the roll has all but flattened.
+            assertTrue("roll still showing at $share", s.axisX + s.radius <= w * 0.006f)
+        }
+    }
+
+    @Test
+    fun aTapSweepsFromTheHeightTapped() {
+        for (cornerY in listOf(0f, h / 2, h)) {
+            assertEquals(w to cornerY, tapPath(0f, w, h, cornerY, 0f))
+            assertEquals(cornerY, tapPath(0f, w, h, cornerY, 1f).second, 0.5f)
+            assertTrue(tapPath(0f, w, h, cornerY, 0.5f).second in 0f..h)
         }
     }
 

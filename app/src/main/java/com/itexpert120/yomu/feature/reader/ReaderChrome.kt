@@ -1,9 +1,5 @@
 package com.itexpert120.yomu.feature.reader
 
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.BatteryManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,15 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,7 +22,7 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -44,16 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -61,14 +50,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -76,13 +60,8 @@ import com.itexpert120.yomu.core.designsystem.yomuChromeEnter
 import com.itexpert120.yomu.core.designsystem.yomuChromeExit
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.ReaderLayout
-import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.reader.ReaderTocItem
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.ceil
 
 /**
@@ -101,6 +80,8 @@ internal fun ReaderTopBar(
     onContentHeight: (Int) -> Unit,
     modifier: Modifier = Modifier,
     bookTitle: String? = null,
+    // Over a full-screen page (immersive): no bar, only the controls floating above the text.
+    floating: Boolean = false,
 ) {
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val wide = YomuWidthClass.fromWidth(windowWidth).isWide
@@ -112,7 +93,14 @@ internal fun ReaderTopBar(
             .onSizeChanged { onContentHeight(it.height) }
             // The page's own colour, with no line under it: the bar is part of the page, not a band
             // over it.
-            .background(colors.page),
+            .background(
+                if (floating) {
+                    // A soft wash, so the status icons and buttons stay legible over text.
+                    Brush.verticalGradient(0f to colors.page, 0.8f to colors.page.copy(alpha = 0.95f), 1f to colors.page.copy(alpha = 0f))
+                } else {
+                    SolidColor(colors.page)
+                },
+            ),
     ) {
         // The navigator draws edge-to-edge: keep the cutout/status area solid bar colour.
         Spacer(
@@ -124,27 +112,52 @@ internal fun ReaderTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(ReaderTopBarHeight)
-                .padding(horizontal = if (wide) 16.dp else 6.dp),
+                .padding(
+                    horizontal = if (wide) {
+                        16.dp
+                    } else if (floating) {
+                        12.dp
+                    } else {
+                        6.dp
+                    },
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
                 onClick = onBack,
                 colors = IconButtonDefaults.iconButtonColors(contentColor = colors.ink),
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(48.dp).then(if (floating) Modifier.floatingDisc(colors) else Modifier),
             ) {
                 Icon(StackIcons.ArrowBack, contentDescription = "Back")
             }
-            Text(
-                text = title,
-                color = colors.ink,
-                style = StackType.Heading,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp)
-                    .semantics { heading() },
-            )
+            if (floating) {
+                // On its own pill, so it never runs into the text underneath.
+                Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = title,
+                        color = colors.muted,
+                        style = StackType.Label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .floatingSurface(colors)
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                            .semantics { heading() },
+                    )
+                }
+            } else {
+                Text(
+                    text = title,
+                    color = colors.ink,
+                    style = StackType.Heading,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp)
+                        .semantics { heading() },
+                )
+            }
             IconToggleButton(
                 checked = isBookmarked,
                 onCheckedChange = { onToggleBookmark() },
@@ -152,7 +165,7 @@ internal fun ReaderTopBar(
                     contentColor = colors.ink,
                     checkedContentColor = colors.ink,
                 ),
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(48.dp).then(if (floating) Modifier.floatingDisc(colors) else Modifier),
             ) {
                 Icon(
                     imageVector = if (isBookmarked) StackIcons.BookmarkFilled else StackIcons.Bookmark,
@@ -163,11 +176,21 @@ internal fun ReaderTopBar(
     }
 }
 
+/** A floating control's own surface: a raised disc with a hairline, so it reads over text. */
+private fun Modifier.floatingDisc(colors: ReaderChromeColors): Modifier = this
+    .padding(2.dp)
+    .floatingSurface(colors)
+
+private fun Modifier.floatingSurface(colors: ReaderChromeColors): Modifier = this
+    .clip(CircleShape)
+    .background(lerp(colors.page, colors.ink, if (colors.isLight) 0.06f else 0.14f))
+    .border(1.dp, colors.rule, CircleShape)
+
 // One 56dp row below the status area, on phones and across a spread alike.
 private val ReaderTopBarHeight = 56.dp
 
-/** Space above the controls panel inside its animated bounds, for the shadow it casts upward. */
-private val PanelShadowRoom = 32.dp
+// The height over which the page fades out above the controls.
+private val PanelFadeRoom = 56.dp
 
 /** "3 pages left in chapter" (paged) or "12% of chapter left" (scroll); null while unknown. */
 internal fun chapterRemainingLabel(layout: ReaderLayout, pagesLeft: Int?, chapterProgression: Double): String? = when (layout) {
@@ -182,89 +205,12 @@ internal fun chapterRemainingLabel(layout: ReaderLayout, pagesLeft: Int?, chapte
     ReaderLayout.Scroll -> "${chapterPercentLeft(chapterProgression)}% of chapter left"
 }
 
-/** The footer's shorter form of [chapterRemainingLabel]. */
-private fun footerRemainingLabel(layout: ReaderLayout, pagesLeft: Int?, chapterProgression: Double): String? = when (layout) {
-    ReaderLayout.Paged -> pagesLeft?.let {
-        when (it) {
-            0 -> "Last page"
-            1 -> "1 page left"
-            else -> "$it pages left"
-        }
-    }
-
-    ReaderLayout.Scroll -> "${chapterPercentLeft(chapterProgression)}% chapter left"
-}
-
 private fun chapterPercentLeft(chapterProgression: Double): Int = ceil((1.0 - chapterProgression.coerceIn(0.0, 1.0)) * 100.0).toInt().coerceIn(0, 100)
 
 /**
- * The quiet footer under the page: battery and clock on the left; on the right the printed page,
- * chapter remaining, reading time left and book progress, in the page's muted ink with tabular
- * figures.
- */
-@Composable
-internal fun ReaderFooter(
-    progressPercent: Int?,
-    chapterPagesLeft: Int?,
-    chapterProgression: Double,
-    settings: ReaderSettings,
-    onContentHeight: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    // The printed page on screen ("112", "112–113"), for a book with a page list.
-    pageLabel: String? = null,
-    minutesLeftInChapter: Int? = null,
-    minutesLeftInBook: Int? = null,
-    // False while the system status bar is showing (reader menu open): it already has both.
-    showDeviceStatus: Boolean = true,
-    // False while the footer is faded out (immersive chrome hidden): the clock and battery keep
-    // their last value instead of ticking and listening for nobody.
-    deviceStatusActive: Boolean = true,
-) {
-    val colors = settings.chromeColors()
-    // A step quieter than the captions: the footer stays out of the reading.
-    val footerInk = lerp(colors.muted, colors.page, if (colors.isLight) 0.1f else 0.32f)
-    val showBattery = settings.footerShowBattery && showDeviceStatus
-    val showClock = settings.footerShowClock && showDeviceStatus
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .onSizeChanged { onContentHeight(it.height) }
-            .background(colors.page)
-            // Extra bottom padding keeps the row clear of the device's rounded corners.
-            .padding(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (showBattery) FooterBattery(color = footerInk, background = colors.page, active = deviceStatusActive)
-        if (showClock) FooterClock(color = footerInk, active = deviceStatusActive)
-        val page = printedPageLabel(pageLabel)
-        val remaining = footerRemainingLabel(settings.layout, chapterPagesLeft, chapterProgression)
-        // One line that gives way at its end, so a narrow phone never squeezes out the percentage.
-        val details = listOfNotNull(
-            page.takeIf { settings.footerShowPageNumber },
-            remaining.takeIf { settings.footerShowPagesLeft },
-            ReadingTime.footerChapterLabel(minutesLeftInChapter).takeIf { settings.footerShowTimeLeft },
-            ReadingTime.footerBookLabel(minutesLeftInBook).takeIf { settings.footerShowBookTimeLeft },
-        ).joinToString("   ")
-        Text(
-            text = details,
-            color = footerInk,
-            style = ReaderFigures,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
-        )
-        if (settings.footerShowProgress) {
-            Text(text = progressPercent?.let { "$it%" } ?: "", color = footerInk, style = ReaderFigures)
-        }
-    }
-}
-
-/**
  * The reader menu's controls: where you are in the chapter and the book, a position slider that
- * scrubs within the chapter, and the four reader actions. A sheet rising from the bottom edge on phones; a
- * centred floating card (max 640) on wider windows. Drawn in the page's colours.
+ * scrubs within the chapter, and the four reader actions. A card floating clear of the edges (max 640),
+ * drawn in the page's colours.
  */
 @Composable
 internal fun BoxScope.ReaderControlsPanel(
@@ -280,7 +226,7 @@ internal fun BoxScope.ReaderControlsPanel(
     onDisplay: () -> Unit,
 ) {
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val floating = YomuWidthClass.fromWidth(windowWidth).isWide
+    val wide = YomuWidthClass.fromWidth(windowWidth).isWide
     val navInset = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         .asPaddingValues().calculateBottomPadding()
     AnimatedVisibility(
@@ -291,53 +237,28 @@ internal fun BoxScope.ReaderControlsPanel(
             .align(Alignment.BottomCenter)
             .fillMaxWidth(),
     ) {
-        val shape = if (floating) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                // The fade draws this content into a layer the size of its bounds, so the room for
-                // the shadow (it reaches ~26dp above the phone panel) must lie inside them, or the
-                // shadow is cut off while the panel moves and only appears once it is still.
-                .padding(top = PanelShadowRoom, bottom = if (floating) navInset + 28.dp else 0.dp),
+                // No card: the page's own colour fades in under the controls, as under the top bar.
+                .background(
+                    Brush.verticalGradient(
+                        0f to colors.page.copy(alpha = 0f),
+                        // Solid by the caption, so no text shows between the controls.
+                        0.24f to colors.page.copy(alpha = 0.98f),
+                        1f to colors.page,
+                    ),
+                )
+                .padding(top = PanelFadeRoom, bottom = navInset + if (wide) 20.dp else 8.dp),
             contentAlignment = Alignment.BottomCenter,
         ) {
             Column(
                 modifier = Modifier
-                    .then(if (floating) Modifier.padding(horizontal = 24.dp).widthIn(max = 640.dp) else Modifier)
+                    .padding(horizontal = 28.dp)
+                    .widthIn(max = 480.dp)
                     .fillMaxWidth()
-                    .then(
-                        if (colors.isLight) {
-                            Modifier.dropShadow(
-                                shape,
-                                Shadow(
-                                    radius = 28.dp,
-                                    spread = (-14).dp,
-                                    offset = DpOffset(0.dp, if (floating) 12.dp else (-12).dp),
-                                    color = Color.Black.copy(alpha = 0.22f),
-                                ),
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clip(shape)
-                    .background(colors.panel)
-                    .then(
-                        if (floating) {
-                            // A dark page shows no shadow: a hairline marks the card's edge.
-                            if (colors.isLight) Modifier else Modifier.border(1.dp, colors.rule, shape)
-                        } else {
-                            Modifier.drawBehind { drawRect(colors.rule, size = Size(size.width, 1.dp.toPx())) }
-                        },
-                    )
-                    // Swallow taps so they never reach the page under the panel.
-                    .pointerInput(Unit) { detectTapGestures { } }
-                    .padding(
-                        start = if (floating) 28.dp else 24.dp,
-                        end = if (floating) 28.dp else 24.dp,
-                        top = if (floating) 18.dp else 20.dp,
-                        bottom = if (floating) 8.dp else maxOf(navInset + 8.dp, 46.dp),
-                    ),
+                    // Swallow taps so they never reach the page under the controls.
+                    .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 ReaderPositionControl(
                     colors = colors,
@@ -346,21 +267,23 @@ internal fun BoxScope.ReaderControlsPanel(
                     chapterProgression = chapterProgression,
                     onSeekChapter = onSeekChapter,
                 )
-                Row(modifier = Modifier.fillMaxWidth().padding(top = if (floating) 6.dp else 10.dp)) {
-                    ReaderPanelAction("Contents", onContents, colors.muted) {
-                        Icon(StackIcons.Toc, contentDescription = null, tint = colors.muted)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    ReaderPanelAction("Contents", onContents, colors) {
+                        Icon(StackIcons.Toc, contentDescription = null, tint = colors.ink)
                     }
-                    ReaderPanelAction("Search", onSearch, colors.muted) {
-                        Icon(StackIcons.Search, contentDescription = null, tint = colors.muted)
+                    ReaderPanelAction("Search", onSearch, colors) {
+                        Icon(StackIcons.Search, contentDescription = null, tint = colors.ink)
                     }
-                    ReaderPanelAction("Marks", onMarks, colors.muted, description = "Bookmarks") {
-                        Icon(StackIcons.Bookmarks, contentDescription = null, tint = colors.muted)
+                    ReaderPanelAction("Bookmarks", onMarks, colors) {
+                        Icon(StackIcons.Bookmarks, contentDescription = null, tint = colors.ink)
                     }
-                    // Same weight and colour as the other three: none of them is the "main" action.
-                    ReaderPanelAction("Display", onDisplay, colors.muted) {
+                    ReaderPanelAction("Display", onDisplay, colors) {
                         Text(
                             text = "Aa",
-                            color = colors.muted,
+                            color = colors.ink,
                             style = StackType.Heading.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal),
                         )
                     }
@@ -441,27 +364,18 @@ private const val SeekTicks = 10
 
 private const val SeekHoldMillis = 1_500L
 
+/** A panel action: its icon alone on a floating disc, named for TalkBack. */
 @Composable
-private fun RowScope.ReaderPanelAction(
-    label: String,
-    onClick: () -> Unit,
-    color: Color,
-    description: String = label,
-    icon: @Composable () -> Unit,
-) {
-    Column(
+private fun ReaderPanelAction(label: String, onClick: () -> Unit, colors: ReaderChromeColors, icon: @Composable () -> Unit) {
+    Box(
         modifier = Modifier
-            .weight(1f)
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .yomuPressable(onClick = onClick, shape = RoundedCornerShape(16.dp))
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            .size(52.dp)
+            .floatingSurface(colors)
+            .yomuPressable(onClick = onClick, shape = CircleShape)
+            .semantics(mergeDescendants = true) { contentDescription = label },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.heightIn(min = 24.dp), contentAlignment = Alignment.Center) { icon() }
-        Text(text = label, color = color, style = StackType.Caption.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+        icon()
     }
 }
 
@@ -472,133 +386,4 @@ internal fun List<ReaderTocItem>.readerChapters(): List<ReaderTocItem> = filter 
 internal fun List<ReaderTocItem>.currentChapterIndex(currentHref: String?): Int {
     val exact = indexOfFirst { it.id == currentHref }
     return if (exact >= 0) exact else indexOfFirst { it.resourceHref == currentHref }.coerceAtLeast(0)
-}
-
-/**
- * Wall clock, refreshed on each minute boundary while [active] and the app is started. Owning its
- * state here keeps a tick from recomposing the rest of the footer.
- */
-@Composable
-private fun FooterClock(color: Color, active: Boolean) {
-    val context = LocalContext.current
-    val format = remember(context) {
-        val pattern = if (android.text.format.DateFormat.is24HourFormat(context)) "H:mm" else "h:mm"
-        SimpleDateFormat(pattern, Locale.getDefault())
-    }
-    var time by remember { mutableStateOf(format.format(Date())) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(active, lifecycleOwner) {
-        if (!active) return@LaunchedEffect
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                val now = System.currentTimeMillis()
-                time = format.format(Date(now))
-                // A small margin past the boundary so the next format lands on the new minute.
-                delay(MinuteMillis - now % MinuteMillis + ClockTickMarginMillis)
-            }
-        }
-    }
-    Text(text = time, color = color, style = ReaderFigures)
-}
-
-private const val MinuteMillis = 60_000L
-private const val ClockTickMarginMillis = 50L
-
-/**
- * Horizontal battery icon (an outlined shell with a level-proportional fill) and the level. While
- * charging, a bolt is cut into the icon (drawn in the page colour over the fill).
- */
-@Composable
-private fun BatteryIndicator(level: Int, charging: Boolean, color: Color, background: Color) {
-    val fill = (level.coerceIn(0, 100)) / 100f
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            contentDescription = if (charging) "Battery $level%, charging" else "Battery $level%"
-        },
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = 18.dp, height = 9.dp)
-                .border(1.2.dp, color, RoundedCornerShape(2.dp))
-                .padding(1.5.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(fill)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(color),
-            )
-            if (charging) {
-                Icon(
-                    imageVector = StackIcons.Bolt,
-                    contentDescription = null,
-                    tint = background,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(9.dp),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .size(width = 1.5.dp, height = 4.dp)
-                .clip(RoundedCornerShape(topEnd = 1.dp, bottomEnd = 1.dp))
-                .background(color),
-        )
-        Text(text = "$level%", color = color, style = ReaderFigures, modifier = Modifier.padding(start = 4.dp))
-    }
-}
-
-private data class BatteryStatus(val level: Int, val charging: Boolean)
-
-/** Battery level, listened to only while [active] and the app is started. */
-@Composable
-private fun FooterBattery(color: Color, background: Color, active: Boolean) {
-    val context = LocalContext.current
-    var battery by remember(context) { mutableStateOf(readBattery(context)) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(context, active, lifecycleOwner) {
-        if (!active) return@LaunchedEffect
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val receiver = object : android.content.BroadcastReceiver() {
-                override fun onReceive(c: Context?, intent: Intent?) {
-                    battery = batteryFrom(intent) ?: battery
-                }
-            }
-            // Registering returns the sticky broadcast, so the level is current again straight away
-            // after a spell in the background.
-            batteryFrom(context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED)))
-                ?.let { battery = it }
-            try {
-                awaitCancellation()
-            } finally {
-                runCatching { context.unregisterReceiver(receiver) }
-            }
-        }
-    }
-    BatteryIndicator(
-        level = battery.level,
-        charging = battery.charging,
-        color = color,
-        background = background,
-    )
-}
-
-private fun readBattery(context: Context): BatteryStatus {
-    val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-    return batteryFrom(intent) ?: BatteryStatus(100, false)
-}
-
-private fun batteryFrom(intent: Intent?): BatteryStatus? {
-    intent ?: return null
-    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-    if (level < 0 || scale <= 0) return null
-    val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-    val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-        status == BatteryManager.BATTERY_STATUS_FULL
-    return BatteryStatus(level = (level * 100 / scale), charging = charging)
 }

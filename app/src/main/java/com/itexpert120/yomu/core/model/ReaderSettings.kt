@@ -57,7 +57,7 @@ data class ReaderColorPalette(
  */
 @Serializable
 data class ReaderSettings(
-    val layout: ReaderLayout = ReaderLayout.Scroll,
+    val layout: ReaderLayout = ReaderLayout.Paged,
     val theme: ReaderThemeMode = ReaderThemeMode.Dark,
     val customBackground: Long? = null,
     val customText: Long? = null,
@@ -96,21 +96,20 @@ data class ReaderSettings(
     val showScrollbar: Boolean = true,
     // Immersive reading: hide the top bar + footer (with the controls) on a centre tap. Off keeps the
     // top bar visible at all times.
-    val immersiveChrome: Boolean = false,
+    val immersiveChrome: Boolean = true,
     // Paged mode on a wide landscape window (tablet, open foldable) shows two pages side by side.
     val twoPageSpread: Boolean = true,
-    // Paged turns as a paper page curling under the finger (true) or a slide (false). Null is Auto:
-    // the curl on a tablet or foldable, the slide on a phone. The curl needs Android 13
-    // ([PAGE_CURL_MIN_SDK]); below that pages slide whatever this says.
+    // Paged turns as a paper page curling under the finger (true) or a slide (false). Null is the
+    // default: the curl. It needs Android 13 ([PAGE_CURL_MIN_SDK]); below that pages slide.
     val pageCurl: Boolean? = null,
     // Layout "Auto": scroll on a phone held upright, paged everywhere else (a phone on its side, a
     // tablet, an open foldable). Picking Scroll or Paged turns it off and [layout] is used as is.
-    val layoutFollowsScreen: Boolean = true,
+    val layoutFollowsScreen: Boolean = false,
     // On a dark theme, line art published black on white (ornaments, scene breaks) is drawn light.
     val adaptPictures: Boolean = true,
 ) {
-    /** Whether paged turns curl, with Auto resolved for a [largeScreen] (smallest width ≥ 600dp) or a phone. */
-    fun curlsPages(largeScreen: Boolean): Boolean = pageCurl ?: largeScreen
+    /** Whether paged turns curl: on by default on every screen. */
+    fun curlsPages(@Suppress("UNUSED_PARAMETER") largeScreen: Boolean): Boolean = pageCurl ?: true
 
     /** These settings with [layout] resolved for the screen when it follows the screen. */
     fun forScreen(phonePortrait: Boolean): ReaderSettings = if (layoutFollowsScreen) {

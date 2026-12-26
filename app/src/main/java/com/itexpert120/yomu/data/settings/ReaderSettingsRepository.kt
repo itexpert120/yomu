@@ -36,7 +36,7 @@ class ReaderSettingsRepository @Inject constructor(
     }
 
     val global: Flow<ReaderSettings> = dataStore.data.map { prefs ->
-        prefs[KeyGlobal]?.let { decode(it) } ?: ReaderSettings()
+        (prefs[KeyGlobal]?.let { decode(it) } ?: ReaderSettings()).floatingChrome()
     }
 
     /** Whether [bookId] currently carries its own override. */
@@ -44,8 +44,12 @@ class ReaderSettingsRepository @Inject constructor(
 
     /** The settings actually applied to [bookId]: its override if present, else the global default. */
     fun effective(id: BookId): Flow<ReaderSettings> = combine(global, dao.observeReaderSettings(id.value)) { global, override ->
-        override?.json?.let { decode(it) } ?: global
+        override?.json?.let { decode(it).floatingChrome() } ?: global
     }
+
+    // Floating controls over a full-screen page are the only way the reader looks now. The stored
+    // flag stays for the sync format; whatever an older install or device saved reads as on.
+    private fun ReaderSettings.floatingChrome() = copy(immersiveChrome = true)
 
     suspend fun setGlobal(settings: ReaderSettings) {
         dataStore.edit { prefs ->

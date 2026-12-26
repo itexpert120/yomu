@@ -46,28 +46,30 @@ internal data class CurlShape(
      * page that has landed on the other side, so both ends of a turn are perfectly flat.
      */
     val radius: Float = run {
-        val max = leafWidth * MAX_RADIUS_FRACTION * looseness
+        // A spine away from the screen's edge is a spread's: a tighter roll there, so the
+        // turned-back page lies flat enough to read instead of showing only its margin.
+        val fraction = if (hinge > 0f) SPREAD_RADIUS_FRACTION else MAX_RADIUS_FRACTION
+        val max = leafWidth * fraction * looseness
         val ramp = leafWidth * RADIUS_RAMP_FRACTION
         val lifted = (distance / ramp).coerceIn(0f, 1f)
         val landing = (hypot(pointX - turnedX, pointY - cornerY) / ramp).coerceIn(0f, 1f)
-        min(max * smooth(lifted) * smooth(landing), spineRoom())
-    }
-
-    /**
-     * The widest roll that leaves the spine lying flat: the fold's axis is half the travel and half
-     * the roll back from the free-edge point, and must not get past either end of the hinge.
-     */
-    private fun spineRoom(): Float {
-        val toTop = (cornerX - hinge) * normalX + cornerY * normalY
-        val toBottom = (cornerX - hinge) * normalX + (cornerY - height) * normalY
-        return ((2 * min(toTop, toBottom) - distance) / PI.toFloat()).coerceAtLeast(0f)
+        max * smooth(lifted) * smooth(landing)
     }
 
     /**
      * Distance from the free-edge point back to the fold's axis, along the normal: the corner lands
-     * on [point] after half a turn round the cylinder (πR) and the flat stretch back.
+     * on [point] after half a turn round the cylinder (πR) and the flat stretch back. Near the spine
+     * the fold stops at it instead: the roll keeps its size and the corner trails the finger a
+     * little, rather than the roll thinning into a flat, sharp flap.
      */
-    val axisOffset: Float = (distance + PI.toFloat() * radius) / 2f
+    val axisOffset: Float = run {
+        val toTop = (cornerX - hinge) * normalX + cornerY * normalY
+        val toBottom = (cornerX - hinge) * normalX + (cornerY - height) * normalY
+        // A single page's spine is the screen's edge: there the fold may go a roll's width past it,
+        // so the roll slides off the screen (and in, coming back) instead of parking and popping.
+        val past = if (hinge > 0f) 0f else radius
+        min((distance + PI.toFloat() * radius) / 2f, min(toTop, toBottom).coerceAtLeast(0f) + past)
+    }
 
     /** A point on the fold's axis (where the cylinder touches the page). */
     val axisX: Float get() = cornerX - axisOffset * normalX
@@ -80,10 +82,11 @@ internal data class CurlShape(
         const val EPSILON = 0.5f
 
         /** The curl's radius at most, as a share of the leaf's width. */
-        const val MAX_RADIUS_FRACTION = 0.065f
+        const val MAX_RADIUS_FRACTION = 0.14f
+        const val SPREAD_RADIUS_FRACTION = 0.065f
 
         /** Over how much travel (from flat, or from landing) the radius grows to its full size. */
-        const val RADIUS_RAMP_FRACTION = 0.3f
+        const val RADIUS_RAMP_FRACTION = 0.12f
 
         private fun smooth(t: Float) = t * t * (3 - 2 * t)
     }
@@ -92,7 +95,7 @@ internal data class CurlShape(
 /**
  * Where a turn's free-edge point is taken from and how a finger moves it. A drag holds the leaf by
  * its edge at the finger's height: the top or bottom corner when the finger starts near one (so the
- * page tilts as it turns), else the middle of the edge (a straight turn that tilts only a little).
+ * page tilts as it turns), else the middle of the edge (a turn that stays nearly upright).
  */
 internal class CurlGrip(
     private val hinge: Float,
@@ -110,7 +113,7 @@ internal class CurlGrip(
         startY > height * (1 - CORNER_BAND) -> height
         else -> startY
     }
-    private val tilt = if (cornerY == 0f || cornerY == height) 1f else MIDDLE_TILT
+    private val tilt = if (cornerY == 0f || cornerY == height) CORNER_TILT else MIDDLE_TILT
     private val turnedX = 2 * hinge - cornerX
 
     /**
@@ -179,8 +182,9 @@ internal class CurlGrip(
         /** The top and bottom bands of the edge that take a corner. */
         const val CORNER_BAND = 0.28f
 
-        /** How much a drag held by the middle of the edge tilts the page. */
-        const val MIDDLE_TILT = 0.35f
+        /** How much of the finger's rise or fall tilts the page: held by a corner, or mid-edge. */
+        const val CORNER_TILT = 0.6f
+        const val MIDDLE_TILT = 0.1f
 
         const val COMMIT_SHARE = 0.33f
         const val FLING_FACTOR = 3f
@@ -191,17 +195,26 @@ internal class CurlGrip(
     }
 }
 
-/** A tap's turn: the bottom corner sweeps over in a shallow arc, as a thumb turns a page. */
-internal fun tapPath(hinge: Float, leafWidth: Float, height: Float, t: Float): Pair<Float, Float> {
+/**
+ * A tap's turn: the free-edge point at [cornerY] (the top or bottom corner, or mid-edge) sweeps over
+ * in a shallow arc bowed toward the middle of the page, as a thumb turns one. [arc] varies its depth.
+ */
+internal fun tapPath(hinge: Float, leafWidth: Float, height: Float, cornerY: Float, t: Float, arc: Float = 1f): Pair<Float, Float> {
     val cornerX = hinge + leafWidth
     val turnedX = hinge - leafWidth
     val x = cornerX + (turnedX - cornerX) * t
-    val lift = min(height * TAP_LIFT, leafWidth * 0.5f)
-    val y = height - lift * kotlin.math.sin(PI.toFloat() * t)
-    return x to y
+    val lift = min(height * TAP_LIFT, leafWidth * 0.5f) * arc
+    // Mid-edge the page barely tilts, so the roll stays nearly upright.
+    val bow = when {
+        cornerY >= height -> -lift
+        cornerY <= 0f -> lift
+        else -> (if (cornerY > height / 2) -lift else lift) * MIDDLE_TAP_SHARE
+    }
+    return x to cornerY + bow * kotlin.math.sin(PI.toFloat() * t)
 }
 
-private const val TAP_LIFT = 0.16f
+private const val TAP_LIFT = 0.06f
+private const val MIDDLE_TAP_SHARE = 0.25f
 
 /** Whether this device can draw the page curl (an AGSL shader: Android 13 and up). */
 object PageCurlSupport {

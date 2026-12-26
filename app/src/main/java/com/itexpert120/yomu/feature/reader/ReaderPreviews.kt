@@ -84,14 +84,6 @@ private fun ReaderChromeSample(theme: ReaderThemeMode, controls: Boolean, belowH
                 modifier = Modifier.padding(horizontal = 26.dp, vertical = 16.dp),
             )
         }
-        ReaderFooter(
-            progressPercent = 42,
-            chapterPagesLeft = 3,
-            chapterProgression = 0.4,
-            settings = settings.copy(footerShowPagesLeft = true),
-            onContentHeight = {},
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = belowHinge),
-        )
         val panel: @Composable BoxScope.(Boolean) -> Unit = { visible ->
             ReaderControlsPanel(
                 visible = visible,

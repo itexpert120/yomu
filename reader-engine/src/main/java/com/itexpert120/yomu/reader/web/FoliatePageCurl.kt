@@ -25,6 +25,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 /**
  * The page curl over the foliate page: turns drawn natively, like a paper book's.
@@ -34,7 +35,7 @@ import kotlin.math.sqrt
  * turn goes to (no web animation), and once that page is laid out it is snapshotted too, for what
  * the curl reveals of it (the back of a spread's page, a page coming back in). The leaf follows the
  * finger 1:1; let go, it carries on to the nearer rest — turned over, or back flat — on a spring
- * from the finger's own speed. A tap in an outer third turns with a shallow arc from the bottom
+ * from the finger's own speed. A tap in an outer third turns with a shallow arc from the tapped height
  * corner. When the overlay comes off, the live page under it is already the page it showed.
  *
  * The app owns horizontal drags while the curl is on: the page gets a cancel and never sees the
@@ -155,7 +156,7 @@ internal class FoliatePageCurl(
         }
         withSnapshot(freshFor = TAP_SNAPSHOT_MAX_AGE_MS) { shot ->
             if (shot == null || turn != null || !active) return@withSnapshot
-            Turn(dir, shot, byTap = true, startX = 0f, startY = 0f).also { turn = it }.start()
+            Turn(dir, shot, byTap = true, startX = 0f, startY = downY + offY).also { turn = it }.start()
         }
     }
 
@@ -283,7 +284,10 @@ internal class FoliatePageCurl(
         private val leafWidth = if (single) width else width / 2
         private fun canonX(x: Float) = if (mirror) width - x else x
 
-        val grip = CurlGrip(hinge, leafWidth, height, canonX(startX), if (byTap) height else startY, fromTurned)
+        val grip = CurlGrip(hinge, leafWidth, height, canonX(startX), startY, fromTurned)
+
+        // No two taps sweep quite alike.
+        private val tapArc = 0.7f + 0.6f * Random.nextFloat()
 
         /** The page the turn goes to, once laid out under the overlay. */
         @Volatile
@@ -333,6 +337,12 @@ internal class FoliatePageCurl(
             px = x
             py = y
             if (byTap && fromTurned) tapT = 1f
+        }
+
+        /** The tap's sweep from the height that was tapped, kept within what the bound paper allows. */
+        private fun tapPoint(t: Float): Pair<Float, Float> {
+            val (x, y) = tapPath(hinge, leafWidth, height, grip.cornerY, t, tapArc)
+            return grip.constrain(x, y)
         }
 
         fun uses(bitmap: Bitmap) = bitmap === shot || bitmap === target
@@ -490,7 +500,7 @@ internal class FoliatePageCurl(
                     tapT += tapV * h
                     left -= h
                 }
-                val (x, y) = tapPath(hinge, leafWidth, height, tapT.coerceIn(0f, 1f))
+                val (x, y) = tapPoint(tapT.coerceIn(0f, 1f))
                 px = x
                 py = y
                 abs(tapT - goal) < 0.002f && abs(tapV) < 0.02f
@@ -515,7 +525,7 @@ internal class FoliatePageCurl(
             if (done) {
                 animating = false
                 if (byTap) {
-                    val (x, y) = tapPath(hinge, leafWidth, height, if (commit != fromTurned) 1f else 0f)
+                    val (x, y) = tapPoint(if (commit != fromTurned) 1f else 0f)
                     px = x
                     py = y
                 } else {

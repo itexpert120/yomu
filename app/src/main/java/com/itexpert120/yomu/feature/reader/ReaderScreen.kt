@@ -11,9 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -261,9 +259,6 @@ fun ReaderScreen(
 
     val density = LocalDensity.current
     var topBarPx by remember { mutableIntStateOf(0) }
-    var footerPx by remember { mutableIntStateOf(0) }
-    // Reserve the complete measured bar. AndroidView adjusts dispatched window insets for its
-    // position, so subtracting the status inset here would leave content underneath the title bar.
     val fullTop = with(density) { topBarPx.toDp() }
     val pagedSafeTop = WindowInsets.displayCutout
         .union(WindowInsets.statusBarsIgnoringVisibility)
@@ -272,50 +267,22 @@ fun ReaderScreen(
     val pagedSafeBottom = WindowInsets.navigationBarsIgnoringVisibility
         .asPaddingValues()
         .calculateBottomPadding()
-    val baseTopInset = fullTop
-    val footerHeight = if (reading.settings.showFooter) with(density) { footerPx.toDp() } else 0.dp
-    val scrollEndPadding =
-        if (reading.settings.layout == ReaderLayout.Scroll && reading.settings.showFooter) {
-            // Just enough breathing room so the last line doesn't sit tight under the footer; the footer
-            // height itself is already reserved below.
-            YomuTheme.space.xxs
-        } else {
-            0.dp
-        }
-    // Footer off: content flows under a fully transparent gesture bar. In scroll mode, reserve a
-    // little extra end space so the last lines of a chapter don't sit tight against the footer.
-    val baseBottomInset = footerHeight + scrollEndPadding
-    // Immersive mode: the page is always full-bleed (edge to edge, under the status-bar area) and the
-    // top bar + footer OVERLAY it — appearing/disappearing on a centre tap without reflowing the text.
-    // Non-immersive keeps the page inset below the bars (their height reserved). The chrome always
-    // stays shown while loading or when immersive is off (title/Back/footer visible).
-    val immersive = reading.settings.immersiveChrome
+    // The page is always full-bleed (edge to edge, under the status-bar area); the controls float over
+    // it, appearing and disappearing on a centre tap without reflowing the text.
     // A chapter transition keeps the chrome as it was; only the initial open forces it visible.
     // Treating transitions as "not ready" flashed the immersive top bar every chapter.
     val chromeForcedByLoad = reading.renderState is ReaderRenderState.Opening
     val readerSurfacesAvailable = reading.renderState !is ReaderRenderState.Opening
-    val chromeShown = chromeForcedByLoad || !immersive || state.chrome.controlsVisible
+    val chromeShown = chromeForcedByLoad || state.chrome.controlsVisible
     // Tabletop (a half-opened horizontal fold): the page and its bars live above the hinge and the
     // controls panel stays up on the half lying flat. 0.dp everywhere else.
     val belowHinge = rememberTabletopBelowHinge()
     val tabletop = belowHinge > 0.dp
-    val topInset = when {
-        immersive && reading.settings.layout == ReaderLayout.Paged -> pagedSafeTop
-        immersive -> 0.dp
-        else -> baseTopInset
-    }
+    val paged = reading.settings.layout == ReaderLayout.Paged
+    val topInset = if (paged) pagedSafeTop else 0.dp
     val bottomInset by animateDpAsState(
-        targetValue = when {
-            // Above a hinge there is no navigation bar to keep clear of.
-            immersive && reading.settings.layout == ReaderLayout.Paged -> if (tabletop) 0.dp else pagedSafeBottom
-
-            immersive -> 0.dp
-
-            // Paged with no footer: still keep the last line clear of the gesture area.
-            reading.settings.layout == ReaderLayout.Paged && !reading.settings.showFooter -> if (tabletop) 0.dp else pagedSafeBottom
-
-            else -> baseBottomInset
-        },
+        // Above a hinge there is no navigation bar to keep clear of.
+        targetValue = if (paged && !tabletop) pagedSafeBottom else 0.dp,
         animationSpec = if (yomuAnimationsEnabled()) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
         label = "readerBottomInset",
     )
@@ -383,7 +350,7 @@ fun ReaderScreen(
                 ReaderNavigatorHost(
                     navigator = navigator,
                     backgroundArgb = reading.settings.backgroundArgb,
-                    immersive = immersive,
+                    immersive = true,
                     modifier = Modifier
                         .fillMaxSize()
                         // The spatial spring may overshoot below zero; padding must not.
@@ -438,6 +405,7 @@ fun ReaderScreen(
                         chapter = reading.chapterTitle ?: "Reading",
                         bookTitle = reading.title,
                         colors = chromeColors,
+                        floating = true,
                         isBookmarked = reading.currentPageBookmarked,
                         onBack = { onAction(ReaderAction.Back) },
                         onToggleBookmark = { onAction(ReaderAction.ToggleBookmark) },
@@ -448,54 +416,6 @@ fun ReaderScreen(
                 // Do not create reader surfaces during the initial open. Once created, keep them
                 // composed through navigator reflows so an open sheet is not dismissed and rebuilt
                 // every time an in-reader display preference changes.
-                // The footer is composed from the start (invisible until the page is ready) so its
-                // height is reserved before the book's first layout. Measured only after the open, it
-                // shrank the page right after it appeared and the book re-laid out under the reader.
-                run {
-                    if (reading.settings.showFooter) {
-                        // Keep the footer composed even while hidden so its measured height is always known —
-                        // the controls bar can anchor above it on the first immersive reveal, and the EPUB
-                        // page can reserve it in non-immersive mode. It moves with the same motion as the
-                        // top bar and toolbar (yomuChromeEnter/Exit): an effects fade plus a spatial slide of
-                        // a third of its height off its own edge, both read in the layer block only.
-                        val animateFooter = yomuAnimationsEnabled()
-                        val footerFadeSpec: AnimationSpec<Float> = when {
-                            !animateFooter -> snap()
-                            chromeShown -> effectsSpec
-                            else -> fastEffectsSpec
-                        }
-                        val footerSlideSpec: AnimationSpec<Float> = if (animateFooter) spatialSpec else snap()
-                        val footerAlpha by animateFloatAsState(
-                            targetValue = if (chromeShown) 1f else 0f,
-                            animationSpec = footerFadeSpec,
-                            label = "readerFooterAlpha",
-                        )
-                        val footerSlidePx by animateFloatAsState(
-                            targetValue = if (chromeShown) 0f else footerPx / 3f,
-                            animationSpec = footerSlideSpec,
-                            label = "readerFooterSlide",
-                        )
-                        ReaderFooter(
-                            progressPercent = reading.progressPercent,
-                            chapterPagesLeft = reading.chapterPagesLeft,
-                            chapterProgression = reading.chapterProgression,
-                            settings = reading.settings,
-                            onContentHeight = { footerPx = it },
-                            pageLabel = reading.pageLabel,
-                            minutesLeftInChapter = reading.minutesLeftInChapter,
-                            minutesLeftInBook = reading.minutesLeftInBook,
-                            showDeviceStatus = !systemBarsShown,
-                            deviceStatusActive = chromeShown,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = belowHinge)
-                                .graphicsLayer {
-                                    alpha = if (readerSurfacesAvailable) footerAlpha.coerceIn(0f, 1f) else 0f
-                                    translationY = footerSlidePx
-                                },
-                        )
-                    }
-                }
                 if (readerSurfacesAvailable) {
                     // Extra-dim scrim over the whole reading surface (content + chrome) for going darker
                     // than the device minimum. Decorative only — no pointerInput, so taps pass through.
@@ -512,7 +432,7 @@ fun ReaderScreen(
                     )
 
                     // The menu's controls panel, toggled by a centre tap. It carries the chapter
-                    // remaining and book progress itself, so it covers the passive footer while up.
+                    // remaining and book progress itself.
                     // In tabletop it stays up on the flat half, below the hinge.
                     val controlsPanel: @Composable BoxScope.(Boolean) -> Unit = { panelVisible ->
                         ReaderControlsPanel(
