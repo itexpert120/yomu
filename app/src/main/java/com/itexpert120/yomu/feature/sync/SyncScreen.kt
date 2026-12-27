@@ -272,7 +272,8 @@ fun SyncScreen(
                     .padding(horizontal = if (onBack != null) 24.dp else 32.dp)
                     .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom)),
             ) {
-                if (onBack == null) {
+                // Off, the page's own heading says what this is.
+                if (onBack == null && mode == SyncMode.On) {
                     Text(
                         text = "Sync",
                         style = StackType.Title,
@@ -284,7 +285,7 @@ fun SyncScreen(
                 }
                 when (mode) {
                     SyncMode.On -> SyncOn(state, onShowWords, onTurnOff, onDelete)
-                    SyncMode.Off, SyncMode.Unavailable -> SyncOff(state, onTurnOn, onOpenJoin)
+                    SyncMode.Off, SyncMode.Unavailable -> SyncOff(state, onTurnOn, onOpenJoin, pane = onBack == null)
                 }
             }
         }
@@ -347,12 +348,13 @@ private fun SyncOn(
 }
 
 @Composable
-private fun SyncOff(state: SyncUiState, onTurnOn: () -> Unit, onOpenJoin: () -> Unit) {
+private fun SyncOff(state: SyncUiState, onTurnOn: () -> Unit, onOpenJoin: () -> Unit, pane: Boolean) {
     val stack = YomuTheme.stack
-    Column(Modifier.fillMaxSize()) {
+    // A thumb's reach at the foot of a phone; beside the settings list the buttons follow the text.
+    Column(if (pane) Modifier.widthIn(max = 480.dp) else Modifier.fillMaxSize()) {
         Column(
             Modifier
-                .weight(1f)
+                .weight(1f, fill = !pane)
                 .verticalScroll(rememberScrollState()),
         ) {
             if (state.status.phase == Phase.GroupDeleted) {
@@ -378,7 +380,7 @@ private fun SyncOff(state: SyncUiState, onTurnOn: () -> Unit, onOpenJoin: () -> 
                     "Progress, bookmarks, highlights, shelves, reading time and settings stay the same everywhere. Book files stay on each device.",
                 )
                 SyncPoint(StackIcons.Key, "No account. Twelve words are the only key, so keep them somewhere safe.")
-                SyncPoint(StackIcons.Lock, "Everything is encrypted on this phone first. The server only ever sees scrambled data.")
+                SyncPoint(StackIcons.Lock, "Everything is encrypted on this device first. The server only ever sees scrambled data.")
             }
             if (state.mode == SyncMode.Unavailable) {
                 SettingsInset(icon = StackIcons.Info, modifier = Modifier.padding(top = 14.dp)) {

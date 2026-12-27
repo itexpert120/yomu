@@ -100,7 +100,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-fun FontLibraryRoute(onBack: () -> Unit) {
+fun FontLibraryRoute(onBack: (() -> Unit)?) {
     val viewModel: FontLibraryViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     FontLibraryScreen(
@@ -126,7 +126,7 @@ private class FontSection(val title: String?, val fonts: List<CuratedFont>)
 @Composable
 fun FontLibraryScreen(
     state: FontLibraryUiState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onInstall: (String) -> Unit,
     onRemove: (String) -> Unit,
     preview: suspend (String) -> File? = { null },
@@ -145,6 +145,7 @@ fun FontLibraryScreen(
     val list = rememberLazyGridState()
     LaunchedEffect(trimmed, kind) { list.scrollToItem(0) }
     val stack = YomuTheme.stack
+    val gutter = if (onBack == null) 32.dp else 24.dp
 
     SettingsSubpage(
         title = "Fonts",
@@ -163,7 +164,7 @@ fun FontLibraryScreen(
             leadingIcon = StackIcons.Search,
             imeAction = ImeAction.Search,
             capitalization = KeyboardCapitalization.Words,
-            modifier = Modifier.padding(horizontal = 24.dp).padding(top = 8.dp),
+            modifier = Modifier.padding(horizontal = gutter).padding(top = 8.dp),
         )
         Row(
             Modifier
@@ -171,7 +172,7 @@ fun FontLibraryScreen(
                 .yomuPinnedHeaderRule { list.canScrollBackward }
                 .horizontalScroll(rememberScrollState())
                 .selectableGroup()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(horizontal = gutter, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FontKindPill("All", kind == null) { kind = null }
@@ -183,7 +184,7 @@ fun FontLibraryScreen(
                 style = SettingsCaptionStyle,
                 color = stack.danger,
                 modifier = Modifier
-                    .padding(horizontal = 24.dp, vertical = 8.dp)
+                    .padding(horizontal = gutter, vertical = 8.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
@@ -192,7 +193,7 @@ fun FontLibraryScreen(
             YomuEmptyState(
                 title = "No fonts match “$trimmed”",
                 body = "Check the spelling, or try a shorter name.",
-                modifier = Modifier.padding(top = 48.dp).padding(horizontal = 24.dp).align(Alignment.CenterHorizontally),
+                modifier = Modifier.padding(top = 48.dp).padding(horizontal = gutter).align(Alignment.CenterHorizontally),
             ) {
                 YomuButton(
                     text = "Show all fonts",
@@ -210,8 +211,8 @@ fun FontLibraryScreen(
             state = list,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 24.dp,
-                end = 24.dp,
+                start = gutter,
+                end = gutter,
                 bottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding() + 24.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(32.dp),

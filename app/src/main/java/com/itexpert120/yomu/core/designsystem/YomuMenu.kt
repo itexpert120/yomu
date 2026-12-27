@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,8 @@ fun YomuMenuItem(
     selected: Boolean? = null,
     danger: Boolean = false,
     enabled: Boolean = true,
+    // For a choice shown as what it is, such as a font's name in its own face.
+    textStyle: TextStyle? = null,
 ) {
     val stack = YomuTheme.stack
     val shape = RoundedCornerShape(20.dp)
@@ -92,7 +95,7 @@ fun YomuMenuItem(
         Text(
             text = text,
             color = ink,
-            style = StackType.Body.copy(fontWeight = if (selected == true) FontWeight.SemiBold else FontWeight.Medium),
+            style = textStyle ?: StackType.Body.copy(fontWeight = if (selected == true) FontWeight.SemiBold else FontWeight.Medium),
             modifier = Modifier.weight(1f),
         )
         if (value != null) Text(value, color = stack.muted, style = StackType.Body)

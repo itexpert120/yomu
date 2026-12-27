@@ -91,7 +91,7 @@ internal fun DiagnosticsScreen(
     val stack = YomuTheme.stack
     SettingsSubpage(title = "Diagnostics", onBack = onBack) {
         SettingsParagraph(
-            text = "When the app crashes or stops responding, a short log is written on this phone. " +
+            text = "When the app crashes or stops responding, a short log is written on this device. " +
                 "Nothing is sent unless you share it with the developer.",
             modifier = Modifier.padding(top = 10.dp),
         )

@@ -59,7 +59,7 @@ import com.itexpert120.yomu.feature.settings.SettingsTopRow
 internal enum class AboutPage { Home, Privacy, Terms, Acknowledgements, Diagnostics }
 
 @Composable
-fun AboutRoute(onBack: () -> Unit) {
+fun AboutRoute(onBack: (() -> Unit)?) {
     AboutPane(onBack = onBack)
 }
 
@@ -101,7 +101,8 @@ internal fun AboutScreen(
     onSendFeedback: () -> Unit,
 ) {
     val stack = YomuTheme.stack
-    SettingsSubpage(title = "About", onBack = onBack) {
+    // Beside the settings list the app's own name is the title.
+    SettingsSubpage(title = if (onBack != null) "About" else null, onBack = onBack) {
         Text(
             text = "Open Reader",
             style = StackType.Display,

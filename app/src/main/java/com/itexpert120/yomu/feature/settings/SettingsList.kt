@@ -30,31 +30,43 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuReadableMaxWidth
+import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuTogglePill
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 
 /*
- * The settings list, shared by Settings, Sync, About and Diagnostics: 17sp rows under a serif heading,
- * what each is set to written under its name. A row that opens a place of its own leads with its icon,
- * so a long list can be scanned; rows that only flip something don't.
+ * The settings list, shared by Settings, Sync, About and Diagnostics: short groups of rows on cards,
+ * with no icons, and what each is set to at the end of its row.
  */
 
 /** The value / supporting-line style of a settings row. */
@@ -63,23 +75,39 @@ internal val SettingsCaptionStyle: TextStyle = StackType.Caption.copy(fontSize =
 /** Title of a pushed settings page and of its sheets (17/600). */
 internal val SettingsPageTitleStyle: TextStyle get() = StackType.PageBar
 
-/** Rows that belong together, straight on the page under their name. */
+/** Rows that belong together, on one card with a hairline between them. */
 @Composable
-internal fun SettingsCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val rule = YomuTheme.stack.rule
+    val rows = remember { RuledRows() }
     Column(
         modifier = modifier
-            .padding(bottom = 28.dp)
-            .fillMaxWidth(),
-    ) {
-        if (title != null) {
-            Text(
-                text = title,
-                style = StackType.Section,
-                color = YomuTheme.stack.ink,
-                modifier = Modifier.padding(bottom = 6.dp).semantics { heading() },
-            )
+            .padding(bottom = 16.dp)
+            .fillMaxWidth()
+            .background(YomuTheme.stack.sheet, YomuShapeTokens.hero)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .drawBehind {
+                rows.tops.drop(1).forEach { y ->
+                    drawRect(rule, topLeft = Offset(0f, y.toFloat()), size = Size(size.width, 1.dp.toPx()))
+                }
+            },
+        verticalArrangement = rows,
+        content = content,
+    )
+}
+
+/** Stacks rows as usual and remembers where each begins, so the card can rule between them. */
+private class RuledRows : Arrangement.Vertical {
+    var tops by mutableStateOf(emptyList<Int>())
+        private set
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        var y = 0
+        sizes.forEachIndexed { index, height ->
+            outPositions[index] = y
+            y += height
         }
-        content()
+        tops = outPositions.toList()
     }
 }
 
@@ -110,6 +138,8 @@ internal fun SettingsRow(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     destructive: Boolean = false,
+    // The page this row opens is the one showing beside the list.
+    selected: Boolean = false,
     role: Role = Role.Button,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -117,10 +147,11 @@ internal fun SettingsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
-            .then(if (onClick != null) Modifier.yomuPressable(onClick = onClick, enabled = enabled, role = role, pressOutset = 12.dp, pressedScale = 1f, shape = RoundedCornerShape(12.dp)) else Modifier),
+            .heightIn(min = 56.dp)
+            .settingsSelection(selected)
+            .then(if (onClick != null) Modifier.yomuPressable(onClick = onClick, enabled = enabled, role = role, pressOutset = 12.dp, pressedScale = 1f, shape = SettingsRowShape) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val dim = if (enabled) Modifier else Modifier.alpha(DisabledAlpha)
         if (icon != null) Icon(icon, contentDescription = null, tint = stack.ink, modifier = Modifier.size(24.dp).then(dim))
@@ -131,7 +162,7 @@ internal fun SettingsRow(
             }
         }
         if (value != null) {
-            Text(text = value, style = StackType.Body, color = stack.muted, textAlign = TextAlign.End, modifier = dim)
+            Text(text = value, style = StackType.Body, color = stack.muted, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = dim.widthIn(max = 180.dp))
         }
         trailing?.invoke(this)
         if (onClick != null && trailing == null && !destructive) {
@@ -139,6 +170,26 @@ internal fun SettingsRow(
         }
     }
 }
+
+/** Marks the row whose page is showing: a filled strip reaching toward the card's edges, as a press does. */
+@Composable
+internal fun Modifier.settingsSelection(selected: Boolean): Modifier {
+    if (!selected) return this
+    val fill = YomuTheme.stack.track
+    return semantics { this.selected = true }.drawBehind {
+        val outset = 12.dp.toPx()
+        drawRoundRect(
+            fill,
+            alpha = 0.4f,
+            topLeft = Offset(-outset, 0f),
+            size = Size(size.width + outset * 2, size.height),
+            cornerRadius = CornerRadius(20.dp.toPx()),
+        )
+    }
+}
+
+/** 4dp inside the card's own corners, all the way round. */
+internal val SettingsRowShape = RoundedCornerShape(20.dp)
 
 /** A row whose whole surface flips a switch. */
 @Composable
@@ -203,29 +254,40 @@ internal fun SettingsSubpage(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     background: Color = YomuTheme.stack.desk,
-    contentPadding: Dp = 24.dp,
+    // Beside the settings list the page has a wider margin of its own.
+    contentPadding: Dp = if (onBack == null) 32.dp else 24.dp,
     scrollable: Boolean = true,
     maxWidth: Dp = YomuReadableMaxWidth,
     // Off for content that scrolls itself down behind the gesture bar.
     bottomPadding: Boolean = true,
+    // Sets the title large at the top of the page; the bar takes it over once it has scrolled away.
+    largeTitle: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scroll = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(background)
             .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
     ) {
-        if (onBack != null || title != null) {
-            SettingsTopRow(title = title, onBack = onBack)
+        if (onBack == null && title != null) {
+            SettingsPaneTitle(title, Modifier.padding(horizontal = 32.dp))
+        } else if (onBack != null) {
+            val titleEnd = with(LocalDensity.current) { 56.dp.toPx() }
+            SettingsTopRow(
+                title = title,
+                onBack = onBack,
+                titleModifier = if (largeTitle) Modifier.graphicsLayer { alpha = ((scroll.value - titleEnd * 0.6f) / (titleEnd * 0.4f)).coerceIn(0f, 1f) } else Modifier,
+            )
         }
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .imePadding()
-                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-            contentAlignment = Alignment.TopCenter,
+                .then(if (scrollable) Modifier.verticalScroll(scroll) else Modifier),
+            contentAlignment = if (onBack == null) Alignment.TopStart else Alignment.TopCenter,
         ) {
             Column(
                 modifier = Modifier
@@ -239,15 +301,19 @@ internal fun SettingsSubpage(
                             Modifier
                         },
                     ),
-                content = content,
-            )
+            ) {
+                if (largeTitle && title != null) {
+                    Text(title, style = StackType.Display, color = YomuTheme.stack.ink, modifier = Modifier.padding(top = 8.dp, bottom = 20.dp).semantics { heading() })
+                }
+                content()
+            }
         }
     }
 }
 
 /** Back button + page title, as on every pushed settings page. */
 @Composable
-internal fun SettingsTopRow(title: String?, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun SettingsTopRow(title: String?, onBack: (() -> Unit)?, modifier: Modifier = Modifier, titleModifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -265,12 +331,23 @@ internal fun SettingsTopRow(title: String?, onBack: (() -> Unit)?, modifier: Mod
                 text = title,
                 style = SettingsPageTitleStyle,
                 color = YomuTheme.stack.ink,
-                modifier = Modifier
+                modifier = titleModifier
                     .padding(start = if (onBack != null) 4.dp else 12.dp)
                     .semantics { heading() },
             )
         }
     }
+}
+
+/** The name of a page shown beside the settings list, where there is nothing to go back to. */
+@Composable
+internal fun SettingsPaneTitle(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title,
+        style = StackType.Title,
+        color = YomuTheme.stack.ink,
+        modifier = modifier.padding(top = 28.dp, bottom = 8.dp).semantics { heading() },
+    )
 }
 
 private const val DisabledAlpha = 0.45f

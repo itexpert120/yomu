@@ -7,11 +7,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itexpert120.yomu.app.AppViewModel
 import com.itexpert120.yomu.core.model.ReaderFont
+import com.itexpert120.yomu.feature.about.AboutRoute
 import com.itexpert120.yomu.feature.about.sendFeedback
+import com.itexpert120.yomu.feature.reader.FontLibraryRoute
+import com.itexpert120.yomu.feature.reader.ReaderDefaultsRoute
 import com.itexpert120.yomu.feature.reader.ReaderDefaultsViewModel
+import com.itexpert120.yomu.feature.sync.SyncRoute
 import com.itexpert120.yomu.feature.sync.SyncViewModel
 
-/** Settings: one list; every section with more to it opens as a page of its own. */
+/** Settings: one list; a section with more to it opens as a page, beside the list on a wide window. */
 @Composable
 fun SettingsRoute(
     appViewModel: AppViewModel,
@@ -40,12 +44,23 @@ fun SettingsRoute(
             onSelectTheme = appViewModel::onSelectTheme,
             onToggleOled = appViewModel::onSetOledDark,
             onSelectHeadingFont = appViewModel::onSelectHeadingFont,
-            onOpenReadingDefaults = onOpenReaderDefaults,
-            onOpenFonts = onOpenFontLibrary,
-            onOpenSync = onOpenSync,
+            onOpen = { place ->
+                when (place) {
+                    SettingsPlace.ReadingDefaults -> onOpenReaderDefaults()
+                    SettingsPlace.Fonts -> onOpenFontLibrary()
+                    SettingsPlace.Sync -> onOpenSync()
+                    SettingsPlace.About -> onOpenAbout()
+                }
+            },
             onSendFeedback = { sendFeedback(context) },
-            onOpenAbout = onOpenAbout,
         ),
         onBack = onBack,
-    )
+    ) { place, open ->
+        when (place) {
+            SettingsPlace.ReadingDefaults -> ReaderDefaultsRoute(onBack = null, onOpenFontLibrary = { open(SettingsPlace.Fonts) })
+            SettingsPlace.Fonts -> FontLibraryRoute(onBack = null)
+            SettingsPlace.Sync -> SyncRoute(onBack = null)
+            SettingsPlace.About -> AboutRoute(onBack = null)
+        }
+    }
 }

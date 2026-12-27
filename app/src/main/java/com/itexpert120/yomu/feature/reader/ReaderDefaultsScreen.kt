@@ -77,7 +77,7 @@ private const val ReaderDefaultsExplainer =
     "Every book starts with these. Changes you make while reading stay with that book."
 
 @Composable
-fun ReaderDefaultsRoute(onBack: () -> Unit, onOpenFontLibrary: () -> Unit) {
+fun ReaderDefaultsRoute(onBack: (() -> Unit)?, onOpenFontLibrary: () -> Unit) {
     val viewModel: ReaderDefaultsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     SaveFailureNotice(state.settingsError, viewModel::onRetrySettings)
