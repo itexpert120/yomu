@@ -92,7 +92,7 @@ internal fun SettingsScreen(
     YomuAppSurface {
         if (YomuWidthClass.fromWidth(maxWidth).isExpanded) {
             val stack = YomuTheme.stack
-            Row(Modifier.fillMaxSize().background(stack.desk)) {
+            Row(Modifier.fillMaxSize().background(stack.desk).clearOfCutout()) {
                 SettingsSubpage(title = "Settings", onBack = onBack, largeTitle = true, modifier = Modifier.width(ListWidth)) {
                     SettingsCards(state, actions, current = place, onOpen = { place = it })
                 }

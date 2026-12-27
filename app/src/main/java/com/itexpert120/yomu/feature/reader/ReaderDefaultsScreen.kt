@@ -70,6 +70,7 @@ import com.itexpert120.yomu.core.model.ReaderTextAlign
 import com.itexpert120.yomu.core.model.ReaderThemeMode
 import com.itexpert120.yomu.feature.settings.SettingsSectionLabel
 import com.itexpert120.yomu.feature.settings.SettingsTopRow
+import com.itexpert120.yomu.feature.settings.clearOfCutout
 import java.io.File
 
 private const val ReaderDefaultsTitle = "Reading defaults"
@@ -147,7 +148,8 @@ internal fun ReaderDefaultsScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(stack.desk),
+            .background(stack.desk)
+            .clearOfCutout(),
     ) {
         val sideBySide = YomuWidthClass.fromWidth(maxWidth).isExpanded
         val gutter = if (onBack == null || sideBySide) 32.dp else 24.dp

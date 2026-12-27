@@ -49,9 +49,15 @@ class FontSamplesTest {
     }
 
     @Test
+    fun theFontsGoodForBooksNeedNoNetwork() = runBlocking {
+        val samples = FontSamples(folder.root, scope, bundled = { java.io.File("src/main/assets/font-samples/$it").takeIf { file -> file.exists() }?.readBytes() }, stylesheet = { error("asked") }, download = { error("asked") })
+        assertEquals(emptyList<String>(), com.itexpert120.yomu.core.model.CURATED_GOOGLE_FONTS.map { it.family }.filter { samples.get(it) == null })
+    }
+
+    @Test
     fun aFailedStylesheetGivesNothingAndCanBeAskedForAgain() = runBlocking {
         var online = false
-        val samples = FontSamples(folder.root, scope, { if (online) face("Lora") else error("offline") }, { it.toByteArray() })
+        val samples = FontSamples(folder.root, scope, stylesheet = { if (online) face("Lora") else error("offline") }, download = { it.toByteArray() })
         assertNull(samples.get("Lora"))
         online = true
         assertEquals("https://fonts.example/Lora", samples.get("Lora")?.readText())

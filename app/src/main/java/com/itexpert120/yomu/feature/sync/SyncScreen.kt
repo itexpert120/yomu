@@ -99,6 +99,7 @@ import com.itexpert120.yomu.feature.settings.SettingsParagraph
 import com.itexpert120.yomu.feature.settings.SettingsRow
 import com.itexpert120.yomu.feature.settings.SettingsSectionLabel
 import com.itexpert120.yomu.feature.settings.SettingsTopRow
+import com.itexpert120.yomu.feature.settings.clearOfCutout
 
 /**
  * Settings → Sync as its own page: on (status, words, turn off, delete), off (what sync is, turn
@@ -253,6 +254,7 @@ fun SyncScreen(
         modifier = modifier
             .fillMaxSize()
             .background(stack.desk)
+            .clearOfCutout()
             .then(if (onBack != null) Modifier.statusBarsPadding() else Modifier),
     ) {
         if (onBack != null) SettingsTopRow(title = "Sync", onBack = onBack)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -269,6 +270,7 @@ internal fun SettingsSubpage(
         modifier = modifier
             .fillMaxSize()
             .background(background)
+            .clearOfCutout()
             .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
     ) {
         if (onBack == null && title != null) {
@@ -310,6 +312,10 @@ internal fun SettingsSubpage(
         }
     }
 }
+
+/** Beside a landscape phone's camera; nothing inside a page that has made room already. */
+@Composable
+internal fun Modifier.clearOfCutout(): Modifier = windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
 
 /** Back button + page title, as on every pushed settings page. */
 @Composable

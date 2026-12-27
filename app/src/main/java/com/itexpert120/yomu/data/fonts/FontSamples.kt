@@ -19,11 +19,12 @@ const val FONT_SAMPLE = "The quiet of a good book"
  * A few kilobytes of a font: just the letters of [FONT_SAMPLE], so the font page can set that line in
  * every font without downloading any. The rows that come on screen together are asked for together,
  * in one stylesheet, since most of the wait is in opening connections. A row that has gone again by
- * then isn't fetched. Kept in [folder].
+ * then isn't fetched. Kept in [folder]. The ones good for books come with the app ([bundled]).
  */
 internal class FontSamples(
     private val folder: File,
     scope: CoroutineScope,
+    private val bundled: (fileName: String) -> ByteArray? = { null },
     private val stylesheet: (query: String) -> String,
     private val download: (url: String) -> ByteArray,
 ) {
@@ -48,7 +49,10 @@ internal class FontSamples(
     /** The sample of [family]; null when it can't be had now. */
     suspend fun get(family: String): File? {
         val file = fileOf(family)
-        if (withContext(Dispatchers.IO) { file.length() > 0 }) return file
+        val kept = withContext(Dispatchers.IO) {
+            if (file.length() > 0) file else runCatching { bundled(file.name)?.let { save(family, it) } }.getOrNull()
+        }
+        if (kept != null) return kept
         val request = Request(family, CompletableDeferred())
         requests.send(request)
         try {

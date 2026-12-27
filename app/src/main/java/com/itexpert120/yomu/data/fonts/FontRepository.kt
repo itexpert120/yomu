@@ -52,6 +52,7 @@ class FontRepository @Inject constructor(
     private val samples = FontSamples(
         folder = File(context.cacheDir, "font-samples"),
         scope = scope,
+        bundled = { name -> runCatching { context.assets.open("font-samples/$name").use { it.readBytes() } }.getOrNull() },
         stylesheet = { query -> fetchCss("$CSS_ENDPOINT?$query", "samples") },
         download = ::httpGetBytes,
     )

@@ -191,7 +191,8 @@ private fun StatsContent(
                 picked = day.takeIf { period == StatsPeriod.Day },
                 onPick = { onPick(StatsPeriod.Day, it.coerceIn(state.trend.firstDay, state.trend.today)) },
                 gutter = gutter,
-                modifier = Modifier.padding(top = 8.dp),
+                // The covers bring room of their own.
+                modifier = Modifier.padding(top = if (state.year.finished.isEmpty()) 32.dp else 8.dp),
             )
             val books = @Composable { modifier: Modifier ->
                 pager.current?.let { page ->
