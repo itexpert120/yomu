@@ -95,6 +95,26 @@ class PublicationIndex internal constructor(
         return stored.takeIf { keep(book, it) }
     }
 
+    // Kept apart from [memory]: the library asks for every started book at once.
+    private val pageCounts = ConcurrentHashMap<String, Int>()
+
+    /** The book's length in pages ([BookPages]), when its text has been measured; never parses the EPUB. */
+    suspend fun pageCount(book: BookId): Int? {
+        pageCounts[book.value]?.let { return it }
+        val count = publicationCache(book)?.pageCount ?: return null
+        pageCounts[book.value] = count
+        return count
+    }
+
+    /** [pageCount] if it is already in memory, for a first frame. */
+    fun peekPageCount(book: BookId): Int? = pageCounts[book.value] ?: memory[book.value]?.pageCount
+
+    /** The page each contents entry starts on, in the order [observeToc] lists them; empty when unknown. */
+    suspend fun startPages(book: BookId): List<Int?> = publicationCache(book)?.startPages().orEmpty()
+
+    /** [startPages] if they are already in memory, for a first frame. */
+    fun peekStartPages(book: BookId): List<Int?> = memory[book.value]?.startPages().orEmpty()
+
     /** Records what the reader or importer learned about the book; ignored once it's forgotten or gone. */
     suspend fun remember(book: BookId, cache: ReaderPublicationCache) {
         persist(book, cache)
@@ -105,6 +125,7 @@ class PublicationIndex internal constructor(
         books.forEach {
             forgotten += it.value
             memory.remove(it.value)
+            pageCounts.remove(it.value)
         }
     }
 

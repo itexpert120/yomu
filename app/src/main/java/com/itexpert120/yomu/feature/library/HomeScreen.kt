@@ -270,7 +270,7 @@ private fun ContinueCard(
             )
             YomuProgressBar(book.progress, Modifier.padding(vertical = 7.dp).clearAndSetSemantics { })
             Text(
-                text = listOfNotNull(book.statusLabel, timeLeft.takeIf { chapter != null }).joinToString(", "),
+                text = listOfNotNull(book.placeLabel, timeLeft.takeIf { chapter != null }).joinToString(", "),
                 style = StackType.Value,
                 color = stack.muted,
                 maxLines = 1,
@@ -346,7 +346,7 @@ private fun BookRow(
                         // Room for the cover's shadow, which the row would clip.
                         .padding(top = 6.dp)
                         .yomuPressable(onClick = { onOpenDetails(book.id) }, shape = YomuShapeTokens.cover)
-                        .clearAndSetSemantics { contentDescription = "${book.title}, ${book.statusLabel}" },
+                        .clearAndSetSemantics { contentDescription = "${book.title}, ${book.placeLabel}" },
                 ) {
                     BookCoverImage(book, Modifier.fillMaxWidth().stackCoverShadow(), described = false)
                     BookCaption(book)

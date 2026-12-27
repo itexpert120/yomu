@@ -71,6 +71,7 @@ import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.designsystem.yomuPressable
+import com.itexpert120.yomu.core.model.BookPages
 import java.io.File
 
 /*
@@ -86,10 +87,13 @@ class LibraryBookActions(
     val onMarkFinished: (LibraryBook, Boolean) -> Unit,
     val onRemove: (LibraryBook) -> Unit,
     val onToggleSelect: (LibraryBook) -> Unit,
+    /** Holding a book starts selecting with it; null where books can't be selected (search), and holding opens its menu. */
+    val onHold: ((LibraryBook) -> Unit)? = null,
 )
 
 /**
- * A book in the grid: its cover, title and author. Holding it opens its menu. While [selecting] a tap picks it instead. [small] is the denser grid, titles only.
+ * A book in the grid: its cover, title and author. Holding it starts selecting with it picked; while
+ * [selecting] a tap picks it. [small] is the denser grid, titles only.
  */
 @Composable
 fun BookCell(
@@ -100,7 +104,6 @@ fun BookCell(
     selecting: Boolean = false,
     small: Boolean = false,
 ) {
-    var menu by remember { mutableStateOf(false) }
     Column(modifier) {
         SelectableCover(
             book = book,
@@ -110,17 +113,16 @@ fun BookCell(
                 .fillMaxWidth()
                 .yomuPressable(
                     onClick = { if (selecting) actions.onToggleSelect(book) else actions.onOpen(book) },
-                    onLongClick = { if (selecting) actions.onToggleSelect(book) else menu = true },
+                    onLongClick = { if (selecting) actions.onToggleSelect(book) else actions.onHold?.invoke(book) },
                     shape = YomuShapeTokens.cover,
                 )
                 .semantics(mergeDescendants = true) {
                     contentDescription = book.title
-                    stateDescription = book.statusLabel
+                    stateDescription = book.placeLabel
                     this.selected = selected
                 },
         )
         BookCaption(book, withAuthor = !small)
-        BookMenu(book, menu, { menu = false }, actions)
     }
 }
 
@@ -134,7 +136,7 @@ internal fun BookCaption(book: LibraryBook, withAuthor: Boolean = true) {
         if (started) {
             Row(Modifier.height(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 YomuProgressBar(book.progress, Modifier.weight(1f))
-                Text(book.statusLabel, style = StackType.Caption, color = stack.muted, maxLines = 1)
+                Text(book.placeLabel, style = StackType.Caption.copy(fontFeatureSettings = "tnum"), color = stack.muted, maxLines = 1)
             }
         } else if (withAuthor) {
             Text(book.author, style = StackType.Value, color = stack.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -203,12 +205,12 @@ private fun BookMenu(book: LibraryBook, expanded: Boolean, onDismiss: () -> Unit
     }
 }
 
-/** One word for where a book stands: Finished, New, or how far in. */
-internal val LibraryBook.statusLabel: String
+/** Where a book stands: Finished, New, or the page you are on ("149 of 480"). */
+internal val LibraryBook.placeLabel: String
     get() = when {
         progress >= 0.995f -> "Finished"
         progress <= 0f -> "New"
-        else -> "${(progress * 100).toInt().coerceIn(1, 99)}%"
+        else -> BookPages.place(progress.toDouble(), pageCount)
     }
 
 /** A book as a row: cover, title, author, where it stands, and its menu. Search bolds what matched in [title]. */
@@ -229,7 +231,13 @@ fun BookListRow(
             .heightIn(min = 96.dp)
             .yomuPressable(
                 onClick = { if (selecting) actions.onToggleSelect(book) else actions.onOpen(book) },
-                onLongClick = { if (selecting) actions.onToggleSelect(book) else menu = true },
+                onLongClick = {
+                    when {
+                        selecting -> actions.onToggleSelect(book)
+                        actions.onHold != null -> actions.onHold.invoke(book)
+                        else -> menu = true
+                    }
+                },
                 shape = RoundedCornerShape(16.dp),
                 pressOutset = 8.dp,
             )
@@ -247,7 +255,7 @@ fun BookListRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, color = stack.ink, style = StackType.Row, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(text = book.author, color = stack.muted, style = StackType.Value, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(text = book.statusLabel, color = stack.muted, style = StackType.Value, maxLines = 1)
+            Text(text = book.placeLabel, color = stack.muted, style = StackType.Value, maxLines = 1)
         }
         BookMenuButton(book, menu, { menu = it }, actions, enabled = !selecting, modifier = Modifier.offset(x = 12.dp))
     }

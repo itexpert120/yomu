@@ -37,7 +37,7 @@ class ReaderPageTest {
         assertEquals("112 of 480", marginPageLabel("112", "480", 23, tapped = true))
         assertEquals("112 and 113 of 480", marginPageLabel("112–113", "480", 23, tapped = true))
         assertEquals("23%", marginPageLabel(null, null, 23, tapped = false))
-        assertEquals("23% of the book", marginPageLabel(" ", null, 23, tapped = true))
+        assertEquals("23%", marginPageLabel(" ", null, 23, tapped = true))
         assertNull(marginPageLabel(null, null, null, tapped = true))
     }
 
@@ -45,7 +45,7 @@ class ReaderPageTest {
     fun contentsSaysWhereYouAre() {
         assertEquals("Page 112 of 480", placeLabel("112", "480", 23))
         assertEquals("Pages 112–113", placeLabel("112–113", null, 23))
-        assertEquals("23% of the book", placeLabel(null, null, 23))
+        assertEquals("23%", placeLabel(null, null, 23))
         assertNull(placeLabel(null, null, null))
     }
 

@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.data.reader.readium
 
+import com.itexpert120.yomu.core.reader.isContentsFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.readium.r2.shared.publication.Link
@@ -30,7 +31,7 @@ internal suspend fun resourceWeightMap(
                 val length = (
                     archive.getEntry(entryName)
                         ?: archive.getEntry(java.net.URLDecoder.decode(entryName, Charsets.UTF_8.name()))
-                    )?.size ?: 0L
+                    )?.size?.takeUnless { isContentsFile(entryName) } ?: 0L
                 link.normalizedResourceCacheKey() to ceil(
                     length.coerceAtLeast(1L).toDouble() / POSITION_CHUNK_BYTES,
                 ).toInt().coerceAtLeast(1)

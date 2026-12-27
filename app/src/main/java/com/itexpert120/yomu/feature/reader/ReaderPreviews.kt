@@ -84,9 +84,9 @@ private fun ReaderChromeSample(theme: ReaderThemeMode, controls: Boolean, belowH
             )
             ReaderBookmarkMark(shown = theme == ReaderThemeMode.Dark, margins)
             if (belowHinge > 0.dp) {
-                ReaderBelowHinge(belowHinge) { ReaderMenuCard(12, false, actions, Modifier.align(Alignment.Center)) }
+                ReaderBelowHinge(belowHinge) { ReaderMenuCard("27 of 194", false, actions, Modifier.align(Alignment.Center)) }
             }
-            ReaderControls(controls, controls, margins, 12, false, {}, {}, actions)
+            ReaderControls(controls, controls, margins, "27 of 194", false, {}, {}, actions)
         }
     }
 }

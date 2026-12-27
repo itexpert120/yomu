@@ -192,7 +192,7 @@ internal fun BoxScope.ReaderControls(
     visible: Boolean,
     menuOpen: Boolean,
     margins: ReaderMargins,
-    progressPercent: Int?,
+    place: String?,
     bookmarked: Boolean,
     onClose: () -> Unit,
     onOpenMenu: () -> Unit,
@@ -225,7 +225,7 @@ internal fun BoxScope.ReaderControls(
         modifier = Modifier.align(Alignment.BottomEnd),
     ) {
         ReaderMenuCard(
-            progressPercent = progressPercent,
+            place = place,
             bookmarked = bookmarked,
             actions = actions,
             modifier = Modifier.padding(start = 24.dp, top = 40.dp, end = 16.dp, bottom = margins.numberBottom),
@@ -254,7 +254,7 @@ internal fun ReaderDisc(icon: ImageVector, description: String, onClick: () -> U
 /** Contents, Search, Display, Bookmark: the four things a reader stops for. */
 @Composable
 internal fun ReaderMenuCard(
-    progressPercent: Int?,
+    place: String?,
     bookmarked: Boolean,
     actions: ReaderMenuActions,
     modifier: Modifier = Modifier,
@@ -267,7 +267,7 @@ internal fun ReaderMenuCard(
             .pointerInput(Unit) { detectTapGestures { } }
             .padding(6.dp),
     ) {
-        ReaderMenuRow("Contents", actions.onContents, detail = progressPercent?.let { "$it%" }) {
+        ReaderMenuRow("Contents", actions.onContents, detail = place) {
             Icon(StackIcons.Toc, contentDescription = null, tint = stack.ink, modifier = Modifier.size(24.dp))
         }
         ReaderMenuRow("Search", actions.onSearch) {
@@ -336,13 +336,13 @@ internal fun chapterRemainingLabel(layout: ReaderLayout, pagesLeft: Int?, chapte
 internal fun chapterPercentLeft(chapterProgression: Double): Int = ceil((1.0 - chapterProgression.coerceIn(0.0, 1.0)) * 100.0).toInt().coerceIn(0, 100)
 
 /**
- * The bottom margin's words. Reading: the printed page, or how far into the book it is when the book
- * has no page numbers. After a tap, out of how many ("27 of 194").
+ * The bottom margin's words. Reading: the page. After a tap, out of how many ("27 of 194"). Only
+ * while a book's length isn't known yet, how far into it the page is.
  */
 internal fun marginPageLabel(pageLabel: String?, lastPage: String?, progressPercent: Int?, tapped: Boolean): String? {
     val page = pageLabel?.trim()?.takeIf { it.isNotEmpty() }
     return when {
-        page == null -> progressPercent?.let { if (tapped) "$it% of the book" else "$it%" }
+        page == null -> progressPercent?.let { "$it%" }
         tapped && lastPage != null -> "${page.replace("–", " and ")} of $lastPage"
         else -> page
     }

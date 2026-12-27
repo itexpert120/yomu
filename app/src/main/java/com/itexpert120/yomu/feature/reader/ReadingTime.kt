@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.feature.reader
 
+import com.itexpert120.yomu.core.model.BookPages
 import com.itexpert120.yomu.core.reader.ReaderPageTarget
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -13,8 +14,7 @@ import kotlin.math.roundToInt
 internal object ReadingTime {
     const val DEFAULT_WORDS_PER_MINUTE = 250
 
-    // About six characters a word with its space, plus the markup around them in a chapter file.
-    const val BYTES_PER_WORD = 9.0
+    const val BYTES_PER_WORD = BookPages.BYTES_PER_WORD
 
     val defaultKbPerMinute: Double = DEFAULT_WORDS_PER_MINUTE * BYTES_PER_WORD / 1024.0
 

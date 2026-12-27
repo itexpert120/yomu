@@ -32,9 +32,11 @@ data class LibraryBook(
     val shelf: ShelfStatus = ShelfStatus.of(progress, null),
     // The cover's own colour, for the card a book in progress sits on.
     val tone: Color = coverColors.firstOrNull() ?: Color(0xFF5A625E),
+    // Its length ([BookPages]), once it has been measured.
+    val pageCount: Int? = null,
 )
 
-fun Book.toLibraryBook(tone: Int? = null): LibraryBook = LibraryBook(
+fun Book.toLibraryBook(tone: Int? = null, pageCount: Int? = null): LibraryBook = LibraryBook(
     id = id.value,
     title = title,
     shortTitle = titleWithoutSubtitle(title),
@@ -46,6 +48,7 @@ fun Book.toLibraryBook(tone: Int? = null): LibraryBook = LibraryBook(
     lastOpenedAt = lastOpenedAt,
     series = series,
     shelf = shelfStatus,
+    pageCount = pageCount,
 ).let { if (tone == null) it else it.copy(tone = Color(tone)) }
 
 private fun String.lastNameKey(): String = authorSurname(this).uppercase()

@@ -3,6 +3,7 @@ package com.itexpert120.yomu.feature.reader
 import android.content.Context
 import com.itexpert120.yomu.app.di.ApplicationScope
 import com.itexpert120.yomu.core.model.BookId
+import com.itexpert120.yomu.core.model.BookPages
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.reader.HighlightStyle
 import com.itexpert120.yomu.core.reader.ReaderBookmark
@@ -117,6 +118,9 @@ data class ReadingExperienceState(
     val annotationError: String? = null,
     val annotationsPending: Boolean = false,
     val tableOfContents: List<ReaderTocItem> = emptyList(),
+    // The page each contents entry starts on, by the same count as [shownPage]; a book with printed
+    // page numbers has none here, its own pages being named instead.
+    val contentsPages: List<Int?> = emptyList(),
     val tocLoading: Boolean = true,
     val locator: ReaderLocator? = null,
     val progressPercent: Int? = null,
@@ -141,6 +145,9 @@ data class ReadingExperienceState(
     // The printed page on screen ("112", "112–113") and the book's page list, for Go to page.
     val pageLabel: String? = null,
     val pageList: List<ReaderPageTarget> = emptyList(),
+    // The book's length and the page on screen by [BookPages], for books without printed page numbers.
+    val page: Int? = null,
+    val pageCount: Int? = null,
     // Estimated minutes of reading left in the chapter and in the book; null while unknown.
     val minutesLeftInChapter: Int? = null,
     val minutesLeftInBook: Int? = null,
@@ -151,6 +158,12 @@ data class ReadingExperienceState(
     val imageMessage: String? = null,
     val undo: AnnotationUndo? = null,
 ) {
+    /** The page on screen: its printed number, else its place by length. */
+    val shownPage: String? get() = pageLabel?.trim()?.takeIf { it.isNotEmpty() } ?: page?.let(BookPages::number)
+
+    /** The last page's number, on the same count as [shownPage]. */
+    val lastPage: String? get() = pageList.lastOrNull()?.label ?: pageCount?.let(BookPages::number)
+
     val currentPageBookmarked: Boolean
         get() = locator?.let { bookmarks.at(it.bookmarkAnchor()).isNotEmpty() } ?: false
 }
@@ -587,7 +600,11 @@ internal class ReadingExperience(
         // The session under way counts too: its progress is already in the position.
         val current = if (readingStartedAt != null) (elapsedMillis() - readingStartedElapsed) / 1_000L else 0L
         val speed = ReadingTime.kbPerMinute(bookReadingSeconds?.plus(current), locator.bookSizeRead)
+        val size = locator.bookSizeRead?.let { read -> locator.bookSizeLeft?.let { read + it } }
+        val pages = BookPages.count(size).takeIf { pageList.isEmpty() }
         return copy(
+            page = pages?.let { BookPages.at(locator.bookProgress ?: totalProgression, it) },
+            pageCount = pages,
             minutesLeftInChapter = ReadingTime.minutesLeft(locator.chapterSizeLeft, speed),
             minutesLeftInBook = ReadingTime.minutesLeft(locator.bookSizeLeft, speed),
         )
@@ -678,6 +695,7 @@ internal class ReadingExperience(
                 failed = false,
                 renderState = ReaderRenderState.Opening,
                 tableOfContents = items,
+                contentsPages = openedResult.publicationCache.takeIf { cache -> cache.toc.size == items.size }?.startPages().orEmpty(),
                 tocLoading = false,
                 chapterTitle = lastChapterTitle ?: it.chapterTitle,
             )
@@ -754,7 +772,9 @@ internal class ReadingExperience(
                     }
                 }
                 launch {
-                    opened.pageList.collect { pages -> _state.update { it.copy(pageList = pages) } }
+                    opened.pageList.collect { pages ->
+                        _state.update { if (pages.isEmpty()) it.copy(pageList = pages) else it.copy(pageList = pages, page = null, pageCount = null) }
+                    }
                 }
                 launch {
                     opened.images.collect { image ->

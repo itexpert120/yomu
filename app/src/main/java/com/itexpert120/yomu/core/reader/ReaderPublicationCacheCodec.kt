@@ -2,6 +2,14 @@ package com.itexpert120.yomu.core.reader
 
 import kotlinx.serialization.json.Json
 
+/**
+ * A book's own contents page in its reading order (`nav.xhtml`, `toc.html`). For a long book it is
+ * mostly links, hundreds of KB of them, and must not count as pages of reading.
+ */
+internal fun isContentsFile(href: String): Boolean = ContentsFile.matches(href.substringBefore('#').substringAfterLast('/'))
+
+private val ContentsFile = Regex("(nav|toc)\\.x?html?", RegexOption.IGNORE_CASE)
+
 /** Stable Room representation for the reader publication cache. */
 object ReaderPublicationCacheCodec {
     private val json = Json { ignoreUnknownKeys = true }
@@ -24,6 +32,8 @@ object ReaderPublicationCacheCodec {
         val weights = resourceWeightsJson
             ?.let { runCatching { json.decodeFromString<Map<String, Int>>(it) }.getOrNull() }
             ?.filterValues { it > 0 }
+            // Weights cached before the book's own contents file counted for nothing.
+            ?.mapValues { (href, weight) -> if (isContentsFile(href)) 1 else weight }
             .orEmpty()
         return ReaderPublicationCache(toc = toc, resourceWeights = weights)
     }

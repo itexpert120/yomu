@@ -7,6 +7,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TocOutlineTest {
+    @Test
+    fun onlyTheVolumeBeingReadStartsOpen() {
+        // Three volumes of thirty chapters.
+        val outline = TocOutline.of(List(3) { listOf(0) + List(30) { 1 } }.flatten())
+        assertEquals(setOf(0, 62), closedVolumes(outline, current = 40))
+        assertEquals(setOf(0, 31, 62), closedVolumes(outline, current = -1))
+        assertEquals(emptySet<Int>(), closedVolumes(TocOutline.of(listOf(0, 1, 1)), current = -1))
+    }
+
+    @Test
+    fun headingsDoNotIndentWhatIsUnderThem() {
+        // Volume, chapter, its section, chapter.
+        val outline = TocOutline.of(listOf(0, 1, 2, 1))
+        assertEquals(listOf(0, 0, 1, 0), outline.nesting(booleanArrayOf(true, false, false, false)).toList())
+    }
+
     // 0 Foreword, 1 Volume 1 [2 Ch1, 3 Ch2 [4 Section]], 5 Volume 2 [6 Ch3, 7 Ch4], 8 Afterword
     private val outline = TocOutline.of(listOf(0, 0, 1, 1, 2, 0, 1, 1, 0))
 

@@ -4,6 +4,8 @@ import com.itexpert120.yomu.core.reader.ReaderBookmark
 import com.itexpert120.yomu.core.reader.ReaderHighlight
 import com.itexpert120.yomu.core.reader.ReaderTocItem
 import com.itexpert120.yomu.data.books.ChapterReadState
+import com.itexpert120.yomu.feature.contents.chapterTitle
+import com.itexpert120.yomu.feature.contents.numbersInColumn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -32,6 +34,9 @@ internal data class ContentsOutline(
     val current: Int,
 ) {
     val grouped: Boolean get() = sections.any { it.header != null }
+
+    /** The chapters' numbers stand in a column of their own. */
+    val numbered: Boolean = numbersInColumn(sections.flatMap { section -> section.entries.filter { it != section.header } }.map { toc[it].title })
 
     /** Jumpable chapters in the book (what the filter searches and the counts count). */
     val chapterCount: Int get() = sections.sumOf { it.entries.size }
@@ -119,6 +124,10 @@ internal sealed interface ContentsRow {
         val volumeStart: Boolean = false,
         /** The volume it belongs to, shown while filtering. */
         val volume: String? = null,
+        /** Its number, when the contents set numbers in a column; [title] is then the name alone. */
+        val number: String? = null,
+        /** The page it starts on. */
+        val page: Int? = null,
     ) : ContentsRow {
         override val key: String get() = "c$tocIndex"
     }
@@ -133,6 +142,7 @@ internal fun contentsRows(
     expanded: Set<Int>,
     reads: ChapterReadState,
     query: String = "",
+    pages: List<Int?> = emptyList(),
 ): List<ContentsRow> {
     val toc = outline.toc
     val needle = query.trim()
@@ -140,9 +150,10 @@ internal fun contentsRows(
     fun chapter(index: Int, section: ContentsSection, volume: String? = null): ContentsRow.Chapter {
         val item = toc[index]
         val base = section.header?.let { toc[it].depth + 1 } ?: toc.minOf { it.depth }
+        val parts = if (outline.numbered && index != section.header) chapterTitle(item.title) else null
         return ContentsRow.Chapter(
             tocIndex = index,
-            title = item.title,
+            title = parts?.name ?: item.title,
             locatorJson = item.locatorJson,
             indent = (item.depth - base).coerceIn(0, ReaderTocMaxIndentLevels),
             read = reads.isRead(item.id),
@@ -150,6 +161,8 @@ internal fun contentsRows(
             current = index == outline.current,
             volumeStart = index == section.header,
             volume = volume,
+            number = parts?.label,
+            page = pages.getOrNull(index),
         )
     }
     if (needle.isNotEmpty()) {

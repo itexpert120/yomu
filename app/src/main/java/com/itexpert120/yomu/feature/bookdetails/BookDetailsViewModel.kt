@@ -30,6 +30,9 @@ import com.itexpert120.yomu.feature.annotations.AnnotationTransfer
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferState
 import com.itexpert120.yomu.feature.annotations.BookAnnotationsTransferPort
+import com.itexpert120.yomu.feature.contents.chapterTitle
+import com.itexpert120.yomu.feature.contents.numbersInColumn
+import com.itexpert120.yomu.feature.contents.volumeTitle
 import com.itexpert120.yomu.feature.library.timeLeftLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -61,6 +64,8 @@ data class BookDetailsUi(
     val series: String?,
     val description: String?,
     val progress: Float,
+    // The book's length, once its text has been measured.
+    val pageCount: Int? = null,
     // Total time spent reading this book, e.g. "3h 24m"; null when nothing has been read yet.
     val readingTime: String?,
     // "7 h left" at your pace in this book; null while there is too little to go on.
@@ -112,23 +117,28 @@ data class TocEntryUi(
     val selected: Boolean,
     val bookmarked: Boolean,
     val percent: Float?,
-    // 1-based position among the contents' entries, shown only when the contents are one flat list.
-    val number: Int? = null,
+    // [title] without its number, when the contents set numbers in a column ([number]).
+    val name: String = title,
+    val number: String? = null,
+    // The page it starts on.
+    val page: Int? = null,
     // The entry the reading position is in (the first one, when entries share a resource).
     val current: Boolean = false,
     // Entries nested under this one (a volume's chapters); > 0 makes it collapsible.
     val children: Int = 0,
     val expanded: Boolean = true,
+    // A volume or part, set as a heading over its chapters; a chapter with sections of its own isn't one.
+    val volume: Boolean = false,
+    // Levels below the heading it is under, for the indent.
+    val nesting: Int = 0,
     // Jumpable entries under this one, and how many of them are read.
     val chapterCount: Int = 0,
     val chapterReadCount: Int = 0,
     // The reading position is somewhere under this entry.
     val holdsCurrent: Boolean = false,
-    // The row standing for the run of read chapters before the current one ("1–6 Read"); its
+    // The row standing for the run of read chapters before the current one ("6 chapters read"); its
     // [children] are those chapters, shown while it is [expanded].
     val readRun: Boolean = false,
-    // The number column's text when it isn't [number] (the read run's "1–6").
-    val numberLabel: String? = null,
 ) {
     val jumpable: Boolean get() = locatorJson != null
 }
@@ -171,7 +181,7 @@ class BookDetailsViewModel @Inject constructor(
     private val statsRepository: StatsRepository,
     private val catalog: LibraryCatalog,
     private val chapterReading: ChapterReading,
-    publications: PublicationIndex,
+    private val publications: PublicationIndex,
     private val readerPreloader: ReaderPreloader,
     annotationPort: BookAnnotationsTransferPort,
     private val coverTones: CoverTones,
@@ -193,15 +203,16 @@ class BookDetailsViewModel @Inject constructor(
         combine(
             catalog.observe(),
             statsRepository.bookReadingSeconds(BookId(bookId)),
-        ) { catalog, readingSeconds -> detailsState(catalog, readingSeconds) }
+        ) { catalog, readingSeconds -> detailsState(catalog, readingSeconds, publications.pageCount(BookId(bookId))) }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), seededState())
 
-    private fun detailsState(catalog: Catalog, readingSeconds: Long): BookDetailsState {
+    private fun detailsState(catalog: Catalog, readingSeconds: Long, pageCount: Int?): BookDetailsState {
         val entry = catalog.entry(BookId(bookId))
         return BookDetailsState(
             loading = false,
             book = entry?.book?.let { it.toUi(readingSeconds, coverTones.of(it.coverImagePath)) }?.copy(
+                pageCount = pageCount,
                 collectionNames = catalog.collections.filter { it.id in entry.collectionIds }.map { it.name },
             ),
             organize = catalog.organize(listOf(BookId(bookId))),
@@ -212,7 +223,7 @@ class BookDetailsViewModel @Inject constructor(
     // a loading frame that would sit in the middle of the screen transition.
     private fun seededState(): BookDetailsState {
         val known = catalog.latest?.takeIf { it.entry(BookId(bookId)) != null } ?: return BookDetailsState()
-        return detailsState(known, statsRepository.peekBookReadingSeconds(BookId(bookId)) ?: 0L)
+        return detailsState(known, statsRepository.peekBookReadingSeconds(BookId(bookId)) ?: 0L, publications.peekPageCount(BookId(bookId)))
     }
 
     // One-shot user messages (e.g. gallery-save result), surfaced as a transient notice.
@@ -224,8 +235,9 @@ class BookDetailsViewModel @Inject constructor(
     private val tocItems: List<ReaderTocItem> get() = (tocLoad.value as? TocLoad.Ready)?.items.orEmpty()
     private val tocSort = MutableStateFlow(TocSortMode.Ascending)
 
-    // Collapsed volumes by uid; kept across process death so the contents come back as left.
-    private val collapsed = MutableStateFlow(savedStateHandle.get<IntArray>(COLLAPSED_KEY)?.toSet().orEmpty())
+    // Collapsed volumes by uid; kept across process death so the contents come back as left. Null
+    // until a volume is opened or closed by hand: only the one being read stands open.
+    private val collapsed = MutableStateFlow(savedStateHandle.get<IntArray>(COLLAPSED_KEY)?.toSet())
     private val savedState = savedStateHandle
 
     // The run of read chapters before the current one folds into one row until it is opened.
@@ -247,14 +259,18 @@ class BookDetailsViewModel @Inject constructor(
         .map { TocResumePosition(it.book?.currentChapterId, it.book?.resumeLocatorJson) }
         .distinctUntilChanged()
 
+    // The page each entry starts on; known with the contents.
+    private val startPages = tocLoad.map { publications.startPages(BookId(bookId)) }
+    private val contents = combine(tocLoad, startPages) { load, pages -> load to pages }
+
     val toc: StateFlow<TocUiState> = combine(
-        tocLoad,
+        contents,
         layout,
         selectionFlow,
         readingAndBookmarksFlow,
         resumePosition,
-    ) { load, layout, selection, reading, resume ->
-        tocState(load, layout, selection.first, selection.second, reading.first, reading.second, resume)
+    ) { (load, pages), layout, selection, reading, resume ->
+        tocState(load, pages, layout, selection.first, selection.second, reading.first, reading.second, resume)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), seededToc())
@@ -266,6 +282,7 @@ class BookDetailsViewModel @Inject constructor(
         val book = state.value.book
         return tocState(
             load = load,
+            pages = publications.peekStartPages(BookId(bookId)),
             layout = TocLayout(TocSortMode.Ascending, collapsed.value, readRunOpen.value),
             selected = emptySet(),
             inSelection = false,
@@ -277,6 +294,7 @@ class BookDetailsViewModel @Inject constructor(
 
     private fun tocState(
         load: TocLoad,
+        pages: List<Int?>,
         layout: TocLayout,
         selected: Set<Int>,
         inSelection: Boolean,
@@ -286,10 +304,9 @@ class BookDetailsViewModel @Inject constructor(
     ): TocUiState {
         val items = (load as? TocLoad.Ready)?.items.orEmpty()
         val outline = TocOutline.of(items.map { it.depth })
-        // One pass in document order: numbers over the jumpable entries, which one holds the reading
+        // One pass in document order: which jumpable entry holds the reading
         // position, and running read / jumpable counts so a volume's tallies are a subtraction.
         val flat = items.all { it.locatorJson == null || it.depth == 0 }
-        val numbers = IntArray(items.size)
         // Numbers over the chapters alone (no volumes), for the "Chapter 7 of 12" caption.
         val chapterNumbers = IntArray(items.size)
         var chapterTotal = 0
@@ -303,22 +320,25 @@ class BookDetailsViewModel @Inject constructor(
             jumpableBefore[index + 1] = jumpableBefore[index] + if (jumpable) 1 else 0
             readBefore[index + 1] = readBefore[index] + if (jumpable && read[index]) 1 else 0
             if (jumpable && !outline.hasChildren(index)) chapterNumbers[index] = ++chapterTotal
-            if (jumpable) {
-                numbers[index] = jumpableBefore[index + 1]
-                if (currentUid < 0 && resume.chapterId != null && item.id == resume.chapterId) currentUid = index
-            }
+            if (jumpable && currentUid < 0 && resume.chapterId != null && item.id == resume.chapterId) currentUid = index
         }
         val readCount = readBefore[items.size]
         val selectableCount = jumpableBefore[items.size]
         // Only collapsed entries that still exist and still have something under them count.
-        val collapsed = layout.collapsed.filterTo(HashSet()) { it in items.indices && outline.hasChildren(it) }
+        val collapsed = (layout.collapsed ?: closedVolumes(outline, currentUid)).filterTo(HashSet()) { it in items.indices && outline.hasChildren(it) }
+        val numbered = numbersInColumn(items.filterIndexed { index, item -> item.locatorJson != null && !outline.hasChildren(index) }.map { it.title })
         val shown = outline.visible(outline.order(layout.sort == TocSortMode.Descending), collapsed)
+        val volumes = BooleanArray(items.size) {
+            outline.hasChildren(it) && isVolume(items[it], jumpableBefore[it + outline.descendants[it] + 1] - jumpableBefore[it + 1])
+        }
+        val nesting = outline.nesting(volumes)
         // uid = document-order index, so selection is per-entry even when hrefs repeat.
         val entries = ArrayList<TocEntryUi>(shown.size)
         for (uid in shown) {
             val it = items[uid]
             val children = outline.descendants[uid]
             val subtreeEnd = uid + children + 1
+            val title = if (numbered && children == 0) chapterTitle(it.title) else null
             entries += TocEntryUi(
                 uid = uid,
                 chapterId = it.id,
@@ -333,10 +353,14 @@ class BookDetailsViewModel @Inject constructor(
                 selected = uid in selected,
                 bookmarked = it.id in bookmarked,
                 percent = if (it.locatorJson == null) null else chapters.percent(it.id),
-                number = if (flat && it.locatorJson != null) numbers[uid] else null,
+                name = title?.name ?: it.title,
+                number = title?.label,
+                page = pages.getOrNull(uid),
                 current = uid == currentUid,
                 children = children,
                 expanded = uid !in collapsed,
+                volume = volumes[uid],
+                nesting = nesting[uid],
                 chapterCount = jumpableBefore[subtreeEnd] - jumpableBefore[uid + 1],
                 chapterReadCount = readBefore[subtreeEnd] - readBefore[uid + 1],
                 holdsCurrent = children > 0 && currentUid >= 0 && outline.isUnder(currentUid, uid),
@@ -367,7 +391,6 @@ class BookDetailsViewModel @Inject constructor(
                 chapterCount = run,
                 chapterReadCount = run,
                 readRun = true,
-                numberLabel = "${numbers[0]}–${numbers[run - 1]}",
             )
             val rest = if (layout.readRunOpen) entries else entries.subList(run, entries.size)
             entries.apply {
@@ -425,8 +448,16 @@ class BookDetailsViewModel @Inject constructor(
     fun onExpandAllVolumes() = setCollapsed { emptySet() }
 
     private fun setCollapsed(change: (Set<Int>) -> Set<Int>) {
-        val next = collapsed.updateAndGet(change)
+        val next = change(collapsed.value ?: closedVolumes())
+        collapsed.value = next
         savedState[COLLAPSED_KEY] = next.toIntArray()
+    }
+
+    private fun closedVolumes(): Set<Int> {
+        val items = tocItems
+        val chapter = state.value.book?.currentChapterId
+        val current = if (chapter == null) -1 else items.indexOfFirst { it.locatorJson != null && it.id == chapter }
+        return closedVolumes(TocOutline.of(items.map { it.depth }), current)
     }
 
     // endregion
@@ -614,7 +645,24 @@ private const val COLLAPSED_KEY = "collapsedVolumes"
 private const val READ_RUN_OPEN_KEY = "readRunOpen"
 
 /** How the contents are laid out: their order and which volumes are collapsed. */
-private data class TocLayout(val sort: TocSortMode, val collapsed: Set<Int>, val readRunOpen: Boolean = false)
+private data class TocLayout(val sort: TocSortMode, val collapsed: Set<Int>?, val readRunOpen: Boolean = false)
+
+/**
+ * The volumes that start closed: in a long contents all but the ones around the chapter being read
+ * ([current], or -1), so the page lists the volumes rather than a thousand chapters. A short one
+ * starts open.
+ */
+internal fun closedVolumes(outline: TocOutline, current: Int): Set<Int> {
+    if (outline.size <= OPEN_CONTENTS_MAX) return emptySet()
+    return (0 until outline.size).filterTo(HashSet()) { outline.hasChildren(it) && it != current && !outline.isUnder(current, it) }
+}
+
+private const val OPEN_CONTENTS_MAX = 40
+
+/** An entry over others that is a heading rather than a chapter with sections of its own. */
+private fun isVolume(item: ReaderTocItem, chapters: Int): Boolean = item.locatorJson == null || volumeTitle(item.title).label != null || chapters >= VOLUME_CHAPTERS_MIN
+
+private const val VOLUME_CHAPTERS_MIN = 10
 
 /** The uid of the folded read-chapters row; just before the first entry (uid 0), as a volume is. */
 internal const val READ_RUN_UID = -1

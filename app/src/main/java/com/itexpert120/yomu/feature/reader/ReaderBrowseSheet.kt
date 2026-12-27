@@ -1,7 +1,5 @@
 package com.itexpert120.yomu.feature.reader
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +40,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -70,6 +67,10 @@ import com.itexpert120.yomu.core.reader.ReaderTocItem
 import com.itexpert120.yomu.data.books.ChapterReadState
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferMenuItems
+import com.itexpert120.yomu.feature.contents.ContentsChevron
+import com.itexpert120.yomu.feature.contents.ContentsEnd
+import com.itexpert120.yomu.feature.contents.ContentsNumber
+import com.itexpert120.yomu.feature.contents.ContentsVolumeTitle
 import com.itexpert120.yomu.feature.contents.CurrentChapterPill
 import com.itexpert120.yomu.feature.contents.revealItem
 import com.itexpert120.yomu.feature.contents.showsItem
@@ -112,10 +113,13 @@ internal fun ReaderBrowseSheet(
     chapterReads: ChapterReadState = ChapterReadState.Empty,
     chapterProgress: Double? = null,
     currentPercent: Int? = null,
+    lastPage: String? = null,
     minutesLeft: Int? = null,
     pageLabel: String? = null,
     chapterTitle: String? = null,
     onSeekChapter: (Double) -> Unit = {},
+    // The page each contents entry starts on.
+    contentsPages: List<Int?> = emptyList(),
     // The book's printed pages, for Go to page at the top of Contents (empty: none).
     pages: List<ReaderPageTarget> = emptyList(),
     onGoToPage: (String) -> Unit = {},
@@ -146,10 +150,12 @@ internal fun ReaderBrowseSheet(
             chapterReads = chapterReads,
             chapterProgress = chapterProgress,
             currentPercent = currentPercent,
+            lastPage = lastPage,
             minutesLeft = minutesLeft,
             pageLabel = pageLabel,
             chapterTitle = chapterTitle,
             onSeekChapter = onSeekChapter,
+            contentsPages = contentsPages,
             pages = pages,
             onGoToPage = onGoToPage,
             calibreAvailable = calibreAvailable,
@@ -177,10 +183,12 @@ internal fun ReaderBrowseSheetContent(
     chapterReads: ChapterReadState = ChapterReadState.Empty,
     chapterProgress: Double? = null,
     currentPercent: Int? = null,
+    lastPage: String? = null,
     minutesLeft: Int? = null,
     pageLabel: String? = null,
     chapterTitle: String? = null,
     onSeekChapter: (Double) -> Unit = {},
+    contentsPages: List<Int?> = emptyList(),
     pages: List<ReaderPageTarget> = emptyList(),
     onGoToPage: (String) -> Unit = {},
     calibreAvailable: Boolean = false,
@@ -225,12 +233,13 @@ internal fun ReaderBrowseSheetContent(
                             ReaderPosition(
                                 chapterProgression = chapterProgress,
                                 minutesLeft = minutesLeft,
-                                place = placeLabel(pageLabel, pages.lastOrNull()?.label, currentPercent),
+                                place = placeLabel(pageLabel, lastPage, currentPercent),
                                 onSeek = onSeekChapter,
                             )
                         }
                     },
                     onJump = onJumpToLocator,
+                    contentsPages = contentsPages,
                     pages = pages,
                     onGoToPage = onGoToPage,
                 )
@@ -254,6 +263,7 @@ private fun ContentsPage(
     chapterProgress: Double?,
     position: @Composable () -> Unit,
     onJump: (String) -> Unit,
+    contentsPages: List<Int?> = emptyList(),
     pages: List<ReaderPageTarget> = emptyList(),
     onGoToPage: (String) -> Unit = {},
 ) {
@@ -276,7 +286,7 @@ private fun ContentsPage(
     }
     var expanded by remember(outline) { mutableStateOf(setOfNotNull(outline.currentSection.takeIf { it >= 0 })) }
     var query by rememberSaveable { mutableStateOf("") }
-    val rows = remember(outline, expanded, reads, query) { contentsRows(outline, expanded, reads, query) }
+    val rows = remember(outline, expanded, reads, query, contentsPages) { contentsRows(outline, expanded, reads, query, contentsPages) }
     val currentRow = rows.indexOfFirst { it is ContentsRow.Chapter && it.current }
     // Open on the chapter being read, the one before it still in view (no scroll on the first frame);
     // with volumes, one more row sits under the pinned volume heading.
@@ -405,60 +415,29 @@ private fun LazyListScope.contentsItems(
     flush()
 }
 
-/** A volume: its title, how much of it is read, and a chevron that turns as it opens. */
+/** A volume's heading, pinned while its chapters scroll under it; a tap folds it. */
 @Composable
 private fun ContentsVolumeRow(row: ContentsRow.Volume, onClick: () -> Unit) {
-    val stack = YomuTheme.stack
-    val turn by animateFloatAsState(
-        targetValue = if (row.expanded) 180f else 0f,
-        animationSpec = if (yomuAnimationsEnabled()) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
-        label = "volumeChevron",
-    )
-    val caption = when {
-        row.chapters == 0 -> null
-        row.read >= row.chapters -> "All ${row.chapters} read"
-        row.read > 0 -> "${row.read} of ${row.chapters} read"
-        else -> if (row.chapters == 1) "1 chapter" else "${row.chapters} chapters"
-    }
-    Column(Modifier.fillMaxWidth().background(stack.sheet)) {
+    Column(Modifier.fillMaxWidth().background(YomuTheme.stack.sheet)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 60.dp)
                 .yomuPressable(onClick = onClick, pressedScale = 1f)
                 .semantics {
                     heading()
                     stateDescription = if (row.expanded) "Expanded" else "Collapsed"
                 }
-                .padding(start = YomuTheme.space.lg, end = YomuTheme.space.md),
+                .padding(horizontal = YomuTheme.space.lg),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = row.title,
-                    color = stack.ink,
-                    style = StackType.Heading,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val line = listOfNotNull(if (row.holdsCurrent) "Reading" else null, caption).joinToString(" · ")
-                if (line.isNotEmpty()) {
-                    Text(text = line, color = stack.muted, style = StackType.Caption, maxLines = 1)
-                }
-            }
-            Icon(
-                imageVector = StackIcons.ExpandMore,
-                contentDescription = null,
-                tint = stack.muted,
-                modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = turn },
-            )
+            ContentsVolumeTitle(row.title, row.chapters, row.read, here = row.holdsCurrent && !row.expanded)
+            ContentsChevron(row.expanded)
         }
         ReaderRule()
     }
 }
 
-/** A chapter: the one being read in bold with how far through it you are, read ones quieter. */
+/** A chapter: its number, name and page; the one being read in bold, read ones quieter. */
 @Composable
 private fun ContentsChapterRow(
     row: ContentsRow.Chapter,
@@ -467,30 +446,22 @@ private fun ContentsChapterRow(
     modifier: Modifier = Modifier,
 ) {
     val stack = YomuTheme.stack
-    val title = if (row.volumeStart) "Title page" else row.title
     val progress = (chapterProgress?.toFloat() ?: row.progress).coerceIn(0f, 1f)
     val percent = (progress * 100).roundToInt()
-    val shown = row.current || (!row.read && percent in 1..99)
     ReaderBrowseRow(
-        title = AnnotatedString(title),
+        title = AnnotatedString(if (row.volumeStart) "Title page" else row.title),
         caption = row.volume,
         onClick = onClick,
         indent = 14.dp * row.indent,
-        titleStyle = when {
-            row.current -> StackType.Row.copy(fontWeight = FontWeight.Bold)
-            else -> StackType.Row
-        },
+        titleStyle = StackType.Row.copy(fontWeight = if (row.current) FontWeight.Bold else FontWeight.Normal),
         titleColor = if (row.read && !row.current) stack.muted else stack.ink,
-        trailing = if (shown) {
-            { Text("$percent%", color = stack.muted, style = StackType.Value) }
-        } else {
-            null
-        },
+        leading = row.number?.let { number -> { ContentsNumber(number, row.current) } },
+        trailing = { ContentsEnd(read = row.read, current = row.current, page = row.page) },
         modifier = modifier.semantics {
             stateDescription = when {
                 row.current -> "You are here"
                 row.read -> "Read"
-                shown -> "$percent% read"
+                percent in 1..99 -> "$percent% read"
                 else -> "Unread"
             }
         },
@@ -543,9 +514,9 @@ private fun ReaderPosition(chapterProgression: Double, minutesLeft: Int?, place:
     }
 }
 
-/** "Page 27 of 194", or how far into the book a book without page numbers is. */
+/** "Page 27 of 194"; how far into the book, only while its length isn't known. */
 internal fun placeLabel(pageLabel: String?, lastPage: String?, percent: Int?): String? {
-    val page = pageLabel?.trim()?.takeIf { it.isNotEmpty() } ?: return percent?.let { "$it% of the book" }
+    val page = pageLabel?.trim()?.takeIf { it.isNotEmpty() } ?: return percent?.let { "$it%" }
     val lead = if ('–' in page) "Pages $page" else "Page $page"
     return if (lastPage != null) "$lead of $lastPage" else lead
 }

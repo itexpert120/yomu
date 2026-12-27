@@ -36,6 +36,19 @@ internal class TocOutline(private val depths: IntArray) {
 
     fun hasChildren(index: Int): Boolean = descendants[index] > 0
 
+    /** How many entries that aren't [headings] each entry sits under: its indent, as headings indent nothing. */
+    fun nesting(headings: BooleanArray): IntArray {
+        val out = IntArray(size)
+        val open = IntArray(size)
+        var top = 0
+        for (index in depths.indices) {
+            while (top > 0 && depths[open[top - 1]] >= depths[index]) top--
+            if (top > 0) out[index] = open[top - 1].let { parent -> out[parent] + if (headings[parent]) 0 else 1 }
+            open[top++] = index
+        }
+        return out
+    }
+
     /** Whether [index] lies inside [ancestor]'s subtree. */
     fun isUnder(index: Int, ancestor: Int): Boolean = index > ancestor && index <= ancestor + descendants[ancestor]
 

@@ -406,8 +406,8 @@ fun ReaderScreen(
                                 reading.chapterTitle ?: reading.title
                             },
                             bottom = marginPageLabel(
-                                pageLabel = reading.pageLabel,
-                                lastPage = reading.pageList.lastOrNull()?.label,
+                                pageLabel = reading.shownPage,
+                                lastPage = reading.lastPage,
                                 progressPercent = reading.progressPercent,
                                 tapped = controls,
                             ).takeUnless { noticeShown || state.chrome.menuOpen },
@@ -453,11 +453,12 @@ fun ReaderScreen(
                         onDisplay = { onAction(ReaderAction.OpenDisplay) },
                         onToggleBookmark = { onAction(ReaderAction.ToggleBookmark) },
                     )
+                    val menuPlace = marginPageLabel(reading.shownPage, reading.lastPage, reading.progressPercent, tapped = true)
                     // Half folded, the menu stays up on the half lying flat.
                     if (tabletop) {
                         ReaderBelowHinge(belowHinge) {
                             ReaderMenuCard(
-                                progressPercent = reading.progressPercent,
+                                place = menuPlace,
                                 bookmarked = reading.currentPageBookmarked,
                                 actions = menuActions,
                                 modifier = Modifier.align(Alignment.Center),
@@ -468,7 +469,7 @@ fun ReaderScreen(
                         visible = chromeShown,
                         menuOpen = state.chrome.menuOpen,
                         margins = margins,
-                        progressPercent = reading.progressPercent,
+                        place = menuPlace,
                         bookmarked = reading.currentPageBookmarked,
                         onClose = { onAction(ReaderAction.Back) },
                         onOpenMenu = { onAction(ReaderAction.OpenMenu) },
@@ -513,7 +514,8 @@ fun ReaderScreen(
                     ReaderBrowseSheet(
                         tab = state.chrome.browseTab,
                         minutesLeft = reading.minutesLeftInChapter,
-                        pageLabel = reading.pageLabel,
+                        pageLabel = reading.shownPage,
+                        lastPage = reading.lastPage,
                         chapterTitle = reading.chapterTitle,
                         onSeekChapter = { onAction(ReaderAction.SeekInChapter(it)) },
                         currentPercent = reading.progressPercent,
@@ -529,6 +531,8 @@ fun ReaderScreen(
                         highlights = reading.highlights,
                         onJumpToHighlight = { onAction(ReaderAction.JumpToHighlight(it)) },
                         onDeleteHighlight = { onAction(ReaderAction.DeleteHighlight(it)) },
+                        // A book with printed page numbers names its own pages, not counted ones.
+                        contentsPages = if (reading.pageList.isEmpty()) reading.contentsPages else emptyList(),
                         pages = reading.pageList,
                         onGoToPage = { onAction(ReaderAction.GoToPage(it)) },
                         onSelectTab = { onAction(ReaderAction.SelectBrowseTab(it)) },

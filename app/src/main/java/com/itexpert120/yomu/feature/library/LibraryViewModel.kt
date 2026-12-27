@@ -144,11 +144,20 @@ class LibraryViewModel @Inject constructor(
         .onStart { emit(emptyMap()) }
         .distinctUntilChanged()
 
-    private val reading = combine(chapters, readingSeconds, ::Pair)
+    // How long each started book is, in pages; from what is already indexed, like [chapters].
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val pageCounts = catalog.observe()
+        .map { catalog -> catalog.entries.map { it.book }.filter { it.progress > 0f && it.progress < 0.995f }.map { it.id } }
+        .distinctUntilChanged()
+        .mapLatest { ids -> ids.mapNotNull { id -> publicationIndex.pageCount(id)?.let { id.value to it } }.toMap() }
+        .onStart { emit(emptyMap()) }
+        .distinctUntilChanged()
+
+    private val reading = combine(chapters, readingSeconds, pageCounts, ::Triple)
 
     val state: StateFlow<LibraryUiState> =
-        combine(catalog.observe(), libraryPrefs.preferences, inputs, recentSearches.searches, reading) { d, prefs, i, recent, (chapters, seconds) ->
-            val built = buildState(d, prefs, i, recent)
+        combine(catalog.observe(), libraryPrefs.preferences, inputs, recentSearches.searches, reading) { d, prefs, i, recent, (chapters, seconds, pages) ->
+            val built = buildState(d, prefs, i, recent, pages)
             built.copy(
                 chapters = chapters,
                 timeLeft = (listOfNotNull(built.current) + built.reading).mapNotNull { book ->
@@ -379,10 +388,14 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { block() }
     }
 
-    private fun project(books: List<Book>): IdentityHashMap<Book, LibraryBook> {
+    private fun project(books: List<Book>, pageCounts: Map<String, Int>): IdentityHashMap<Book, LibraryBook> {
         val previous = projections
         val next = IdentityHashMap<Book, LibraryBook>(books.size)
-        books.forEach { book -> next[book] = previous[book] ?: book.toLibraryBook(tone = if (book.shelfStatus == ShelfStatus.Reading) coverTones.of(book.coverImagePath) else null) }
+        books.forEach { book ->
+            val pages = pageCounts[book.id.value]
+            next[book] = previous[book]?.takeIf { it.pageCount == pages }
+                ?: book.toLibraryBook(tone = if (book.shelfStatus == ShelfStatus.Reading) coverTones.of(book.coverImagePath) else null, pageCount = pages)
+        }
         projections = next
         return next
     }
@@ -392,9 +405,10 @@ class LibraryViewModel @Inject constructor(
         prefs: LibraryPreferences,
         inputs: LibraryInputs,
         recent: List<String>,
+        pageCounts: Map<String, Int>,
     ): LibraryUiState {
         val entries = catalog.entries
-        val projected = project(entries.map { it.book })
+        val projected = project(entries.map { it.book }, pageCounts)
         val search = inputs.search
         val selection = inputs.selection
         val inProgress = entries.map { it.book }.inProgress().map { projected.getValue(it) }

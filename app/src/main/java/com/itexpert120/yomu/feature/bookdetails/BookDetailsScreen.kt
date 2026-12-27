@@ -121,6 +121,7 @@ import com.itexpert120.yomu.data.collections.StatusChoice
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferMenuItems
 import com.itexpert120.yomu.feature.collections.OrganizeSheet
+import com.itexpert120.yomu.feature.contents.chapterTitle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -945,7 +946,7 @@ private fun previewToc(selection: Boolean = false) = TocUiState(
                 TocEntryUi(
                     uid = READ_RUN_UID, chapterId = "", title = "Read", locatorJson = null, depth = 0, read = true,
                     selected = false, bookmarked = false, percent = null, children = 6, expanded = false,
-                    chapterCount = 6, chapterReadCount = 6, readRun = true, numberLabel = "1–6",
+                    chapterCount = 6, chapterReadCount = 6, readRun = true,
                 ),
             )
         }
@@ -960,7 +961,7 @@ private fun previewToc(selection: Boolean = false) = TocUiState(
             selected = selection && index in 3..5,
             bookmarked = false,
             percent = if (index == 6) 0.38f else null,
-            number = index + 1,
+            page = 1 + index * 23,
             current = index == 6,
         )
     }.filter { selection || it.uid >= 6 },
@@ -986,20 +987,23 @@ private fun previewVolumesToc(): TocUiState {
         selected = false,
         bookmarked = false,
         percent = null,
+        name = chapterTitle(title).name,
+        number = chapterTitle(title).label,
+        page = 1 + uid * 9,
     )
     return TocUiState(
         loading = false,
         items = listOf(
             entry(0, "Foreword", read = true),
             entry(1, "Credits", read = true),
-            entry(2, "Volume 1: Clown").copy(children = 4, chapterCount = 4, chapterReadCount = 2),
+            entry(2, "Volume 1: Clown").copy(volume = true, children = 4, chapterCount = 4, chapterReadCount = 2),
             entry(3, "Chapter 1: Crimson", depth = 1, read = true),
             entry(4, "Chapter 2: Situation", depth = 1, read = true),
             entry(5, "Chapter 3: Melissa", depth = 1).copy(current = true, percent = 0.4f),
             entry(6, "Chapter 4: Divination", depth = 1),
-            entry(7, "Volume 2: Faceless").copy(children = 213, chapterCount = 213, expanded = false),
-            entry(221, "Volume 3: Traveler").copy(children = 249, chapterCount = 249, expanded = false),
-            entry(471, "Volume 4: Undying").copy(children = 250, chapterCount = 250, chapterReadCount = 250, expanded = false, read = true),
+            entry(7, "Volume 2: Faceless").copy(volume = true, children = 213, chapterCount = 213, expanded = false),
+            entry(221, "Volume 3: Traveler").copy(volume = true, children = 249, chapterCount = 249, expanded = false),
+            entry(471, "Volume 4: Undying").copy(volume = true, children = 250, chapterCount = 250, chapterReadCount = 250, expanded = false, read = true),
         ),
         selectableCount = 720,
         readCount = 256,

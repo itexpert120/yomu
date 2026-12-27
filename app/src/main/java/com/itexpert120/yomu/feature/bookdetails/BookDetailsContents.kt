@@ -7,6 +7,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -79,6 +81,10 @@ import com.itexpert120.yomu.core.designsystem.YomuToolbarAction
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.designsystem.yomuPressable
+import com.itexpert120.yomu.feature.contents.ContentsChevron
+import com.itexpert120.yomu.feature.contents.ContentsEnd
+import com.itexpert120.yomu.feature.contents.ContentsNumber
+import com.itexpert120.yomu.feature.contents.ContentsVolumeTitle
 import com.itexpert120.yomu.feature.contents.CurrentChapterPill
 import com.itexpert120.yomu.feature.contents.revealItem
 import com.itexpert120.yomu.feature.contents.showsItem
@@ -89,7 +95,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import me.saket.swipe.SwipeAction
 import me.saket.swipe.SwipeableActionsBox
 
-internal val TocRowMinHeight = 50.dp
+internal val TocRowMinHeight = 52.dp
 
 /** Deeper TOC levels share the last indent so long hierarchies keep a readable line length. */
 private const val TocMaxIndentLevels = 4
@@ -147,6 +153,7 @@ internal fun LazyListScope.tocSection(
                     onTap = {
                         when {
                             toc.selectionMode -> if (entry.jumpable) actions.onToggleSelection(entry.uid)
+                            entry.volume -> motion.toggle(entry, actions.onToggleVolume)
                             entry.locatorJson != null -> actions.onOpenChapter(entry.locatorJson)
                             entry.children > 0 -> motion.toggle(entry, actions.onToggleVolume)
                         }
@@ -309,7 +316,7 @@ private fun TocRow(
             entry.readRun -> stack.muted
 
             // A volume's title heads its chapters, so it stays ink unless it is a read chapter itself.
-            entry.children > 0 && !entry.jumpable -> stack.ink
+            entry.volume -> stack.ink
 
             // Read chapters recede (like visited links) so unread ones stand out at a glance.
             !entry.jumpable || entry.read -> stack.muted
@@ -355,9 +362,10 @@ private fun TocRow(
 }
 
 /**
- * One contents row: the title and how it stands. The chapter you are in is bold; chapters you have
- * read recede. A volume (an entry with chapters under it) adds its tally under the title and a
- * chevron that opens or closes it. A plain [Row] so it stays cheap in a list of thousands.
+ * One contents row, as a printed contents page sets it: the chapter's number, its name and the page
+ * it starts on. The chapter you are in is bold; read ones recede and carry a check. A volume (an entry
+ * with chapters under it) is a heading with its tally and a chevron that opens or closes it. A plain
+ * [Row] so it stays cheap in a list of thousands.
  */
 @Composable
 private fun TocListItem(
@@ -373,14 +381,15 @@ private fun TocListItem(
     titleColor: Color,
 ) {
     val stack = YomuTheme.stack
-    val progress = entry.percent?.coerceIn(0f, 1f) ?: 0f
-    val volume = entry.children > 0
+    val volume = entry.volume
     val here = entry.current && !selectionMode
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .drawBehind {
                 drawRect(background)
+                // A hairline over each volume parts it from the chapters before it.
+                if (volume) drawRect(stack.rule, Offset(gutter.toPx(), 0f), Size(size.width - gutter.toPx() * 2, 1.dp.toPx()))
                 val tint = highlight.value
                 if (tint.alpha > 0f) {
                     val inset = (gutter - 12.dp).toPx()
@@ -400,87 +409,51 @@ private fun TocListItem(
                 },
             )
             .heightIn(min = TocRowMinHeight)
-            .padding(start = gutter, end = if (volume) gutter - 12.dp else gutter),
+            .padding(horizontal = gutter)
+            .semantics(mergeDescendants = true) {
+                when {
+                    entry.children > 0 -> stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    entry.current -> stateDescription = "You are here"
+                    entry.read -> stateDescription = "Read"
+                }
+            },
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 16.dp * entry.depth.coerceIn(0, TocMaxIndentLevels), top = 8.dp, bottom = 8.dp, end = 12.dp),
-        ) {
+        if (volume) {
+            ContentsVolumeTitle(entry.title, entry.chapterCount, entry.chapterReadCount, here = entry.holdsCurrent && !expanded)
+        } else {
+            entry.number?.let { ContentsNumber(it, here) }
             Text(
-                text = if (entry.readRun) "${entry.chapterCount} chapters read" else entry.title,
+                text = if (entry.readRun) "${entry.chapterCount} chapters read" else entry.name,
                 color = titleColor,
-                style = if (here || (volume && !entry.readRun)) StackType.Body.copy(fontWeight = FontWeight.SemiBold) else StackType.Body,
+                style = StackType.Row.copy(fontWeight = if (here) FontWeight.Bold else FontWeight.Normal),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = SubsectionIndent * entry.nesting.coerceIn(0, TocMaxIndentLevels), top = 10.dp, bottom = 10.dp),
             )
-            if (volume && !entry.readRun && entry.chapterCount > 0) {
-                Text(
-                    text = volumeTally(entry, expanded),
-                    style = StackType.Value,
-                    color = stack.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
         when {
-            !entry.jumpable || volume -> if (selectionMode && entry.jumpable) SelectionBox(selected = entry.selected)
+            selectionMode && entry.jumpable -> SelectionBox(selected = entry.selected)
 
-            selectionMode -> SelectionBox(selected = entry.selected)
+            // A chapter with sections opens on a tap; its arrow is a button of its own.
+            entry.children > 0 && !volume && !entry.readRun -> Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .offset(x = 12.dp)
+                    .yomuPressable(onClick = onToggleVolume, shape = RoundedCornerShape(24.dp))
+                    .semantics { contentDescription = "${if (expanded) "Collapse" else "Expand"} ${entry.title}" },
+                contentAlignment = Alignment.Center,
+            ) { ContentsChevron(expanded) }
 
-            // The chapter being read shows how far into it you are, never "Read".
-            entry.current || (progress > 0f && !entry.read) -> if (progress > 0f) {
-                Text("${(progress * 100).toInt()}%", style = StackType.Value, color = if (here) stack.ink else stack.muted)
-            }
+            entry.children > 0 -> ContentsChevron(expanded)
 
-            entry.read -> Text("Read", style = StackType.Value, color = stack.muted)
+            entry.jumpable -> ContentsEnd(read = entry.read, current = here, page = entry.page)
         }
-        if (volume) VolumeChevron(expanded = expanded, title = entry.title, onClick = onToggleVolume)
     }
 }
 
-/** "40 chapters, 12 read", and where the reading position is while the volume is closed. */
-private fun volumeTally(entry: TocEntryUi, expanded: Boolean): String {
-    val chapters = "${entry.chapterCount} ${if (entry.chapterCount == 1) "chapter" else "chapters"}"
-    val read = when (entry.chapterReadCount) {
-        0 -> null
-        entry.chapterCount -> "all read"
-        else -> "${entry.chapterReadCount} read"
-    }
-    val here = if (entry.holdsCurrent && !expanded) "you're here" else null
-    return listOfNotNull(chapters, read, here).joinToString()
-}
-
-/** Opens or closes a volume; the chevron turns on the spatial spring, read in the draw phase. */
-@Composable
-private fun VolumeChevron(expanded: Boolean, title: String, onClick: () -> Unit) {
-    val turn = animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = if (yomuAnimationsEnabled()) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
-        label = "volumeChevron",
-    )
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .yomuPressable(onClick = onClick, shape = RoundedCornerShape(24.dp))
-            .semantics {
-                contentDescription = "${if (expanded) "Collapse" else "Expand"} $title"
-                stateDescription = if (expanded) "Expanded" else "Collapsed"
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = StackIcons.KeyboardArrowDown,
-            contentDescription = null,
-            tint = YomuTheme.stack.body,
-            modifier = Modifier
-                .size(22.dp)
-                .graphicsLayer { rotationZ = turn.value },
-        )
-    }
-}
+private val SubsectionIndent = 16.dp
 
 /** Selection-mode checkbox: a rounded square that fills with ink and a check. */
 @Composable

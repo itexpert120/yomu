@@ -77,6 +77,7 @@ import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.designsystem.yomuPressable
+import com.itexpert120.yomu.core.model.BookPages
 import com.itexpert120.yomu.core.model.ShelfStatus
 import java.io.File
 
@@ -150,14 +151,14 @@ internal fun BookSheetHeader(
     }
 }
 
-/** "34%, 7 h left"; a shelf status set by hand says so instead of leaving a paused book as is. */
+/** "149 of 480, 7 h left"; a shelf status set by hand says so instead of leaving a paused book as is. */
 private fun whereYouAre(book: BookDetailsUi): String {
-    val percent = "${(book.progress * 100).toInt().coerceIn(if (book.progress > 0f) 1 else 0, 100)}%"
+    val place = BookPages.place(book.progress.toDouble(), book.pageCount)
     return when {
-        book.shelfStatus == ShelfStatus.OnHold || book.shelfStatus == ShelfStatus.Dropped -> "${book.shelfStatus.label}, $percent"
+        book.shelfStatus == ShelfStatus.OnHold || book.shelfStatus == ShelfStatus.Dropped -> "${book.shelfStatus.label}, $place"
         book.progress >= 1f || book.shelfStatus == ShelfStatus.Finished -> "Finished"
-        book.progress <= 0f -> "New"
-        else -> listOfNotNull(percent, book.timeLeft).joinToString()
+        book.progress <= 0f -> book.pageCount?.let { if (it == 1) "1 page" else "${BookPages.number(it)} pages" } ?: "New"
+        else -> listOfNotNull(place, book.timeLeft).joinToString()
     }
 }
 

@@ -3,6 +3,7 @@ package com.itexpert120.yomu.core.reader
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentManager
+import com.itexpert120.yomu.core.model.BookPages
 import com.itexpert120.yomu.core.model.ReaderSettings
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -22,6 +23,31 @@ data class ReaderPublicationCache(
     val toc: List<ReaderTocItem> = emptyList(),
     val resourceWeights: Map<String, Int> = emptyMap(),
 ) {
+    /** The book's length in pages, from the size of its chapter files; null until they are measured. */
+    val pageCount: Int? get() = BookPages.count(resourceWeights.values.sum().toDouble())
+
+    /** The page each [toc] entry starts on, as a printed contents page has it; null where it isn't known. */
+    fun startPages(): List<Int?> {
+        val pages = pageCount ?: return toc.map { null }
+        val total = resourceWeights.values.sum().toDouble()
+        val starts = HashMap<String, Pair<Double, Int>>(resourceWeights.size * 2)
+        var before = 0.0
+        resourceWeights.forEach { (href, weight) ->
+            starts.putIfAbsent(plainPath(href), before to weight)
+            before += weight
+        }
+        return toc.map { item ->
+            val (start, weight) = starts[plainPath(item.resourceHref)]?.takeIf { item.locatorJson != null } ?: return@map null
+            BookPages.at((start + weight * (item.startProgression ?: 0.0)) / total, pages)
+        }
+    }
+
+    // Hrefs come escaped or not, depending on who wrote them.
+    private fun plainPath(href: String): String {
+        val path = href.substringBefore('#').substringBefore('?').removePrefix("/")
+        return runCatching { java.net.URLDecoder.decode(path.replace("+", "%2B"), "UTF-8") }.getOrDefault(path)
+    }
+
     /** Validates and orders cached weights against the opened publication's reading order. */
     fun validatedWeights(readingOrderKeys: List<String>): List<Int>? {
         if (readingOrderKeys.any { resourceWeights[it]?.let { weight -> weight > 0 } != true }) {

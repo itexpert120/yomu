@@ -138,6 +138,8 @@ fun LibraryScreen(
         onMarkFinished = { book, finished -> onMarkFinished(finished, book.id) },
         onRemove = { removing = Removing(it.id, listOf(it.title)) },
         onToggleSelect = { onToggleSelect(it.id) },
+        // The first pick turns selecting on.
+        onHold = { onToggleSelect(it.id) },
     )
 
     YomuAppSurface {
