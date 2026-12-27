@@ -483,11 +483,19 @@ internal fun StatsBookRow(
     }
 }
 
-/** Follows its content's height, with room at the sides for the covers' shadows, which the change of size clips. */
+/** Follows its content's height, with room all round for the covers' shadows, which the change of size clips. */
 @Composable
-internal fun Modifier.animateSizeUnclipped(): Modifier = bleedHorizontally(16.dp)
+internal fun Modifier.animateSizeUnclipped(): Modifier = bleedHorizontally(CoverShadowReach)
+    .layout { measurable, constraints ->
+        val reach = CoverShadowReach.roundToPx()
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, (placeable.height - reach * 2).coerceAtLeast(0)) { placeable.place(0, -reach) }
+    }
     .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
-    .padding(horizontal = 16.dp)
+    .padding(CoverShadowReach)
+
+/** As far as a small cover's shadow ([stackCoverShadow]) can be seen. */
+private val CoverShadowReach = 24.dp
 
 /** A section with nothing to show yet: one muted line where its rows would be. */
 @Composable

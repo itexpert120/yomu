@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +42,6 @@ import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import java.time.LocalDate
-import kotlin.math.ceil
 
 /** The one thing the page says first: what you finished this year, then those books' covers. */
 @Composable
@@ -117,25 +115,34 @@ internal fun ActivityGrid(weeks: List<ActivityWeek>, picked: LocalDate?, onPick:
             }
         }
         BoxWithConstraints(Modifier.padding(top = 4.dp)) {
-            // Back to the first reading, or as far as the width shows.
-            val fits = ceil((maxWidth - gutter) / (Square + SquareGap)).toInt()
-            val shown = remember(weeks, fits) { weeks.takeLast(maxOf(fits, weeks.size - weeks.indexOfFirst { it.hasReading }.coerceAtLeast(0))) }
-            LazyRow(
-                state = rememberLazyListState(initialFirstVisibleItemIndex = shown.lastIndex.coerceAtLeast(0)),
-                contentPadding = PaddingValues(horizontal = gutter),
-                // The exact days are in the chart below, which TalkBack reads one by one.
-                modifier = Modifier.clearAndSetSemantics { contentDescription = description },
-            ) {
-                items(shown.size, key = { shown[it].start.toEpochDay() }) { index -> WeekColumn(shown[index], picked, shades, stack.ink, onPick) }
+            // The exact days are in the chart below, which TalkBack reads one by one.
+            val spoken = Modifier.clearAndSetSemantics { contentDescription = description }
+            // Each column keeps its gap after the square, so the last square ends on the margin.
+            val padding = PaddingValues(start = gutter, end = gutter - SquareGap)
+            val fits = ((maxWidth - gutter * 2 + SquareGap) / (Square + SquareGap)).toInt().coerceAtLeast(1)
+            val read = remember(weeks) { weeks.indexOfFirst { it.hasReading }.let { first -> if (first < 0) 0 else weeks.size - first } }
+            if (read <= fits) {
+                // All there is to see fits: the weeks share the width out, from margin to margin.
+                Row(spoken.fillMaxWidth().padding(padding)) {
+                    weeks.takeLast(fits).forEach { WeekColumn(it, picked, shades, stack.ink, onPick, Modifier.weight(1f)) }
+                }
+            } else {
+                // Back to the first reading, laid out from today backwards, so it opens on today.
+                val shown = remember(weeks, read) { weeks.takeLast(read).asReversed() }
+                LazyRow(reverseLayout = true, contentPadding = padding, modifier = spoken) {
+                    items(shown.size, key = { shown[it].start.toEpochDay() }) { index ->
+                        WeekColumn(shown[index], picked, shades, stack.ink, onPick, Modifier.width(Square + SquareGap))
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun WeekColumn(week: ActivityWeek, picked: LocalDate?, shades: List<Color>, ink: Color, onPick: (LocalDate) -> Unit) {
+private fun WeekColumn(week: ActivityWeek, picked: LocalDate?, shades: List<Color>, ink: Color, onPick: (LocalDate) -> Unit, modifier: Modifier) {
     val pick by rememberUpdatedState(onPick)
-    Column(Modifier.width(Square + SquareGap)) {
+    Column(modifier) {
         Box(Modifier.height(MonthLine)) {
             if (week.month != null) {
                 Text(week.month, style = StackType.Caption, color = YomuTheme.stack.muted, softWrap = false, maxLines = 1, modifier = Modifier.wrapContentWidthUnbounded(centered = false))

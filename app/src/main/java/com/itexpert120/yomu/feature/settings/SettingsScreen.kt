@@ -40,6 +40,7 @@ import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
+import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuFadeThroughEnter
 import com.itexpert120.yomu.core.designsystem.yomuFadeThroughExit
@@ -152,8 +153,10 @@ private fun ReadingDefaultsRow(settings: ReaderSettings, selected: Boolean, onCl
     Row(
         Modifier
             .fillMaxWidth()
+            .bleedHorizontally(SettingsRowBleed)
             .settingsSelection(selected)
-            .yomuPressable(onClick = onClick, role = Role.Button, pressOutset = 12.dp, pressedScale = 1f, shape = SettingsRowShape)
+            .yomuPressable(onClick = onClick, role = Role.Button, pressOutset = 0.dp, pressedScale = 1f, shape = SettingsRowShape)
+            .padding(horizontal = SettingsRowBleed)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

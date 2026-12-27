@@ -307,7 +307,7 @@ private enum class FontRowState(val spoken: String) {
     Installed("Installed. Tap to remove"),
 }
 
-private enum class SampleState { Loading, Shown, Missing }
+private enum class SampleState { Waiting, Loading, Shown, Missing }
 
 /** One font: the sample line in its own face over its name. A tap adds it; once here, a tap offers to remove it. */
 @Composable
@@ -329,6 +329,12 @@ private fun FontRow(
     }
     val face = faces[font.family]
     var missing by remember(font.family) { mutableStateOf(false) }
+    // One already on the device is there in a moment: only a real wait shows a placeholder.
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(PlaceholderAfterMillis)
+        slow = true
+    }
     LaunchedEffect(font.family, installedPath) {
         if (face != null) return@LaunchedEffect
         // Only what is on screen once the list rests, or the typing does, is worth fetching.
@@ -374,7 +380,8 @@ private fun FontRow(
                 targetState = when {
                     face != null -> SampleState.Shown
                     missing -> SampleState.Missing
-                    else -> SampleState.Loading
+                    slow -> SampleState.Loading
+                    else -> SampleState.Waiting
                 },
                 modifier = Modifier.fillMaxWidth().height(with(LocalDensity.current) { SampleLine.toDp() }),
                 animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -391,6 +398,8 @@ private fun FontRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.wrapContentHeight(unbounded = true).clearAndSetSemantics { },
                         )
+
+                        SampleState.Waiting -> Unit
 
                         SampleState.Loading -> Box(Modifier.size(width = 200.dp, height = 16.dp).background(stack.raised, RoundedCornerShape(8.dp)))
 
@@ -429,6 +438,7 @@ private val FontRowShape = RoundedCornerShape(12.dp)
 /** The sample's room, the same for every font. */
 private val SampleLine = 34.sp
 private const val SampleAttempts = 3
+private const val PlaceholderAfterMillis = 250L
 private const val SampleRetryMillis = 2_000L
 
 @Composable

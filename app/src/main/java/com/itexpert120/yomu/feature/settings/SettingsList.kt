@@ -62,6 +62,7 @@ import com.itexpert120.yomu.core.designsystem.YomuReadableMaxWidth
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuTogglePill
+import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 
@@ -149,8 +150,10 @@ internal fun SettingsRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
+            .bleedHorizontally(SettingsRowBleed)
             .settingsSelection(selected)
-            .then(if (onClick != null) Modifier.yomuPressable(onClick = onClick, enabled = enabled, role = role, pressOutset = 12.dp, pressedScale = 1f, shape = SettingsRowShape) else Modifier),
+            .then(if (onClick != null) Modifier.yomuPressable(onClick = onClick, enabled = enabled, role = role, pressOutset = 0.dp, pressedScale = 1f, shape = SettingsRowShape) else Modifier)
+            .padding(horizontal = SettingsRowBleed),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -178,16 +181,12 @@ internal fun Modifier.settingsSelection(selected: Boolean): Modifier {
     if (!selected) return this
     val fill = YomuTheme.stack.track
     return semantics { this.selected = true }.drawBehind {
-        val outset = 12.dp.toPx()
-        drawRoundRect(
-            fill,
-            alpha = 0.4f,
-            topLeft = Offset(-outset, 0f),
-            size = Size(size.width + outset * 2, size.height),
-            cornerRadius = CornerRadius(20.dp.toPx()),
-        )
+        drawRoundRect(fill, alpha = 0.4f, cornerRadius = CornerRadius(20.dp.toPx()))
     }
 }
+
+/** How far a row's surface (pressed or selected) reaches past its words, to 4dp from the card's sides. */
+internal val SettingsRowBleed = 12.dp
 
 /** 4dp inside the card's own corners, all the way round. */
 internal val SettingsRowShape = RoundedCornerShape(20.dp)
