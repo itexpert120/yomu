@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.itexpert120.yomu.core.model.AccentSelection
 import com.itexpert120.yomu.core.model.ColorStyle
+import com.itexpert120.yomu.core.model.HeadingFont
 import com.itexpert120.yomu.core.model.ThemePreference
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -47,6 +48,13 @@ class AppSettingsRepository @Inject constructor(
             ?: ColorStyle.Balanced
     }
 
+    /** The face of the app's titles; each device keeps its own. */
+    val headingFont: Flow<HeadingFont> = dataStore.data.map { prefs -> HeadingFont.fromStoredName(prefs[KeyHeadingFont]) }
+
+    suspend fun setHeadingFont(font: HeadingFont) {
+        dataStore.edit { it[KeyHeadingFont] = font.name }
+    }
+
     suspend fun setThemePreference(preference: ThemePreference) {
         dataStore.edit { it[KeyThemePreference] = preference.name }
     }
@@ -72,6 +80,7 @@ class AppSettingsRepository @Inject constructor(
         val KeyOledDark = booleanPreferencesKey("theme_oled_dark")
         val LegacyKeyDynamicColors = booleanPreferencesKey("theme_dynamic_colors")
         val LegacyKeyDynamicDarkColors = booleanPreferencesKey("theme_dynamic_dark_colors")
+        val KeyHeadingFont = stringPreferencesKey("heading_font")
         val KeyAccent = stringPreferencesKey("accent_color")
         val KeyColorStyle = stringPreferencesKey("color_style")
     }

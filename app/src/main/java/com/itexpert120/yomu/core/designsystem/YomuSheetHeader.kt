@@ -222,7 +222,7 @@ private val SheetHeaderHeight = 48.dp
 
 // Stack's boards: a phone sheet's title is 20/26, a side sheet's the 26/28 Title.
 private val PhoneSheetTitle = StackType.SheetTitle.copy(fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.3).sp)
-private val SideSheetTitle = StackType.Title
+private val SideSheetTitle get() = StackType.Title
 private val HeaderBleed = 12.dp
 
 // Far enough past the header to reach the sheet's edges from inside its gutter.

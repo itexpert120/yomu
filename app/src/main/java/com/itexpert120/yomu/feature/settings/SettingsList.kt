@@ -61,7 +61,7 @@ import com.itexpert120.yomu.core.designsystem.yomuPressable
 internal val SettingsCaptionStyle: TextStyle = StackType.Caption.copy(fontSize = 12.5.sp, lineHeight = 17.sp)
 
 /** Title of a pushed settings page and of its sheets (17/600). */
-internal val SettingsPageTitleStyle: TextStyle = StackType.PageBar
+internal val SettingsPageTitleStyle: TextStyle get() = StackType.PageBar
 
 /** Rows that belong together, straight on the page under their name. */
 @Composable

@@ -615,7 +615,7 @@ private fun SingleColumnBody(
                 BookDetailsContentState.Missing -> MissingBook(onBack = actions.onBack)
 
                 BookDetailsContentState.Ready -> if (book != null) {
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize()) {
                         LazyColumn(
                             state = listState,
                             modifier = Modifier
@@ -1150,9 +1150,9 @@ private fun ResumeFrames() {
             Box(Modifier.width(390.dp)) {
                 PreviewDetails(
                     resume = BookSheetResume(
-                        riseState = mutableFloatStateOf(rise),
-                        squareState = mutableFloatStateOf(square),
-                        awayState = mutableFloatStateOf(away),
+                        riseState = remember { mutableFloatStateOf(rise) },
+                        squareState = remember { mutableFloatStateOf(square) },
+                        awayState = remember { mutableFloatStateOf(away) },
                     ),
                 )
             }

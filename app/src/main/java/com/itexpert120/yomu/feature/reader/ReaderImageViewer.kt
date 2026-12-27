@@ -8,30 +8,24 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,12 +40,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
@@ -63,7 +55,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -72,19 +63,20 @@ import coil3.compose.AsyncImage
 import com.itexpert120.yomu.core.designsystem.StackColors
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBackPreviewHandler
+import com.itexpert120.yomu.core.designsystem.YomuSurfaceTheme
+import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.rememberYomuBackPreviewState
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.designsystem.yomuBackPreview
 import com.itexpert120.yomu.core.designsystem.yomuPopupEnter
 import com.itexpert120.yomu.core.designsystem.yomuPopupExit
-import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.reader.ReaderImage
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * A picture from the book, full screen in the cover viewer's dark room: pinch or double-tap to zoom,
+ * A picture from the book, full screen on plain black, with the reader's own discs over it: pinch or double-tap to zoom,
  * drag to pan while zoomed, swipe down (or tap, or back) to close; Save puts it in Pictures / Open
  * Reader and Share hands it to another app. [message] is the outcome of the last save.
  */
@@ -147,8 +139,6 @@ internal fun ReaderImageViewer(
         }
         val backPreview = rememberYomuBackPreviewState()
         YomuBackPreviewHandler(backPreview, onBack = close)
-        // A dark room whatever the reading theme, so the picture's own colours carry.
-        val room = StackColors.Dark
         var scale by remember(picture) { mutableFloatStateOf(1f) }
         var offset by remember(picture) { mutableStateOf(Offset.Zero) }
         // How far a swipe has pulled the picture down to close it.
@@ -165,130 +155,103 @@ internal fun ReaderImageViewer(
             enter = if (animate) fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) else EnterTransition.None,
             exit = if (animate) fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) else ExitTransition.None,
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .onSizeChanged { area = it }
-                    .graphicsLayer {
-                        // The room lightens as the picture is pulled away.
-                        alpha = 1f - (abs(pullDown) / (size.height * 0.6f)).coerceIn(0f, 0.6f)
-                    }
-                    .background(room.desk.copy(alpha = 0.97f)),
-            ) {
-                AsyncImage(
-                    model = picture.bytes,
-                    contentDescription = picture.description ?: "Picture from the book",
-                    contentScale = ContentScale.Fit,
+            // Black whatever the reading theme, so the picture's own colours carry.
+            YomuSurfaceTheme(StackColors.Black) {
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .animateEnterExit(enter = yomuPopupEnter(), exit = yomuPopupExit())
-                        .yomuBackPreview(backPreview)
-                        .padding(top = statusTop + 64.dp, bottom = navBottom + 104.dp, start = 12.dp, end = 12.dp)
-                        .pointerInput(picture) {
-                            detectTapGestures(
-                                onTap = { close() },
-                                onDoubleTap = { at ->
-                                    if (scale > 1f) {
-                                        scale = 1f
-                                        offset = Offset.Zero
-                                    } else {
-                                        scale = DoubleTapZoom
-                                        val center = Offset(size.width / 2f, size.height / 2f)
-                                        offset = clamp((center - at) * (DoubleTapZoom - 1f), DoubleTapZoom)
-                                    }
-                                },
-                            )
+                        .onSizeChanged { area = it }
+                        .graphicsLayer {
+                            // The room lightens as the picture is pulled away.
+                            alpha = 1f - (abs(pullDown) / (size.height * 0.6f)).coerceIn(0f, 0.6f)
                         }
-                        .pointerInput(picture) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
-                                var pulling = false
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val fingers = event.changes.count { it.pressed }
-                                    val zoom = event.calculateZoom()
-                                    val pan = event.calculatePan()
-                                    if (fingers > 1 || scale > 1f) {
-                                        scale = (scale * zoom).coerceIn(1f, MaxZoom)
-                                        offset = if (scale > 1f) clamp(offset + pan, scale) else Offset.Zero
-                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                    } else if (pan != Offset.Zero && (pulling || abs(pan.y) > abs(pan.x))) {
-                                        pulling = true
-                                        pullDown = (pullDown + pan.y).coerceAtLeast(0f)
-                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                    }
-                                } while (event.changes.any { it.pressed })
-                                if (pulling) {
-                                    if (pullDown > size.height * CloseFraction) {
-                                        close()
-                                    } else {
-                                        val from = pullDown
-                                        scope.launch { animate(from, 0f, animationSpec = spatial) { value, _ -> pullDown = value } }
+                        .background(Color.Black),
+                ) {
+                    AsyncImage(
+                        model = picture.bytes,
+                        contentDescription = picture.description ?: "Picture from the book",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .animateEnterExit(enter = yomuPopupEnter(), exit = yomuPopupExit())
+                            .yomuBackPreview(backPreview)
+                            .padding(top = statusTop + 64.dp, bottom = navBottom + 64.dp)
+                            .pointerInput(picture) {
+                                detectTapGestures(
+                                    onTap = { close() },
+                                    onDoubleTap = { at ->
+                                        if (scale > 1f) {
+                                            scale = 1f
+                                            offset = Offset.Zero
+                                        } else {
+                                            scale = DoubleTapZoom
+                                            val center = Offset(size.width / 2f, size.height / 2f)
+                                            offset = clamp((center - at) * (DoubleTapZoom - 1f), DoubleTapZoom)
+                                        }
+                                    },
+                                )
+                            }
+                            .pointerInput(picture) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    var pulling = false
+                                    do {
+                                        val event = awaitPointerEvent()
+                                        val fingers = event.changes.count { it.pressed }
+                                        val zoom = event.calculateZoom()
+                                        val pan = event.calculatePan()
+                                        if (fingers > 1 || scale > 1f) {
+                                            scale = (scale * zoom).coerceIn(1f, MaxZoom)
+                                            offset = if (scale > 1f) clamp(offset + pan, scale) else Offset.Zero
+                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                        } else if (pan != Offset.Zero && (pulling || abs(pan.y) > abs(pan.x))) {
+                                            pulling = true
+                                            pullDown = (pullDown + pan.y).coerceAtLeast(0f)
+                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                        }
+                                    } while (event.changes.any { it.pressed })
+                                    if (pulling) {
+                                        if (pullDown > size.height * CloseFraction) {
+                                            close()
+                                        } else {
+                                            val from = pullDown
+                                            scope.launch { animate(from, 0f, animationSpec = spatial) { value, _ -> pullDown = value } }
+                                        }
                                     }
                                 }
                             }
-                        }
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                            translationX = offset.x
-                            translationY = offset.y + pullDown
-                        },
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = statusTop + 8.dp, start = 8.dp)
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .yomuPressable(onClick = close, shape = CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .semantics { contentDescription = "Close picture" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(StackIcons.Close, contentDescription = null, tint = room.ink)
-                }
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = navBottom + 28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        text = message.orEmpty(),
-                        color = room.body,
-                        style = StackType.BodySmall,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = offset.x
+                                translationY = offset.y + pullDown
+                            },
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ViewerAction("Save", StackIcons.Download, primary = true, onClick = onSave, room = room)
-                        ViewerAction("Share", StackIcons.Share, primary = false, onClick = onShare, room = room)
+                    ReaderDisc(
+                        icon = StackIcons.Close,
+                        description = "Close picture",
+                        onClick = close,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = statusTop + 8.dp, end = 12.dp),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 12.dp, bottom = navBottom + 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = message.orEmpty(),
+                            color = YomuTheme.stack.muted,
+                            style = StackType.Value,
+                            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                        ReaderDisc(StackIcons.Share, "Share picture", onShare)
+                        ReaderDisc(StackIcons.Download, "Save picture", onSave)
                     }
                 }
             }
         }
-    }
-}
-
-/** The viewer's pills: Save in ink, Share outlined, as Stack's primary and secondary buttons. */
-@Composable
-private fun ViewerAction(label: String, icon: ImageVector, primary: Boolean, onClick: () -> Unit, room: StackColors) {
-    val content = if (primary) room.onInk else room.ink
-    Row(
-        modifier = Modifier
-            .heightIn(min = 52.dp)
-            .height(52.dp)
-            .clip(CircleShape)
-            .yomuPressable(onClick = onClick, shape = CircleShape)
-            .background(if (primary) room.ink else Color.Transparent)
-            .then(if (primary) Modifier else Modifier.border(BorderStroke(1.5.dp, room.track), CircleShape))
-            .padding(horizontal = 22.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = content)
-        Text(label, style = StackType.Label.copy(fontSize = 15.sp), color = content)
     }
 }
 

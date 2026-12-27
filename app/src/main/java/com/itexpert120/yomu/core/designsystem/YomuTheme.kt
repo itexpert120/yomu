@@ -94,8 +94,6 @@ private val YomuShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-private val YomuTypography = StackTypography
-
 val LocalYomuReadingTokens = staticCompositionLocalOf { YomuReadingTokens.forMode(YomuThemeMode.Light) }
 val LocalYomuSpacing = staticCompositionLocalOf { YomuSpacing() }
 val LocalYomuRadius = staticCompositionLocalOf { YomuRadius() }
@@ -156,7 +154,7 @@ fun YomuDesignTheme(
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        typography = YomuTypography,
+        typography = remember(StackType.headingFace) { stackTypography() },
         shapes = YomuShapes,
         motionScheme = YomuMotion.scheme,
     ) {
@@ -172,7 +170,7 @@ fun YomuDesignTheme(
     }
 }
 
-private val readerSampleStyle = YomuTypography.bodyLarge.copy(
+private val readerSampleStyle = StackType.Body.copy(
     fontFamily = FontFamily.Serif,
     fontWeight = FontWeight.Normal,
     fontSize = 20.sp,

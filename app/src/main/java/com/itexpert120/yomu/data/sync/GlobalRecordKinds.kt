@@ -75,7 +75,7 @@ internal class SettingsKind @Inject constructor(
         /** AppSettingsRepository's settings; the accent and pure-black dark follow each screen. */
         val APP_FIELDS = SyncedFields(
             synced = mapOf("themePreference" to "theme", "colorStyle" to "colorStyle"),
-            deviceLocal = setOf("oledDark", "accentSelection"),
+            deviceLocal = setOf("oledDark", "accentSelection", "headingFont"),
         )
 
         /** LibraryPreferences; columns and tabs are per device. */

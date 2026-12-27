@@ -1,62 +1,68 @@
 package com.itexpert120.yomu.feature.reader
 
-import androidx.compose.foundation.background
+import android.graphics.Typeface
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.itexpert120.yomu.core.designsystem.InstrumentSans
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuButton
 import com.itexpert120.yomu.core.designsystem.YomuButtonEmphasis
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
+import com.itexpert120.yomu.core.designsystem.YomuDialog
 import com.itexpert120.yomu.core.designsystem.YomuEmptyState
 import com.itexpert120.yomu.core.designsystem.YomuTextField
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.yomuPopupEnter
+import com.itexpert120.yomu.core.designsystem.yomuPopupExit
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.CURATED_GOOGLE_FONTS
 import com.itexpert120.yomu.core.model.CuratedFont
 import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.feature.settings.SettingsCaptionStyle
-import com.itexpert120.yomu.feature.settings.SettingsSectionLabel
 import com.itexpert120.yomu.feature.settings.SettingsSubpage
+import com.itexpert120.yomu.feature.settings.choiceRing
+import kotlinx.coroutines.delay
 import java.io.File
 
 // Cap search results so filtering/rendering the ~1900-family catalog stays snappy.
@@ -72,6 +78,7 @@ fun FontLibraryRoute(onBack: (() -> Unit)?) {
         onBack = onBack,
         onInstall = viewModel::onInstallFont,
         onRemove = viewModel::onRemoveFont,
+        preview = viewModel::preview,
     )
 }
 
@@ -82,16 +89,20 @@ fun FontLibraryScreen(
     onBack: (() -> Unit)?,
     onInstall: (String) -> Unit,
     onRemove: (String) -> Unit,
+    preview: suspend (String) -> File? = { null },
 ) {
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
     // Family → installed regular face, so an installed font can preview itself in its row.
     val installedFonts = remember(state.installedFonts) {
         state.installedFonts.associate { it.family to it.regularPath }
     }
     var query by rememberSaveable { mutableStateOf("") }
     val trimmed = query.trim()
-    val results = remember(trimmed, state.catalog) {
+    val results = remember(trimmed, state.catalog, state.installedFonts) {
         if (trimmed.isEmpty()) {
-            CURATED_GOOGLE_FONTS
+            // Fonts found by searching come first; a suggested one keeps its place once installed.
+            val suggested = CURATED_GOOGLE_FONTS.mapTo(HashSet()) { it.family }
+            state.installedFonts.filterNot { it.family in suggested }.map { CuratedFont(it.family, "Installed") } + CURATED_GOOGLE_FONTS
         } else {
             state.catalog.asSequence()
                 .filter { it.family.contains(trimmed, ignoreCase = true) }
@@ -150,125 +161,122 @@ fun FontLibraryScreen(
             }
             return@SettingsSubpage
         }
-        SettingsSectionLabel(
-            text = if (trimmed.isEmpty()) "Suggested for reading" else "Results",
-            top = 22.dp,
-        )
-        results.forEachIndexed { index, font ->
-            FontLibraryRow(
-                family = font.family,
-                category = font.category.ifBlank { "Font" },
-                installedPath = installedFonts[font.family],
-                downloading = font.family in state.downloadingFonts,
-                divider = index < results.lastIndex,
-                onInstall = { onInstall(font.family) },
-                onRemove = { onRemove(font.family) },
-            )
+        BoxWithConstraints(Modifier.padding(top = 20.dp)) {
+            val columns = (maxWidth / 190.dp).toInt().coerceIn(2, 4)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                results.chunked(columns).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { font ->
+                            key(font.family) {
+                                FontTile(
+                                    font = font,
+                                    installedPath = installedFonts[font.family],
+                                    downloading = font.family in state.downloadingFonts,
+                                    preview = preview,
+                                    onInstall = { onInstall(font.family) },
+                                    onRemove = { removing = font.family },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
         }
         Text(
             text = "Fonts are fetched from Google Fonts once, then stay on this device.",
             style = SettingsCaptionStyle,
             color = stack.muted,
-            modifier = Modifier.padding(top = 14.dp),
+            modifier = Modifier.padding(top = 18.dp),
+        )
+    }
+    removing?.let { family ->
+        YomuDialog(
+            title = "Remove $family?",
+            text = "Books set in it go back to a built-in font. You can add it again at any time.",
+            confirmLabel = "Remove",
+            destructive = true,
+            onConfirm = {
+                onRemove(family)
+                removing = null
+            },
+            onDismiss = { removing = null },
         )
     }
 }
 
+private enum class FontTileState { Available, Downloading, Installed }
+
+/** One font: its name in its own face. A tap adds it; once here, a tap offers to remove it. */
 @Composable
-private fun FontLibraryRow(
-    family: String,
-    category: String,
-    // The installed regular face's file, or null while the family isn't installed.
+private fun FontTile(
+    font: CuratedFont,
     installedPath: String?,
     downloading: Boolean,
-    divider: Boolean,
+    preview: suspend (String) -> File?,
     onInstall: () -> Unit,
     onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val stack = YomuTheme.stack
-    val ruleColor = stack.rule
-    val installed = installedPath != null
-    val canInstall = !installed && !downloading
-    // Installed families preview their own face; the rest would need a download first.
-    val previewFamily = remember(installedPath) {
-        installedPath?.let { path -> runCatching { FontFamily(Font(file = File(path))) }.getOrNull() }
-    }
+    val shape = RoundedCornerShape(18.dp)
     val status = when {
-        downloading -> "downloading"
-        installed -> "installed"
-        else -> null
+        downloading -> FontTileState.Downloading
+        installedPath != null -> FontTileState.Installed
+        else -> FontTileState.Available
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            // The whole row installs while the font isn't present; once installed only remove acts.
-            .then(if (canInstall) Modifier.yomuPressable(onClick = onInstall) else Modifier)
-            .then(
-                if (divider) {
-                    Modifier.drawBehind {
-                        val y = size.height - 0.5.dp.toPx()
-                        drawLine(ruleColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+    val face by produceState<FontFamily?>(null, font.family, installedPath) {
+        // Search results change with every letter; only the ones that stay are worth fetching.
+        if (installedPath == null) delay(150)
+        val file = installedPath?.let(::File) ?: preview(font.family)
+        value = file?.takeIf { it.exists() }?.let { runCatching { FontFamily(Typeface.createFromFile(it)) }.getOrNull() } ?: value
+    }
+    Column(
+        modifier = modifier
+            .height(124.dp)
+            .yomuPressable(
+                onClick = {
+                    when (status) {
+                        FontTileState.Available -> onInstall()
+                        FontTileState.Installed -> onRemove()
+                        FontTileState.Downloading -> Unit
                     }
-                } else {
-                    Modifier
                 },
+                shape = shape,
             )
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .background(stack.raised, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "Aa",
-                color = if (installed) stack.ink else stack.muted,
-                style = StackType.Body.copy(fontSize = 22.sp, lineHeight = 26.sp, fontFamily = previewFamily ?: StackType.Body.fontFamily),
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = family,
-                color = stack.ink,
-                style = StackType.Body.copy(
-                    fontWeight = if (previewFamily != null) FontWeight.Normal else FontWeight.SemiBold,
-                    fontFamily = previewFamily ?: StackType.Body.fontFamily,
-                    fontSize = if (previewFamily != null) 16.sp else 15.sp,
-                ),
-            )
-            Text(
-                text = listOfNotNull(category, status).joinToString(" · "),
-                style = SettingsCaptionStyle,
-                color = stack.muted,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-            if (downloading) {
-                LinearProgressIndicator(
-                    color = stack.ink,
-                    trackColor = stack.rule,
-                    modifier = Modifier
-                        .padding(top = 6.dp)
-                        .fillMaxWidth()
-                        .height(2.dp),
-                )
-            }
-        }
-        when {
-            downloading -> Spacer(Modifier.width(48.dp))
-
-            installed -> {
-                Icon(StackIcons.Check, contentDescription = "Installed", tint = stack.ink)
-                IconButton(onClick = onRemove, shapes = IconButtonDefaults.shapes()) {
-                    Icon(StackIcons.Delete, contentDescription = "Remove $family", tint = stack.muted)
+            .semantics(mergeDescendants = true) {
+                stateDescription = when (status) {
+                    FontTileState.Available -> "Tap to download"
+                    FontTileState.Downloading -> "Downloading"
+                    FontTileState.Installed -> "Installed. Tap to remove"
                 }
             }
-
-            else -> IconButton(onClick = onInstall, shapes = IconButtonDefaults.shapes()) {
-                Icon(StackIcons.Download, contentDescription = "Download $family", tint = stack.ink)
+            .choiceRing(status == FontTileState.Installed, shape)
+            .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
+    ) {
+        Crossfade(face, Modifier.weight(1f), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "face") { shown ->
+            Text(
+                text = font.family,
+                style = StackType.Section.copy(fontWeight = FontWeight.Normal, fontFamily = shown ?: InstrumentSans, letterSpacing = 0.sp),
+                color = if (shown != null) stack.ink else stack.muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(font.category.ifBlank { "Font" }, style = StackType.Value, color = stack.muted, modifier = Modifier.weight(1f))
+            AnimatedContent(
+                targetState = status,
+                transitionSpec = { yomuPopupEnter() togetherWith yomuPopupExit() },
+                contentAlignment = Alignment.Center,
+                label = "status",
+            ) { shown ->
+                when (shown) {
+                    FontTileState.Available -> Icon(StackIcons.Download, contentDescription = null, tint = stack.muted, modifier = Modifier.size(20.dp))
+                    FontTileState.Downloading -> CircularProgressIndicator(Modifier.size(20.dp), color = stack.accentInk, strokeWidth = 2.dp, trackColor = stack.track)
+                    FontTileState.Installed -> Icon(StackIcons.Check, contentDescription = null, tint = stack.accentInk, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }

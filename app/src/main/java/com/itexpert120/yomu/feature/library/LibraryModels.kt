@@ -2,7 +2,6 @@ package com.itexpert120.yomu.feature.library
 
 import androidx.compose.ui.graphics.Color
 import com.itexpert120.yomu.core.model.Book
-import com.itexpert120.yomu.core.model.LibraryPreferences
 import com.itexpert120.yomu.core.model.LibraryViewMode
 import com.itexpert120.yomu.core.model.ShelfStatus
 import com.itexpert120.yomu.core.model.SortMode
@@ -72,9 +71,8 @@ internal const val UNKNOWN_AUTHOR = "Unknown author"
 /** The books of one collection, sorted. */
 data class LibraryPage(val key: String, val books: List<LibraryBook>)
 
-/** Which page of the library is open: every book, the list of collections, or one collection. */
+/** Which page of the library is open: the library itself, or one collection. */
 data class LibraryPlace(
-    val collections: Boolean = false,
     // The open collection's key ([LibraryTabKeys]), or null.
     val shelf: String? = null,
 )
@@ -92,7 +90,7 @@ data class LibraryUiState(
     // Where each book in progress is, by book id ("Chapter VII"), when its contents are already indexed.
     val chapters: Map<String, String> = emptyMap(),
     val place: LibraryPlace = LibraryPlace(),
-    // Every collection that shows (All books first), and the books in each.
+    // What shows (the books in no collection first), and the books in each.
     val tabs: List<LibraryTab> = emptyList(),
     val pages: List<LibraryPage> = emptyList(),
     val sortMode: SortMode = SortMode.Recent,
@@ -122,7 +120,11 @@ data class LibraryUiState(
     val small: Boolean get() = !isLoading && totalCount in 1..5
 
     /** The books of the page on screen. */
-    val books: List<LibraryBook> get() = page(place.shelf ?: LibraryTabKeys.DEFAULT)
+    val books: List<LibraryBook>
+        get() = place.shelf?.let(::page) ?: (page(LibraryTabKeys.DEFAULT) + collections.flatMap { page(it.key) }).distinctBy { it.id }
+
+    /** The reader's own collections that show, in their order. */
+    val collections: List<LibraryTab> get() = tabs.filter { it.isCollection }
 
     fun page(key: String): List<LibraryBook> = pages.firstOrNull { it.key == key }?.books.orEmpty()
 

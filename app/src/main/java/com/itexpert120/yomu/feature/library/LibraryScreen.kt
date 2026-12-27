@@ -8,7 +8,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,25 +19,20 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,8 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -70,39 +62,32 @@ import com.itexpert120.yomu.core.designsystem.StackTitleRow
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuAppSurface
 import com.itexpert120.yomu.core.designsystem.YomuBackButton
-import com.itexpert120.yomu.core.designsystem.YomuButton
-import com.itexpert120.yomu.core.designsystem.YomuButtonEmphasis
 import com.itexpert120.yomu.core.designsystem.YomuIconButton
 import com.itexpert120.yomu.core.designsystem.YomuMenu
 import com.itexpert120.yomu.core.designsystem.YomuMenuItem
 import com.itexpert120.yomu.core.designsystem.YomuPageStack
-import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
-import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuFadeThroughEnter
 import com.itexpert120.yomu.core.designsystem.yomuFadeThroughExit
 import com.itexpert120.yomu.core.designsystem.yomuPinnedHeaderRule
-import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.designsystem.yomuSteadyAdaptiveCells
 import com.itexpert120.yomu.core.model.LibraryViewMode
 import com.itexpert120.yomu.core.model.ManualStatus
 import com.itexpert120.yomu.core.model.SortMode
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
 import com.itexpert120.yomu.feature.collections.ManageTabsSheet
-import com.itexpert120.yomu.feature.collections.NewCollectionDialog
 import com.itexpert120.yomu.feature.collections.OrganizeSheet
 
-/** The library's pages on a phone: every book, the list of collections, or one collection. */
+/** The library itself, as against the page of one collection. */
 private const val RootPage = "root"
-private const val CollectionsPage = "collections"
 
 /**
- * The library: every book as covers (or rows), and its collections. On a phone the collections are a
- * page of their own, each opening the same grid; beside the sidebar, which lists them, the
- * library is the one page of whatever collection is picked there.
+ * The library as the reader arranged it: the books in no collection first, then each collection in
+ * their order as a row of covers, which opens as a page of its own (or in place, beside the sidebar
+ * that lists them).
  */
 @Composable
 fun LibraryScreen(
@@ -116,7 +101,6 @@ fun LibraryScreen(
     onForgetSearch: (String) -> Unit,
     onSortModeChange: (SortMode) -> Unit,
     onViewModeChange: (LibraryViewMode) -> Unit,
-    onShowCollections: () -> Unit,
     onOpenShelf: (String) -> Unit,
     onLibraryBack: () -> Unit,
     onEnterSelection: () -> Unit,
@@ -141,7 +125,6 @@ fun LibraryScreen(
     onHaveSyncWords: (() -> Unit)? = null,
 ) {
     var editCollections by rememberSaveable { mutableStateOf(false) }
-    var newCollection by rememberSaveable { mutableStateOf(false) }
     // The books the remove dialog asks about: one from its menu, or the picked ones.
     var removing by remember { mutableStateOf<Removing?>(null) }
     // One scroll position per collection, so going back finds each where it was.
@@ -172,7 +155,7 @@ fun LibraryScreen(
                 gutter = gutter,
                 wide = wide,
                 onBack = onLibraryBack.takeIf { child },
-                onShowCollections = onShowCollections.takeIf { !child && !sidebar },
+                onOpenCollection = onOpenShelf,
                 actions = bookActions,
                 onImport = onImport,
                 headerActions = {
@@ -183,7 +166,7 @@ fun LibraryScreen(
                         onSelect = onEnterSelection,
                         onSortModeChange = onSortModeChange,
                         onViewModeChange = onViewModeChange,
-                        onEditCollections = { editCollections = true }.takeIf { sidebar },
+                        onEditCollections = { editCollections = true },
                     )
                 },
             )
@@ -205,37 +188,11 @@ fun LibraryScreen(
             }
 
             else -> YomuPageStack(
-                page = when {
-                    state.place.collections -> CollectionsPage
-                    else -> shelf ?: RootPage
-                },
+                page = shelf ?: RootPage,
                 root = RootPage,
                 onBack = onLibraryBack,
             ) { page ->
-                when (page) {
-                    RootPage -> shelfPage(LibraryTabKeys.DEFAULT, false)
-
-                    CollectionsPage -> YomuPageStack(
-                        page = shelf.takeIf { state.place.collections } ?: RootPage,
-                        root = RootPage,
-                        onBack = onLibraryBack,
-                    ) { inner ->
-                        if (inner == RootPage) {
-                            CollectionsPage(
-                                state = state,
-                                gutter = gutter,
-                                onBack = onLibraryBack,
-                                onOpen = onOpenShelf,
-                                onEdit = { editCollections = true },
-                                onNew = { newCollection = true },
-                            )
-                        } else {
-                            shelfPage(inner, true)
-                        }
-                    }
-
-                    else -> shelfPage(page, true)
-                }
+                if (page == RootPage) shelfPage(LibraryTabKeys.DEFAULT, false) else shelfPage(page, true)
             }
         }
 
@@ -315,8 +272,6 @@ fun LibraryScreen(
         onDismiss = { editCollections = false },
     )
 
-    if (newCollection) NewCollectionDialog(onCreate = onCreateCollection, onDismiss = { newCollection = false })
-
     ConfirmRemoveDialog(
         visible = removing != null,
         titles = removing?.titles.orEmpty(),
@@ -343,12 +298,13 @@ private fun ShelfPage(
     gutter: Dp,
     wide: Boolean,
     onBack: (() -> Unit)?,
-    onShowCollections: (() -> Unit)?,
+    onOpenCollection: (String) -> Unit,
     actions: LibraryBookActions,
     onImport: () -> Unit,
     headerActions: @Composable RowScope.() -> Unit,
 ) {
     val books = state.page(key)
+    val collections = if (key == LibraryTabKeys.DEFAULT) state.collections else emptyList()
     val large = onBack == null
     val statusTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     // Over the navigation bar the page already ends above the gesture area.
@@ -385,15 +341,23 @@ private fun ShelfPage(
                 ) {
                     if (large) {
                         item(key = "title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
-                            Column {
-                                StackTitleRow(title, Modifier.bleedHorizontally(gutter), gutter = gutter, endPadding = gutter - 12.dp, actions = headerActions)
-                                if (onShowCollections != null) CollectionsEntry(onShowCollections)
-                            }
+                            StackTitleRow(title, Modifier.bleedHorizontally(gutter), gutter = gutter, endPadding = gutter - 12.dp, actions = headerActions)
                         }
                     }
-                    if (books.isEmpty()) {
+                    if (books.isEmpty() && collections.isEmpty()) {
                         item(key = "empty", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
                             EmptyShelf(state.tab(key), Modifier.padding(top = 96.dp))
+                        }
+                    }
+                    // Named once there are collections for it to stand beside.
+                    if (collections.isNotEmpty() && books.isNotEmpty()) {
+                        item(key = "default", span = { GridItemSpan(maxLineSpan) }, contentType = "heading") {
+                            Text(
+                                text = state.tab(key)?.label.orEmpty(),
+                                style = StackType.Section,
+                                color = YomuTheme.stack.ink,
+                                modifier = Modifier.padding(top = 4.dp).semantics { heading() },
+                            )
                         }
                     }
                     items(books, key = { it.id }, contentType = { state.viewMode }) { book ->
@@ -412,6 +376,26 @@ private fun ShelfPage(
                     }
                     if (state.small && key == LibraryTabKeys.DEFAULT && !list && !state.selectionMode) {
                         item(key = "import", contentType = "import") { ImportCell(onImport) }
+                    }
+                    collections.forEach { collection ->
+                        item(key = collection.key, span = { GridItemSpan(maxLineSpan) }, contentType = "collection") {
+                            CollectionShelf(
+                                label = collection.label,
+                                books = state.page(collection.key),
+                                state = state,
+                                actions = actions,
+                                coverWidth = if (small) 104.dp else 140.dp,
+                                gutter = gutter,
+                                onOpen = { onOpenCollection(collection.key) },
+                                modifier = Modifier
+                                    .bleedHorizontally(gutter)
+                                    .animateItem(
+                                        fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                                        placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                        fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                    ),
+                            )
+                        }
                     }
                 }
             }
@@ -475,87 +459,40 @@ private fun PageHeader(
     }
 }
 
+/** One of the reader's collections in the library: its name, which opens it, over a row of its covers. */
 @Composable
-private fun CollectionsEntry(onClick: () -> Unit) {
-    val stack = YomuTheme.stack
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .yomuPressable(onClick = onClick, role = Role.Button, shape = RoundedCornerShape(16.dp), pressOutset = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Collections", style = StackType.Row, color = stack.ink, modifier = Modifier.weight(1f))
-        Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = stack.muted, modifier = Modifier.size(24.dp))
-    }
-}
-
-/** A collection: its newest books fanned out, its name, and how many it holds. */
-@Composable
-private fun CollectionRow(label: String, count: Int, books: List<LibraryBook>, onClick: () -> Unit) {
-    val stack = YomuTheme.stack
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 112.dp)
-            .yomuPressable(onClick = onClick, role = Role.Button, shape = RoundedCornerShape(20.dp), pressOutset = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        CoverFan(books)
-        Column(Modifier.weight(1f)) {
-            Text(label, style = StackType.Section, color = stack.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(if (count == 1) "1 book" else "$count books", style = StackType.Value, color = stack.muted, modifier = Modifier.padding(top = 2.dp))
-        }
-        Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = stack.faint, modifier = Modifier.size(20.dp))
-    }
-}
-
-/** Up to three covers, each behind and beside the one before it. An empty collection shows a blank one. */
-@Composable
-private fun CoverFan(books: List<LibraryBook>) {
-    val stack = YomuTheme.stack
-    Box(Modifier.width(116.dp).height(90.dp).clearAndSetSemantics { }) {
-        if (books.isEmpty()) {
-            Box(Modifier.width(60.dp).height(90.dp).background(stack.raised, YomuShapeTokens.cover))
-        }
-        books.take(3).asReversed().forEachIndexed { index, book ->
-            val back = books.take(3).lastIndex - index
-            BookCoverImage(
-                book,
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = 30.dp * back)
-                    .width(60.dp - 7.dp * back)
-                    .stackCoverShadow(),
-                described = false,
-            )
-        }
-    }
-}
-
-@Composable
-private fun CollectionsPage(
+private fun CollectionShelf(
+    label: String,
+    books: List<LibraryBook>,
     state: LibraryUiState,
+    actions: LibraryBookActions,
+    coverWidth: Dp,
     gutter: Dp,
-    onBack: () -> Unit,
-    onOpen: (String) -> Unit,
-    onEdit: () -> Unit,
-    onNew: () -> Unit,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val scroll = rememberScrollState()
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(title = "Collections", onBack = onBack, scrolledUnder = { scroll.canScrollBackward }) {
-            YomuButton(text = "Edit", onClick = onEdit, emphasis = YomuButtonEmphasis.Ghost)
-        }
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = gutter).padding(bottom = 24.dp)) {
-            state.tabs.forEach { tab -> CollectionRow(tab.label, tab.count, state.page(tab.key)) { onOpen(tab.key) } }
-            YomuButton(
-                text = "New collection",
-                onClick = onNew,
-                emphasis = YomuButtonEmphasis.Secondary,
-                modifier = Modifier.padding(top = 20.dp).widthIn(max = 420.dp).fillMaxWidth(),
-            )
+    Column(modifier) {
+        RowHeading(label, gutter, onOpen)
+        if (books.isEmpty()) {
+            Text("No books yet", style = StackType.Value, color = YomuTheme.stack.muted, modifier = Modifier.padding(horizontal = gutter))
+        } else {
+            LazyRow(
+                // Room at the bottom for the covers' shadow and captions.
+                contentPadding = PaddingValues(start = gutter, end = gutter, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                items(books, key = { it.id }) { book ->
+                    // The padding is room for the cover's shadow and its mark, which the row would clip.
+                    BookCell(
+                        book,
+                        actions,
+                        Modifier.width(coverWidth).padding(top = 6.dp).animateItem(placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+                        selected = book.id in state.selectedIds,
+                        selecting = state.selectionMode,
+                        small = coverWidth < 120.dp,
+                    )
+                }
+            }
         }
     }
 }
@@ -571,7 +508,7 @@ private fun RowScope.LibraryHeaderActions(
     onSelect: () -> Unit,
     onSortModeChange: (SortMode) -> Unit,
     onViewModeChange: (LibraryViewMode) -> Unit,
-    onEditCollections: (() -> Unit)?,
+    onEditCollections: () -> Unit,
 ) {
     val ink = YomuTheme.stack.ink
     var open by remember { mutableStateOf<MenuPage?>(null) }
@@ -592,7 +529,7 @@ private fun RowScope.LibraryHeaderActions(
                     YomuMenuItem("Select", onClick = { act(onSelect) })
                     YomuMenuItem("Sort", value = state.sortMode.menuLabel, onClick = { open = MenuPage.Sort })
                     YomuMenuItem("View", value = state.viewMode.menuLabel, onClick = { open = MenuPage.View })
-                    if (onEditCollections != null) YomuMenuItem("Edit collections", onClick = { act(onEditCollections) })
+                    YomuMenuItem("Edit collections", onClick = { act(onEditCollections) })
                 }
 
                 MenuPage.Sort -> SortMode.entries.forEach { mode ->

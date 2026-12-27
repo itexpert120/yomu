@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.model.AccentSelection
 import com.itexpert120.yomu.core.model.ColorStyle
+import com.itexpert120.yomu.core.model.HeadingFont
 import com.itexpert120.yomu.core.model.ThemePreference
 import com.itexpert120.yomu.data.settings.AppSettingsRepository
 import com.itexpert120.yomu.data.stats.ReadingWriteQueue
@@ -23,6 +24,7 @@ data class AppAppearance(
     val oledDark: Boolean = false,
     val accentSelection: AccentSelection = AccentSelection.FallbackPreset,
     val colorStyle: ColorStyle = ColorStyle.Balanced,
+    val headingFont: HeadingFont = HeadingFont.Literata,
     val isLoaded: Boolean = false,
 )
 
@@ -60,18 +62,24 @@ class AppViewModel @Inject constructor(
         settings.oledDark,
         settings.accentSelection,
         settings.colorStyle,
-    ) { themePreference, oledDark, accentSelection, colorStyle ->
+        settings.headingFont,
+    ) { themePreference, oledDark, accentSelection, colorStyle, headingFont ->
         AppAppearance(
             themePreference = themePreference,
             oledDark = oledDark,
             accentSelection = accentSelection,
             colorStyle = colorStyle,
+            headingFont = headingFont,
             isLoaded = true,
         )
     }.catch {
         // Never strand the Android splash if preferences cannot be read; use safe defaults.
         emit(AppAppearance(isLoaded = true))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppAppearance())
+
+    fun onSelectHeadingFont(font: HeadingFont) = viewModelScope.launch {
+        settings.setHeadingFont(font)
+    }
 
     /** Quick toggle (library header): System → Light → Dark → System. */
     fun onCycleTheme() = viewModelScope.launch {

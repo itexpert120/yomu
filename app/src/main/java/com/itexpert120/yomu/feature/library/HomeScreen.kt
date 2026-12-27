@@ -290,7 +290,7 @@ private fun ContinueCard(
 
 /** A heading over a row, which opens the whole collection. */
 @Composable
-private fun RowHeading(label: String, gutter: Dp, onClick: () -> Unit) {
+internal fun RowHeading(label: String, gutter: Dp, onClick: () -> Unit) {
     val stack = YomuTheme.stack
     Row(
         modifier = Modifier
@@ -299,8 +299,19 @@ private fun RowHeading(label: String, gutter: Dp, onClick: () -> Unit) {
             .yomuPressable(onClick = onClick, role = Role.Button, shape = CircleShape, pressOutset = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = StackType.Section, color = stack.ink, modifier = Modifier.semantics { heading() })
-        Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = stack.muted)
+        // The arrow is centred on the letters themselves, whatever face the heading is set in, not on
+        // the line they stand in.
+        val style = StackType.Section
+        val lettersMiddle = with(LocalDensity.current) { (style.fontSize * 0.27f).roundToPx() }
+        Row {
+            Text(label, style = style, color = stack.ink, modifier = Modifier.alignByBaseline().semantics { heading() })
+            Icon(
+                StackIcons.KeyboardArrowRight,
+                contentDescription = null,
+                tint = stack.muted,
+                modifier = Modifier.alignBy { it.measuredHeight / 2 + lettersMiddle },
+            )
+        }
     }
 }
 

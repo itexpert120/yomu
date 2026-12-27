@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 data class FontLibraryUiState(
@@ -48,6 +49,9 @@ class FontLibraryViewModel @Inject constructor(
     ) { installed, downloading, err, cat ->
         FontLibraryUiState(installed, downloading, err, cat)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FontLibraryUiState())
+
+    /** The few letters that show [family]'s name in its own face. */
+    suspend fun preview(family: String): File? = fonts.preview(family)
 
     /** Downloads a Google Font family and registers it; surfaces an error on failure. */
     fun onInstallFont(family: String) {

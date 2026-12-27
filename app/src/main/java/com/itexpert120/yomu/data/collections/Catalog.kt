@@ -9,9 +9,9 @@ import com.itexpert120.yomu.core.model.shelfStatus
 
 /** One book in the library with the ids of the collections it is in. */
 data class CatalogEntry(val book: Book, val collectionIds: Set<String>) {
-    /** Whether this book is listed under the library tab [key]: All books, its shelf status, or a collection it is in. */
+    /** Whether this book is listed under [key]: the books in no collection, a shelf status, or a collection it is in. */
     fun belongsTo(key: String): Boolean {
-        if (key == LibraryTabKeys.DEFAULT) return true
+        if (key == LibraryTabKeys.DEFAULT) return collectionIds.isEmpty()
         LibraryTabKeys.status(key)?.let { return book.shelfStatus == it }
         return LibraryTabKeys.collectionId(key)?.let { it in collectionIds } ?: false
     }
@@ -76,7 +76,7 @@ class Catalog(entries: List<CatalogEntry>, val collections: List<BookCollection>
      */
     private fun allTabs(order: List<String>): List<LibraryTab> {
         fun count(key: String) = entries.count { it.belongsTo(key) }
-        val defaults = StatusTabs.map { (key, status) -> LibraryTab(key, status?.label ?: "All books", count(key), status = status) } +
+        val defaults = StatusTabs.map { (key, status) -> LibraryTab(key, status?.label ?: "Default", count(key), status = status) } +
             collections.map { c ->
                 val key = LibraryTabKeys.collection(c.id)
                 LibraryTab(key, c.name, count(key), isCollection = true)
@@ -144,8 +144,8 @@ private val StatusTabs: List<Pair<String, ShelfStatus?>> = listOf(
     LibraryTabKeys.DROPPED to ShelfStatus.Dropped,
 )
 
-/** Tabs the user may turn off: every status tab and collection; Default always stays. */
-fun isHideableTab(key: String) = key != LibraryTabKeys.DEFAULT
+/** What the user may hide: their own collections. */
+fun isHideableTab(key: String) = LibraryTabKeys.collectionId(key) != null
 
 /** Default, then the status tabs, then the collections: the order only moves tabs within their group. */
 private fun tabGroup(key: String): Int = when {

@@ -30,8 +30,8 @@ class CatalogTest {
     fun tabCountsFollowShelfStatusAndCollections() {
         val tabs = catalog(unread, reading, finished, dropped).tabs(emptyList(), emptySet(), LibraryTabKeys.DEFAULT)
         val counts = tabs.all.associate { it.key to it.count }
-        // All books: whatever their status or collections.
-        assertEquals(4, counts[LibraryTabKeys.DEFAULT])
+        // Only the books in no collection, whatever their status.
+        assertEquals(2, counts[LibraryTabKeys.DEFAULT])
         assertEquals(1, counts[LibraryTabKeys.READING])
         assertEquals(1, counts[LibraryTabKeys.TO_READ])
         // The dropped book is at 100% but its manual status wins.
@@ -56,7 +56,7 @@ class CatalogTest {
     }
 
     @Test
-    fun aDeletedCollectionFallsBackToAllBooks() {
+    fun aDeletedCollectionFallsBackToTheLibrary() {
         val tabs = catalog(reading, collections = listOf(club)).tabs(emptyList(), emptySet(), LibraryTabKeys.collection("c1"))
         assertEquals(LibraryTabKeys.DEFAULT, tabs.selected)
         assertFalse(tabs.all.any { it.key == LibraryTabKeys.collection("c1") })
@@ -73,13 +73,14 @@ class CatalogTest {
     }
 
     @Test
-    fun hiddenTabsLeaveTheStripButAllBooksCannotBeHidden() {
+    fun onlyCollectionsCanBeHidden() {
         val hidden = setOf(LibraryTabKeys.FINISHED, LibraryTabKeys.DEFAULT, LibraryTabKeys.collection("c1"))
         val tabs = catalog(finished, collections = listOf(fantasy)).tabs(emptyList(), hidden, LibraryTabKeys.FINISHED)
-        assertEquals(listOf("all", "reading", "toRead"), tabs.keys())
-        assertEquals(LibraryTabKeys.DEFAULT, tabs.selected)
+        assertEquals(listOf("all", "reading", "toRead", "finished"), tabs.keys())
+        assertEquals(LibraryTabKeys.FINISHED, tabs.selected)
         assertFalse(tabs.all.first { it.key == LibraryTabKeys.DEFAULT }.hideable)
-        assertTrue(tabs.all.first { it.key == LibraryTabKeys.FINISHED }.hideable)
+        assertFalse(tabs.all.first { it.key == LibraryTabKeys.FINISHED }.hideable)
+        assertTrue(tabs.all.first { it.isCollection }.hideable)
     }
 
     @Test
@@ -133,7 +134,7 @@ class CatalogTest {
     }
 
     @Test
-    fun allBooksKeepsItsStoredKey() {
+    fun theLibraryKeepsItsStoredKey() {
         assertEquals(LibraryPreferences().lastTab, LibraryTabKeys.DEFAULT)
         assertEquals("all", LibraryTabKeys.DEFAULT)
     }

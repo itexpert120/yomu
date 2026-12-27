@@ -6,6 +6,9 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
@@ -219,14 +222,33 @@ private fun style(size: Float, line: Float, weight: Int, tracking: TextUnit = 0.
 )
 
 /**
- * Stack's type scale, named as in the spec. Material's roles map onto it in [StackTypography]:
+ * Stack's type scale, named as in the spec. Material's roles map onto it in [stackTypography]:
  * display → displaySmall, figure → displayLarge, title → headlineMedium, heading → titleMedium,
  * body → bodyLarge, bodySmall → bodyMedium, label → labelLarge, caption → bodySmall/labelSmall.
  */
 object StackType {
-    val Display = style(34f, 42f, 700, (-0.5 / 34).em, LiterataDisplay)
-    val Figure = style(46f, 54f, 700, (-0.8f / 46f).em, LiterataDisplay)
-    val Title = style(26f, 32f, 700, (-0.3 / 26).em, LiterataDisplay)
+    /** The heading styles in the face the reader chose; whatever draws a heading follows a change. */
+    private var headings by mutableStateOf(Headings(HeadingFace.Default))
+    val headingFace: HeadingFace get() = headings.face
+
+    /** Sets every heading in [face]. */
+    fun useHeadings(face: HeadingFace) {
+        if (headings.face != face) headings = Headings(face)
+    }
+
+    private class Headings(val face: HeadingFace) {
+        val display = heading(34f, 42f, -0.5f / 34)
+        val figure = heading(46f, 54f, -0.8f / 46)
+        val title = heading(26f, 32f, -0.3f / 26)
+        val section = heading(21f, 27f, -0.2f / 21)
+        val pageBar = heading(18f, 24f, -0.1f / 18)
+
+        private fun heading(size: Float, line: Float, tracking: Float) = style(size * face.scale, line, 700, tracking.em, face.family)
+    }
+
+    val Display: TextStyle get() = headings.display
+    val Figure: TextStyle get() = headings.figure
+    val Title: TextStyle get() = headings.title
     val Heading = style(15f, 20f, 600)
     val Body = style(15f, 21f, 400)
 
@@ -234,10 +256,10 @@ object StackType {
     val Row = style(17f, 24f, 500)
 
     /** A heading over part of a page, and a book's title beside its cover. */
-    val Section = style(21f, 27f, 700, (-0.2 / 21).em, LiterataDisplay)
+    val Section: TextStyle get() = headings.section
 
     /** A page's name once it has shrunk into the bar at the top. */
-    val PageBar = style(18f, 24f, 700, (-0.1 / 18).em, LiterataDisplay)
+    val PageBar: TextStyle get() = headings.pageBar
     val BodySmall = style(14.5f, 21f, 400)
     val Label = style(13f, 17f, 600)
     val Caption = style(12f, 16f, 400)
@@ -275,7 +297,7 @@ fun Modifier.stackCoverShadow(shape: Shape = RoundedCornerShape(4.dp)): Modifier
     .dropShadow(shape, Shadow(radius = 4.dp, spread = (-1).dp, offset = DpOffset(0.dp, 2.dp), color = Color.Black.copy(alpha = 0.20f)))
     .dropShadow(shape, Shadow(radius = 1.dp, spread = 0.5.dp, offset = DpOffset.Zero, color = Color.Black.copy(alpha = 0.12f)))
 
-internal val StackTypography: Typography = Typography(
+internal fun stackTypography(): Typography = Typography(
     displayLarge = StackType.Figure,
     displayMedium = style(36f, 40f, 600, (-0.8 / 36).em),
     displaySmall = StackType.Display,

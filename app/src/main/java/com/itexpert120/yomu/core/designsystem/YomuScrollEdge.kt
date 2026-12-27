@@ -52,8 +52,8 @@ fun Modifier.yomuScrollEdgeShadow(
 
 /** Pins a rule to [state]'s top edge (a header-less scroll area under a pinned title, say). */
 fun Modifier.yomuScrollEdgeRule(state: ScrollState, top: Boolean = true, bottom: Boolean = false): Modifier = this
-    .then(if (top) edgeRule({ state.canScrollBackward }, atTop = true) else Modifier)
-    .then(if (bottom) edgeRule({ state.canScrollForward }, atTop = false) else Modifier)
+    .then(if (top) Modifier.edgeRule({ state.canScrollBackward }, atTop = true) else Modifier)
+    .then(if (bottom) Modifier.edgeRule({ state.canScrollForward }, atTop = false) else Modifier)
 
 /** The rule itself; [bleed] draws it that far past the element on both sides (clipped by its container). */
 internal fun Modifier.edgeRule(shown: () -> Boolean, atTop: Boolean, bleed: Dp = 0.dp): Modifier = composed {

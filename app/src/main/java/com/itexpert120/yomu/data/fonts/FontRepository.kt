@@ -17,8 +17,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -48,6 +51,7 @@ class FontRepository @Inject constructor(
     settings: ReaderSettingsRepository,
     @ApplicationScope scope: CoroutineScope,
 ) {
+    private val previewSlots = Semaphore(4)
     private val installation = FontInstallationStore(dataStore, settings::replaceCustomFontReferences, fileStorage::deleteFont)
 
     init {
@@ -128,12 +132,32 @@ class FontRepository @Inject constructor(
         }
     }
 
+    /**
+     * A few kilobytes of [family]: just the letters of its own name, so the font page can show each
+     * name in its face without downloading the font. Kept in the cache; null when it can't be had.
+     */
+    suspend fun preview(family: String): File? = withContext(Dispatchers.IO) {
+        val file = File(File(context.cacheDir, "font-previews").apply { mkdirs() }, family.replace(Regex("[^A-Za-z0-9]+"), "_") + ".ttf")
+        if (file.length() > 0) return@withContext file
+        previewSlots.withPermit {
+            runCatching {
+                val name = URLEncoder.encode(family, "UTF-8")
+                val css = fetchCss("$CSS_ENDPOINT?family=$name&text=$name", family)
+                val bytes = httpGetBytes(requireNotNull(SRC_URL.find(css)).groupValues[1])
+                val part = File(file.path + ".part")
+                part.writeBytes(bytes)
+                check(part.renameTo(file))
+                file
+            }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+        }
+    }
+
     /** Removes an installed custom font and deletes its files. */
     suspend fun remove(family: String) = installation.remove(family)
 
-    private fun fetchCss(family: String): String {
-        val encoded = URLEncoder.encode(family, "UTF-8")
-        val url = "$CSS_ENDPOINT?family=$encoded:ital@0;1&display=swap"
+    private fun fetchCss(family: String): String = fetchCss("$CSS_ENDPOINT?family=${URLEncoder.encode(family, "UTF-8")}:ital@0;1&display=swap", family)
+
+    private fun fetchCss(url: String, family: String): String {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             // A plain (non-browser) agent: Google serves TrueType to agents it doesn't know.

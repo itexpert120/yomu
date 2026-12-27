@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -112,7 +111,7 @@ fun YomuNavHost(
             // Already reading it (say, the launcher's Continue while its reader is open): stay.
             val reading = entry.destination.hasRoute<Reader>() && entry.toRoute<Reader>().bookId == bookId
             // A reader anywhere below (say, under the font library it opened) counts too.
-            val inReader = navController.currentBackStack.value.any { it.destination.hasRoute<Reader>() }
+            val inReader = runCatching { navController.getBackStackEntry<Reader>() }.isSuccess
             if (inReader && !reading) {
                 // Another book's reader: close it first, and open this book once the screen under it
                 // has settled (this effect runs again then, the request still pending). One reader at
@@ -502,7 +501,7 @@ private fun TopLevelNavigationShell(
     val libraryState by library.state.collectAsStateWithLifecycle()
     fun select(destination: YomuTopLevelDestination) {
         if (destination == selected) {
-            if (destination == YomuTopLevelDestination.Library) library.onShowAllBooks()
+            if (destination == YomuTopLevelDestination.Library) library.onLibraryBack()
             return
         }
         selected = destination
@@ -544,13 +543,13 @@ private fun TopLevelNavigationShell(
     YomuTopLevelNavigation(
         selected = selected,
         onSelected = { destination ->
-            // The sidebar's Library is every book, also from another tab.
-            if (destination == YomuTopLevelDestination.Library && !phone) library.onShowAllBooks()
+            // The sidebar's Library is the whole library, also from another tab.
+            if (destination == YomuTopLevelDestination.Library && !phone) library.onLibraryBack()
             select(destination)
         },
         barVisible = !librarySelecting,
         collections = remember(libraryState.tabs) {
-            libraryState.tabs.filter { it.key != LibraryTabKeys.DEFAULT }.map { SidebarCollection(it.key, it.label, it.count) }
+            libraryState.collections.map { SidebarCollection(it.key, it.label, it.count) }
         },
         selectedCollection = libraryState.place.shelf?.takeIf { it != LibraryTabKeys.DEFAULT },
         onCollection = ::openShelf,

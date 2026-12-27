@@ -31,6 +31,7 @@ fun SettingsRoute(
         state = SettingsUiState(
             selectedTheme = appearance.themePreference,
             oledDark = appearance.oledDark,
+            headingFont = appearance.headingFont,
             readerSettings = readerDefaults.settings,
             installedFontCount = ReaderFont.choices(readerDefaults.settings.font).size + readerDefaults.installedFonts.size,
             sync = sync,
@@ -38,6 +39,7 @@ fun SettingsRoute(
         actions = SettingsActions(
             onSelectTheme = appViewModel::onSelectTheme,
             onToggleOled = appViewModel::onSetOledDark,
+            onSelectHeadingFont = appViewModel::onSelectHeadingFont,
             onOpenReadingDefaults = onOpenReaderDefaults,
             onOpenFonts = onOpenFontLibrary,
             onOpenSync = onOpenSync,

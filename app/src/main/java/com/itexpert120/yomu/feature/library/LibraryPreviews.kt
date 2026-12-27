@@ -38,8 +38,8 @@ private val Sample = LibraryUiState(
     reading = Books.subList(1, 3),
     toRead = Books.subList(3, 4),
     chapters = mapOf("1" to "Chapter 32"),
-    tabs = listOf(LibraryTab(LibraryTabKeys.DEFAULT, "All books", 5), LibraryTab(LibraryTabKeys.READING, "Reading", 3)),
-    pages = listOf(LibraryPage(LibraryTabKeys.DEFAULT, Books), LibraryPage(LibraryTabKeys.READING, Books.take(3))),
+    tabs = listOf(LibraryTab(LibraryTabKeys.DEFAULT, "Default", 2), LibraryTab(LibraryTabKeys.collection("1"), "Classics", 3, isCollection = true)),
+    pages = listOf(LibraryPage(LibraryTabKeys.DEFAULT, Books.drop(3)), LibraryPage(LibraryTabKeys.collection("1"), Books.take(3))),
 )
 
 @Composable
@@ -55,7 +55,6 @@ private fun Library(state: LibraryUiState, mode: YomuThemeMode = YomuThemeMode.L
         onForgetSearch = {},
         onSortModeChange = {},
         onViewModeChange = {},
-        onShowCollections = {},
         onOpenShelf = {},
         onLibraryBack = {},
         onEnterSelection = {},
@@ -94,9 +93,9 @@ private fun LibraryPreview() = Library(Sample)
 @Composable
 private fun LibraryListPreview() = Library(Sample.copy(viewMode = LibraryViewMode.List), YomuThemeMode.Dark)
 
-@Preview(name = "Collections", widthDp = 390, heightDp = 844)
+@Preview(name = "One collection", widthDp = 390, heightDp = 844)
 @Composable
-private fun CollectionsPreview() = Library(Sample.copy(place = LibraryPlace(collections = true)))
+private fun CollectionsPreview() = Library(Sample.copy(place = LibraryPlace(shelf = LibraryTabKeys.collection("1"))))
 
 @Preview(name = "Selecting", widthDp = 390, heightDp = 844)
 @Composable

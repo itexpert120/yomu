@@ -182,20 +182,14 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun onShowCollections() {
-        place.value = LibraryPlace(collections = true)
-    }
-
-    /** Opens the collection [key] from the list of collections, or straight from Home or the sidebar. */
-    fun onOpenShelf(key: String, fromCollections: Boolean = false) {
-        place.value = LibraryPlace(collections = fromCollections, shelf = key.takeIf { it != LibraryTabKeys.DEFAULT || fromCollections })
+    /** Opens the collection [key] (or, from Home, the books being read or waiting). */
+    fun onOpenShelf(key: String) {
+        place.value = LibraryPlace(shelf = key.takeIf { it != LibraryTabKeys.DEFAULT })
         if (selection.value.active) onExitSelection()
     }
 
-    /** Up one page: from a collection to the list it was opened from, from there to every book. */
-    fun onLibraryBack() = place.update { if (it.collections && it.shelf != null) LibraryPlace(collections = true) else LibraryPlace() }
-
-    fun onShowAllBooks() {
+    /** Back to the library itself. */
+    fun onLibraryBack() {
         place.value = LibraryPlace()
     }
 
@@ -438,7 +432,7 @@ class LibraryViewModel @Inject constructor(
             selectionMode = selection.active,
             selectedIds = selection.ids,
             selectedTitles = sorted.filter { it.book.id.value in selection.ids }.map { it.book.title },
-            allTabs = tabs.all,
+            allTabs = tabs.all.filter { it.isCollection },
             hiddenTabs = prefs.hiddenTabs,
             organizing = inputs.organizing?.size ?: 0,
             organize = catalog.organize(inputs.organizing.orEmpty().map { BookId(it) }),

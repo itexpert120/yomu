@@ -85,8 +85,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Organizes one or more books: a manual status (Automatic follows reading progress) as chips, and a
- * checklist of collections with an inline field to make a new one (which the books then join).
+ * Organizes one or more books: a checklist of collections with an inline field to make a new one
+ * (which the books then join), then a manual status (Automatic follows reading progress) as chips.
  */
 @Composable
 fun OrganizeSheet(
@@ -102,17 +102,7 @@ fun OrganizeSheet(
 ) {
     YomuBottomSheet(visible = visible, onDismiss = onDismiss) { dismiss ->
         YomuSheetHeader(title = title, subtitle = subtitle, onClose = dismiss)
-        Column(verticalArrangement = Arrangement.spacedBy(YomuTheme.space.xs)) {
-            YomuSectionLabel("Status")
-            StatusChips(status = status, onSetStatus = onSetStatus)
-            Text(
-                text = "Automatic follows reading progress. On hold and Dropped always win.",
-                color = YomuTheme.stack.muted,
-                style = StackType.Caption,
-            )
-        }
         Column {
-            YomuSectionLabel("Collections", modifier = Modifier.padding(bottom = YomuTheme.space.xxs))
             collections.forEachIndexed { index, collection ->
                 CollectionCheckRow(
                     collection = collection,
@@ -121,6 +111,15 @@ fun OrganizeSheet(
                 )
             }
             NewCollectionField(onCreate = onCreateCollection, modifier = Modifier.padding(top = 14.dp))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(YomuTheme.space.xs)) {
+            YomuSectionLabel("Status")
+            StatusChips(status = status, onSetStatus = onSetStatus)
+            Text(
+                text = "Automatic follows how far you have read.",
+                color = YomuTheme.stack.muted,
+                style = StackType.Caption,
+            )
         }
     }
 }
@@ -245,9 +244,8 @@ private fun StackCheckbox(membership: Membership) {
 }
 
 /**
- * Edit collections: every one — All books, the status ones, then "Your collections" — to show or hide with
- * a switch and to reorder by dragging a row's handle (within its group; All books stays first). Tapping a
- * collection's name renames or deletes it, and the last row adds a new one.
+ * Edit collections: the reader's own, to show or hide with a switch and to reorder by dragging a
+ * row's handle. Tapping a collection's name renames or deletes it, and the last row adds a new one.
  */
 @Composable
 fun ManageTabsSheet(
@@ -267,7 +265,7 @@ fun ManageTabsSheet(
         YomuSheetHeader(title = "Edit collections", onClose = dismiss)
         Column {
             Text(
-                text = "Drag to reorder, switch to hide.",
+                text = if (tabs.isEmpty()) "Books you add to a collection leave the top of the library and gather there." else "Drag to reorder, switch to hide.",
                 color = YomuTheme.stack.muted,
                 style = StackType.Supporting,
                 modifier = Modifier.padding(bottom = YomuTheme.space.xs),

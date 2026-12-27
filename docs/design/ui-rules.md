@@ -25,7 +25,7 @@ The idea behind all of them: **the book is the interface. Everything else waits 
 - Two floating buttons at most.
 - A menu has five rows at most.
 - A half sheet shows six kinds of control at most.
-- One filled (ink) button per screen.
+- One filled (green) button per screen.
 - Two levels deep at most: a sheet and one page inside it.
 
 ## 3. Surfaces
@@ -45,11 +45,12 @@ Four, and only one open at a time. A choice card over its own sheet is the one e
 
 ## 4. Look
 
-- **Colour comes from covers and reading themes.** The app itself is grey, white and ink. Red is only for deleting and failing.
-- **Chosen = ink.** Bold ink text, an ink ring or an ink fill. Never colour alone.
+- **Colour comes from covers and reading themes.** The app itself is grey, white and ink with one green for progress and what is chosen. Red is only for deleting and failing.
+- **Chosen = green ring or fill**, always with a check, bold text or a filled shape too. Never colour alone.
 - **Space separates, not lines.** One hairline is allowed: where content scrolls under something fixed.
 - **No icons beside labels** in settings lists. An icon replaces a word or it is not there.
-- **Type** is Instrument Sans in six sizes: 32 title, 44 figure, 20 sheet title, 17 lead, 15 text, 13 quiet. Words from a book use the reading font.
+- **Titles** are serif, in the title font chosen in Settings.
+- **Other type** is Instrument Sans in six sizes: 32 title, 44 figure, 20 sheet title, 17 lead, 15 text, 13 quiet. Words from a book use the reading font.
 - **Spacing** steps: 4, 8, 12, 16, 24, 32. Side margin 24.
 - **Corners**: cover 4, field 16, card 26, sheet 36, button fully round.
 - **Shadow** only on things that float.

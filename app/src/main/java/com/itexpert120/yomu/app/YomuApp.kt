@@ -31,12 +31,14 @@ import com.itexpert120.yomu.app.navigation.LocalYomuBottomChromeInset
 import com.itexpert120.yomu.app.navigation.LocalYomuContentReady
 import com.itexpert120.yomu.app.navigation.YomuBottomChromeInset
 import com.itexpert120.yomu.app.navigation.YomuNavHost
+import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
 import com.itexpert120.yomu.core.designsystem.YomuNotice
 import com.itexpert120.yomu.core.designsystem.YomuNoticeTone
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.rememberHeadingFace
 import com.itexpert120.yomu.core.model.ThemePreference
 
 /**
@@ -72,6 +74,10 @@ fun YomuApp(
             snackbarHostState.showSnackbar(message)
         }
     }
+
+    val headingFace = rememberHeadingFace(appearance.headingFont)
+    // Set while composing, so the first frame already has the titles in their face.
+    remember(headingFace) { headingFace.also(StackType::useHeadings) }
 
     YomuDesignTheme(themeMode = resolved) {
         // Opaque app-coloured backing so the seamless screen transition never reveals the window
