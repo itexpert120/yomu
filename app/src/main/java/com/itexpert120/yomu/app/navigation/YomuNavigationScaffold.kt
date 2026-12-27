@@ -15,13 +15,19 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -35,12 +41,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
+import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
 import com.itexpert120.yomu.core.designsystem.YomuMotion
 import com.itexpert120.yomu.core.designsystem.YomuNavigationBar
@@ -50,16 +65,23 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.yomuPressable
 
 internal enum class YomuTopLevelDestination(
     val label: String,
     val icon: ImageVector,
     val selectedIcon: ImageVector,
 ) {
-    Library("Library", StackIcons.ImportContacts, StackIcons.ImportContactsFilled),
+    Home("Home", StackIcons.Home, StackIcons.HomeFilled),
+    Library("Library", StackIcons.LibraryBooks, StackIcons.LibraryBooksFilled),
     Statistics("Statistics", StackIcons.Monitoring, StackIcons.MonitoringFilled),
-    Settings("Settings", StackIcons.Tune, StackIcons.TuneFilled),
+
+    /** In the rail and the sidebar; on a phone it is a page behind the gear on Home. */
+    Settings("Settings", StackIcons.Settings, StackIcons.SettingsFilled),
 }
+
+/** A collection in the sidebar. */
+internal data class SidebarCollection(val key: String, val label: String, val count: Int)
 
 /**
  * How much of the window's bottom the top-level navigation bar currently covers, so app-wide notices
@@ -89,11 +111,17 @@ val LocalYomuNavigationBarShown = compositionLocalOf { false }
  */
 val LocalYomuContentReady = staticCompositionLocalOf<() -> Unit> { {} }
 
+/** Whether the wide sidebar, which lists the collections, stands beside this content. */
+val LocalYomuSidebarShown = compositionLocalOf { false }
+
+/** From this window width the rail opens up into the sidebar. */
+private val SidebarMinWidth = 1100.dp
+private val SidebarWidth = 248.dp
+
 /**
- * Stack's navigation: bar A on phones (icon + label, active in ink with a filled icon), a rail on
- * medium and wider screens. The bar stays put while the content scrolls (the screens pin a compact
- * header at the top instead); a contextual toolbar (library selection, search) replaces it via
- * [barVisible].
+ * The top-level navigation: three words with icons along the bottom of a phone, a rail from medium
+ * widths, and a sidebar with the [collections] under the destinations on a wide window. The bar
+ * stays put while the content scrolls; picking books in the library replaces it ([barVisible]).
  */
 @Composable
 internal fun YomuTopLevelNavigation(
@@ -101,11 +129,23 @@ internal fun YomuTopLevelNavigation(
     onSelected: (YomuTopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
     barVisible: Boolean = true,
+    collections: List<SidebarCollection> = emptyList(),
+    selectedCollection: String? = null,
+    onCollection: (String) -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val wide = YomuWidthClass.fromWidth(maxWidth).isWide
-        if (wide) {
+        // By the full width: a book panel opening beside the library never swaps the navigation.
+        val fullWidth = maxWidth + with(LocalDensity.current) { LocalYomuWidthMove.current.fullExtra().toDp() }
+        val wide = YomuWidthClass.fromWidth(fullWidth).isWide
+        if (fullWidth >= SidebarMinWidth) {
+            Row(Modifier.fillMaxSize()) {
+                Sidebar(selected, onSelected, collections, selectedCollection, onCollection)
+                CompositionLocalProvider(LocalYomuSidebarShown provides true) {
+                    content(Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        } else if (wide) {
             // The boards' rail lies on the desk (no surface of its own): 80dp wide with its items from
             // 20dp under the status bar on tablets, centred on a landscape phone (the board narrows it
             // to 72dp, but "Statistics" doesn't fit an item that narrow).
@@ -175,7 +215,7 @@ internal fun YomuTopLevelNavigation(
                             barHeight = with(density) { size.height.toDp() }
                         },
                     ) {
-                        YomuTopLevelDestination.entries.forEach { destination ->
+                        PhoneDestinations.forEach { destination ->
                             YomuNavigationBarItem(
                                 selected = selected == destination,
                                 onClick = { onSelected(destination) },
@@ -188,6 +228,94 @@ internal fun YomuTopLevelNavigation(
                 }
             }
         }
+    }
+}
+
+internal val PhoneDestinations = YomuTopLevelDestination.entries - YomuTopLevelDestination.Settings
+
+@Composable
+private fun Sidebar(
+    selected: YomuTopLevelDestination,
+    onSelected: (YomuTopLevelDestination) -> Unit,
+    collections: List<SidebarCollection>,
+    selectedCollection: String?,
+    onCollection: (String) -> Unit,
+) {
+    val stack = YomuTheme.stack
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .background(stack.sheet)
+            .windowInsetsPadding(
+                WindowInsets.systemBarsIgnoringVisibility
+                    .union(WindowInsets.displayCutout)
+                    .only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
+            )
+            .width(SidebarWidth)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .selectableGroup(),
+    ) {
+        YomuTopLevelDestination.entries.forEach { destination ->
+            val here = destination == selected && (destination != YomuTopLevelDestination.Library || selectedCollection == null)
+            SidebarItem(
+                label = destination.label,
+                selected = here,
+                onClick = { onSelected(destination) },
+                icon = if (here) destination.selectedIcon else destination.icon,
+            )
+        }
+        if (collections.isNotEmpty()) {
+            Text(
+                text = "Collections",
+                style = StackType.Label,
+                color = stack.muted,
+                modifier = Modifier.padding(start = 14.dp, top = 22.dp, bottom = 6.dp).semantics { heading() },
+            )
+            collections.forEach { collection ->
+                SidebarItem(
+                    label = collection.label,
+                    selected = selected == YomuTopLevelDestination.Library && collection.key == selectedCollection,
+                    onClick = { onCollection(collection.key) },
+                    count = collection.count,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SidebarItem(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+    count: Int? = null,
+) {
+    val stack = YomuTheme.stack
+    val shape = RoundedCornerShape(16.dp)
+    val color = if (selected) stack.ink else stack.muted
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .yomuPressable(onClick = onClick, role = Role.Tab, shape = shape, pressOutset = 0.dp)
+            .background(if (selected) stack.raised else Color.Transparent, shape)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = color)
+        Text(
+            text = label,
+            style = StackType.Body.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (count != null) Text("$count", style = StackType.Value, color = stack.muted)
     }
 }
 

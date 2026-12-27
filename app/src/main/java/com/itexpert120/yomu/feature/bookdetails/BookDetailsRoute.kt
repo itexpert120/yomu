@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.itexpert120.yomu.core.designsystem.YomuFloatingSurface
 import com.itexpert120.yomu.core.designsystem.YomuNotice
 import com.itexpert120.yomu.core.designsystem.YomuNoticeTone
 import com.itexpert120.yomu.core.designsystem.yomuChromeEnter
@@ -70,63 +71,66 @@ fun BookDetailsRoute(
         viewModel.onAnnotationAction(AnnotationTransferAction.DismissNotice(result.key))
     }
 
-    Box(Modifier.fillMaxSize()) {
-        BookDetailsScreen(
-            book = state.book,
-            bookLoaded = !state.loading,
-            toc = toc,
-            libraryBeside = libraryBeside,
-            resume = resume,
-            onBack = onBack,
-            onRead = onRead,
-            onEdit = onEdit,
-            onRemove = {
-                viewModel.remove()
-                onBack()
-            },
-            onSaveCover = viewModel::saveCoverToGallery,
-            onTocSortChange = viewModel::onTocSortChange,
-            onOpenChapter = onOpenChapter,
-            onSetChapterRead = viewModel::onSetChapterRead,
-            onEnterChapterSelection = viewModel::onEnterChapterSelection,
-            onStartChapterSelection = viewModel::onStartChapterSelection,
-            onToggleChapterSelection = viewModel::onToggleChapterSelection,
-            onToggleChapterBookmark = viewModel::onToggleChapterBookmark,
-            onExitChapterSelection = viewModel::onExitChapterSelection,
-            onSelectAllChapters = viewModel::onSelectAllChapters,
-            onDeselectAllChapters = viewModel::onDeselectAllChapters,
-            onMarkSelectedChapters = viewModel::onMarkSelectedChapters,
-            onMarkPreviousRead = viewModel::onMarkPreviousRead,
-            organize = state.organize,
-            onSetStatus = viewModel::onSetStatus,
-            onSetCollection = viewModel::onSetCollection,
-            onCreateCollection = viewModel::onCreateCollection,
-            onToggleVolume = viewModel::onToggleVolume,
-            onCollapseAllVolumes = viewModel::onCollapseAllVolumes,
-            onExpandAllVolumes = viewModel::onExpandAllVolumes,
-            calibreHighlights = annotationTransfer.calibreAvailable,
-            onAnnotationAction = onAnnotationAction,
-        )
-        AnnotationTransferHost(
-            state = annotationTransfer,
-            onAction = onAnnotationAction,
-            shares = viewModel.annotationShares,
-        )
-        AnimatedVisibility(
-            visible = notice != null,
-            enter = yomuChromeEnter(),
-            exit = yomuChromeExit(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .widthIn(max = 568.dp)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-        ) {
-            // Keeps the last text while the notice slides away.
-            val text = remember { mutableStateOf("") }
-            notice?.let { text.value = it }
-            YomuNotice(text = text.value, tone = YomuNoticeTone.Floating, modifier = Modifier.fillMaxWidth())
+    // A book floats over the library on every screen.
+    YomuFloatingSurface {
+        Box(Modifier.fillMaxSize()) {
+            BookDetailsScreen(
+                book = state.book,
+                bookLoaded = !state.loading,
+                toc = toc,
+                libraryBeside = libraryBeside,
+                resume = resume,
+                onBack = onBack,
+                onRead = onRead,
+                onEdit = onEdit,
+                onRemove = {
+                    viewModel.remove()
+                    onBack()
+                },
+                onSaveCover = viewModel::saveCoverToGallery,
+                onTocSortChange = viewModel::onTocSortChange,
+                onOpenChapter = onOpenChapter,
+                onSetChapterRead = viewModel::onSetChapterRead,
+                onEnterChapterSelection = viewModel::onEnterChapterSelection,
+                onStartChapterSelection = viewModel::onStartChapterSelection,
+                onToggleChapterSelection = viewModel::onToggleChapterSelection,
+                onToggleChapterBookmark = viewModel::onToggleChapterBookmark,
+                onExitChapterSelection = viewModel::onExitChapterSelection,
+                onSelectAllChapters = viewModel::onSelectAllChapters,
+                onDeselectAllChapters = viewModel::onDeselectAllChapters,
+                onMarkSelectedChapters = viewModel::onMarkSelectedChapters,
+                onMarkPreviousRead = viewModel::onMarkPreviousRead,
+                organize = state.organize,
+                onSetStatus = viewModel::onSetStatus,
+                onSetCollection = viewModel::onSetCollection,
+                onCreateCollection = viewModel::onCreateCollection,
+                onToggleVolume = viewModel::onToggleVolume,
+                onCollapseAllVolumes = viewModel::onCollapseAllVolumes,
+                onExpandAllVolumes = viewModel::onExpandAllVolumes,
+                calibreHighlights = annotationTransfer.calibreAvailable,
+                onAnnotationAction = onAnnotationAction,
+            )
+            AnnotationTransferHost(
+                state = annotationTransfer,
+                onAction = onAnnotationAction,
+                shares = viewModel.annotationShares,
+            )
+            AnimatedVisibility(
+                visible = notice != null,
+                enter = yomuChromeEnter(),
+                exit = yomuChromeExit(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .widthIn(max = 568.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+            ) {
+                // Keeps the last text while the notice slides away.
+                val text = remember { mutableStateOf("") }
+                notice?.let { text.value = it }
+                YomuNotice(text = text.value, tone = YomuNoticeTone.Floating, modifier = Modifier.fillMaxWidth())
+            }
         }
     }
 }

@@ -67,32 +67,37 @@ internal fun authorSurname(author: String): String {
 /** What an import stores when the book names no author (`ImportBooksUseCase`). */
 internal const val UNKNOWN_AUTHOR = "Unknown author"
 
-/** The books shown under one tab, already searched and sorted. */
-data class LibraryPage(val key: String, val books: List<LibraryBook>) {
-    val bookCount: Int get() = books.size
-}
+/** The books of one collection, sorted. */
+data class LibraryPage(val key: String, val books: List<LibraryBook>)
+
+/** Which page of the library is open: every book, the list of collections, or one collection. */
+data class LibraryPlace(
+    val collections: Boolean = false,
+    // The open collection's key ([LibraryTabKeys]), or null.
+    val shelf: String? = null,
+)
 
 data class LibraryUiState(
     val isLoading: Boolean = true,
-    // True size of the library (for the header count + empty state).
+    // True size of the library (for the empty state).
     val totalCount: Int = 0,
-    val continueReading: LibraryBook? = null,
-    // Books in progress for the pile: opened, not finished, most recent first (at most three).
-    val pile: List<LibraryBook> = emptyList(),
+    // Home: the book being read, the others in progress, and what hasn't been opened yet.
+    val current: LibraryBook? = null,
+    // "7 h left", once there is enough reading in the book to tell.
+    val currentTimeLeft: String? = null,
+    val reading: List<LibraryBook> = emptyList(),
+    val toRead: List<LibraryBook> = emptyList(),
     // Where each book in progress is, by book id ("Chapter VII"), when its contents are already indexed.
     val chapters: Map<String, String> = emptyMap(),
-    // The books on screen: the open tab's, or the search results while search is open.
-    val books: List<LibraryBook> = emptyList(),
+    val place: LibraryPlace = LibraryPlace(),
+    // Every collection that shows (All books first), and the books in each.
+    val tabs: List<LibraryTab> = emptyList(),
+    val pages: List<LibraryPage> = emptyList(),
     val sortMode: SortMode = SortMode.Recent,
     val viewMode: LibraryViewMode = LibraryViewMode.ComfortableGrid,
-    val portraitGridColumns: Int = LibraryPreferences.AUTO_COLUMNS,
-    val landscapeGridColumns: Int = LibraryPreferences.AUTO_COLUMNS,
     val searchActive: Boolean = false,
     val searchQuery: String = "",
-    // The tab narrowing the search, or null while it covers every book.
-    val searchShelf: LibraryTab? = null,
-    // The collections each search result is in, by book id ("Classics, Bedtime").
-    val collectionLabels: Map<String, String> = emptyMap(),
+    val results: List<LibraryBook> = emptyList(),
     // Newest first; shown while the search field is empty.
     val recentSearches: List<String> = emptyList(),
     val isImporting: Boolean = false,
@@ -104,17 +109,39 @@ data class LibraryUiState(
     val selectedIds: Set<String> = emptySet(),
     // Titles of every selected book, on screen or not (the remove dialog names them).
     val selectedTitles: List<String> = emptyList(),
-    val tabs: List<LibraryTab> = emptyList(),
-    val selectedTab: String = LibraryTabKeys.DEFAULT,
-    val pages: List<LibraryPage> = emptyList(),
-    // Every tab in order, shown or not, plus the hidden ones: the Library tabs sheet.
+    // Every collection in order, shown or not, plus the hidden ones: the Edit collections sheet.
     val allTabs: List<LibraryTab> = emptyList(),
     val hiddenTabs: Set<String> = emptySet(),
-    // The Organize sheet's view of the current selection.
+    // The Organize sheet: how many books it is open for (0 = closed) and how they are filed.
+    val organizing: Int = 0,
     val organize: Organize = Organize(StatusChoice.Auto, emptyList()),
 ) {
+    /** Few enough books that a page of them looks bare: an import tile keeps them company. */
+    val small: Boolean get() = !isLoading && totalCount in 1..5
+
+    /** The books of the page on screen. */
+    val books: List<LibraryBook> get() = page(place.shelf ?: LibraryTabKeys.DEFAULT)
+
+    fun page(key: String): List<LibraryBook> = pages.firstOrNull { it.key == key }?.books.orEmpty()
+
+    fun tab(key: String): LibraryTab? = tabs.firstOrNull { it.key == key }
+
     /** Whether every book on screen is selected (Select all then offers Deselect all). */
     val allSelected: Boolean get() = books.isNotEmpty() && books.all { it.id in selectedIds }
+}
+
+/**
+ * "7 h left" in a book that is [progress] (0..1) in after [seconds] of reading, at the pace so far.
+ * Null until there is enough of both to go by.
+ */
+internal fun timeLeftLabel(progress: Float, seconds: Long): String? {
+    if (progress < 0.02f || progress >= 0.995f || seconds < 15 * 60) return null
+    val minutes = (seconds * (1 - progress) / progress / 60).toLong()
+    return when {
+        minutes < 1 -> null
+        minutes < 60 -> "$minutes min left"
+        else -> "${(minutes + 30) / 60} h left"
+    }
 }
 
 // region Pure query logic
@@ -126,12 +153,9 @@ fun List<CatalogEntry>.matching(query: String): List<CatalogEntry> {
     }
 }
 
-/** Search results: every book matching [query], narrowed to the tab [shelfKey] when one is given. */
-fun List<CatalogEntry>.searchResults(query: String, shelfKey: String?): List<CatalogEntry> = matching(query).filter { shelfKey == null || it.belongsTo(shelfKey) }
-
 /**
  * The selection once the Organize sheet closes: books that organizing took off the screen (into a
- * collection from Default, out of a status tab) are dropped, so nothing unseen stays selected.
+ * another collection, out of a status one) are dropped, so nothing unseen stays selected.
  */
 internal fun selectionAfterOrganize(selected: Set<String>, shownBefore: Set<String>, shownNow: Set<String>): Set<String> = selected - (shownBefore - shownNow)
 

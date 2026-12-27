@@ -103,7 +103,7 @@ internal fun AboutScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(stack.sheet)
+            .background(stack.desk)
             .verticalScroll(rememberScrollState()),
     ) {
         // The hero lies on the desk; the list is a sheet over it that runs to the bottom edge.
@@ -147,7 +147,6 @@ internal fun AboutScreen(
             Modifier
                 .fillMaxWidth()
                 .background(stack.desk)
-                .background(stack.sheet, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .padding(horizontal = 24.dp)
                 .padding(top = 6.dp)
                 .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom))

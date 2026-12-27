@@ -80,7 +80,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Stack's buttons. [YomuButtonEmphasis.Primary] is the ink pill; [YomuButtonEmphasis.Secondary] the
- * sheet-coloured pill with a 1.5dp track border; [YomuButtonEmphasis.Ghost] an ink text button;
+ * raised pill; [YomuButtonEmphasis.Ghost] an ink text button;
  * [YomuButtonEmphasis.Danger] a danger text button and [YomuButtonEmphasis.DangerFilled] the danger
  * pill used for a dialog's destructive confirm. [size] picks the height: 56 standalone, 52 in rows,
  * 44 in dialogs.
@@ -98,7 +98,7 @@ fun YomuButton(
     val stack = YomuTheme.stack
     val (container, content) = when (emphasis) {
         YomuButtonEmphasis.Primary -> stack.ink to stack.onInk
-        YomuButtonEmphasis.Secondary -> stack.sheet to stack.ink
+        YomuButtonEmphasis.Secondary -> stack.raised to stack.ink
         YomuButtonEmphasis.Ghost -> Color.Transparent to stack.ink
         YomuButtonEmphasis.Danger -> Color.Transparent to stack.danger
         YomuButtonEmphasis.DangerFilled -> stack.danger to MaterialTheme.colorScheme.onError
@@ -112,7 +112,7 @@ fun YomuButton(
         enabled = enabled,
         container = container,
         pressColor = content,
-        border = if (emphasis == YomuButtonEmphasis.Secondary) stack.track else null,
+        border = null,
         height = height,
         horizontalPadding = if (isText) 12.dp else size.padding,
     ) {

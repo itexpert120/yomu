@@ -21,7 +21,7 @@ class YomuThemeTest {
     @Test
     fun everyTextTokenMeetsItsContrastOnSheetAndDesk() {
         for (stack in all) {
-            for (surface in listOf(stack.sheet, stack.desk)) {
+            for (surface in listOf(stack.sheet, stack.desk, stack.elevated)) {
                 assertTrue("ink on $surface", contrast(stack.ink, surface) >= 7.0)
                 assertTrue("body on $surface", contrast(stack.body, surface) >= 7.0)
                 assertTrue("muted on $surface", contrast(stack.muted, surface) >= 4.5)
@@ -35,8 +35,15 @@ class YomuThemeTest {
     @Test
     fun darkSurfacesStepUpWithElevation() {
         for (stack in listOf(StackColors.Dark, StackColors.Black)) {
-            val ladder = listOf(stack.desk, stack.sheet, stack.elevated, stack.raised, stack.lifted)
-            ladder.zipWithNext().forEach { (below, above) ->
+            // What sits directly on what: cards and floating sheets on the page, controls on either.
+            val steps = listOf(
+                stack.desk to stack.sheet,
+                stack.desk to stack.elevated,
+                stack.sheet to stack.raised,
+                stack.elevated to stack.raised,
+                stack.raised to stack.lifted,
+            )
+            steps.forEach { (below, above) ->
                 // Each layer visibly lighter than the one under it (shadows don't show in the dark).
                 assertTrue("$above over $below", contrast(above, below) >= 1.12)
             }
@@ -46,8 +53,8 @@ class YomuThemeTest {
             }
             assertEquals(stack.elevated, stack.floating().sheet)
         }
-        // Light floats on shadows and the dim: a floating surface is the sheet itself.
-        assertTrue(StackColors.Light.floating() === StackColors.Light)
+        // Light floats on shadows and the dim: a floating surface is as white as the page.
+        assertEquals(StackColors.Light.desk, StackColors.Light.floating().sheet)
         assertTrue(StackColors.Light.lifted.luminance() >= StackColors.Light.raised.luminance())
     }
 

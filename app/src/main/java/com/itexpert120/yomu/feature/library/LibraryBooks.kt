@@ -15,21 +15,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +50,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,8 +58,11 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import com.itexpert120.yomu.core.designsystem.InstrumentSansCondensed
+import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBookCoverAspectRatio
+import com.itexpert120.yomu.core.designsystem.YomuIconButton
+import com.itexpert120.yomu.core.designsystem.YomuMenu
+import com.itexpert120.yomu.core.designsystem.YomuMenuItem
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -65,37 +76,127 @@ import java.io.File
  * at its corner; a selected cover settles a little smaller and its mark fills with ink.
  */
 
-/** Stack's grid cell: the cover as an object (one static shadow), title, and a one-word status. */
+/** What a book in the library can be asked to do, besides opening. */
+@Immutable
+class LibraryBookActions(
+    val onOpen: (LibraryBook) -> Unit,
+    val onOrganize: (LibraryBook) -> Unit,
+    val onMarkFinished: (LibraryBook, Boolean) -> Unit,
+    val onRemove: (LibraryBook) -> Unit,
+    val onToggleSelect: (LibraryBook) -> Unit,
+)
+
+/**
+ * A book in the grid: its cover, and under it where it stands and its menu. Holding the cover opens
+ * the same menu. While [selecting] a tap picks it instead. [small] is the denser grid, without the
+ * menu button (holding still opens the menu).
+ */
 @Composable
-fun GridBookCard(
+fun BookCell(
     book: LibraryBook,
-    onClick: () -> Unit,
-    onLongPress: () -> Unit,
+    actions: LibraryBookActions,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     selecting: Boolean = false,
+    small: Boolean = false,
 ) {
-    Column(
-        modifier = modifier
-            .yomuPressable(onClick = onClick, onLongClick = onLongPress)
-            .semantics { this.selected = selected },
-    ) {
-        SelectableCover(book = book, selected = selected, selecting = selecting, modifier = Modifier.fillMaxWidth())
-        Text(
-            text = book.title,
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = YomuTheme.space.xs),
+    var menu by remember { mutableStateOf(false) }
+    Column(modifier) {
+        SelectableCover(
+            book = book,
+            selected = selected,
+            selecting = selecting,
+            modifier = Modifier
+                .fillMaxWidth()
+                .yomuPressable(
+                    onClick = { if (selecting) actions.onToggleSelect(book) else actions.onOpen(book) },
+                    onLongClick = { if (selecting) actions.onToggleSelect(book) else menu = true },
+                    shape = YomuShapeTokens.cover,
+                )
+                .semantics(mergeDescendants = true) {
+                    contentDescription = book.title
+                    stateDescription = book.statusLabel
+                    this.selected = selected
+                },
         )
-        Text(
-            text = book.statusLabel,
-            color = YomuTheme.stack.muted,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            modifier = Modifier.padding(top = 1.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth().height(if (small) 34.dp else 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = book.statusLabel,
+                color = YomuTheme.stack.muted,
+                style = StackType.Value,
+                maxLines = 1,
+                modifier = Modifier.weight(1f).clearAndSetSemantics { },
+            )
+            if (small) {
+                BookMenu(book, menu, { menu = false }, actions)
+            } else {
+                BookMenuButton(book, menu, { menu = it }, actions, enabled = !selecting, modifier = Modifier.offset(x = 12.dp))
+            }
+        }
+    }
+}
+
+/** A cover's place with a + on it: while there are only a few books, the way to more sits among them. */
+@Composable
+internal fun ImportCell(onImport: () -> Unit, modifier: Modifier = Modifier) {
+    val stack = YomuTheme.stack
+    Column(modifier.yomuPressable(onClick = onImport, shape = YomuShapeTokens.cover)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(YomuBookCoverAspectRatio)
+                .background(stack.raised, YomuShapeTokens.cover),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(StackIcons.Add, contentDescription = null, tint = stack.muted, modifier = Modifier.size(28.dp))
+        }
+        Text("Import books", style = StackType.Value, color = stack.muted, maxLines = 1, modifier = Modifier.padding(top = 15.dp))
+    }
+}
+
+/** The dots by a book, and the menu they open. */
+@Composable
+private fun BookMenuButton(
+    book: LibraryBook,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    actions: LibraryBookActions,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier) {
+        if (enabled) {
+            YomuIconButton(
+                icon = StackIcons.MoreHoriz,
+                contentDescription = "More for ${book.title}",
+                onClick = { onExpandedChange(true) },
+                tint = YomuTheme.stack.muted,
+            )
+        } else {
+            Spacer(Modifier.size(48.dp))
+        }
+        BookMenu(book, expanded, { onExpandedChange(false) }, actions)
+    }
+}
+
+@Composable
+private fun BookMenu(book: LibraryBook, expanded: Boolean, onDismiss: () -> Unit, actions: LibraryBookActions) {
+    fun act(action: () -> Unit) {
+        onDismiss()
+        action()
+    }
+    YomuMenu(expanded = expanded, onDismiss = onDismiss) {
+        val finished = book.progress >= 0.995f
+        YomuMenuItem("Details", onClick = { act { actions.onOpen(book) } })
+        YomuMenuItem("Add to collection", onClick = { act { actions.onOrganize(book) } })
+        YomuMenuItem(
+            if (finished) "Mark as not read" else "Mark as finished",
+            onClick = { act { actions.onMarkFinished(book, !finished) } },
         )
+        YomuMenuItem("Remove", danger = true, onClick = { act { actions.onRemove(book) } })
     }
 }
 
@@ -107,95 +208,30 @@ internal val LibraryBook.statusLabel: String
         else -> "${(progress * 100).toInt().coerceIn(1, 99)}%"
     }
 
-private val LibraryBook.inProgress: Boolean get() = progress > 0f && progress < 0.995f
-
-/** Compact: more, smaller covers, each with just its progress underneath. */
-@Composable
-fun CompactGridBookCard(
-    book: LibraryBook,
-    onClick: () -> Unit,
-    onLongPress: () -> Unit,
-    modifier: Modifier = Modifier,
-    selected: Boolean = false,
-    selecting: Boolean = false,
-) {
-    Column(
-        modifier = modifier
-            .yomuPressable(onClick = onClick, onLongClick = onLongPress)
-            .semantics(mergeDescendants = true) {
-                contentDescription = book.title
-                this.selected = selected
-            },
-    ) {
-        SelectableCover(book = book, selected = selected, selecting = selecting, modifier = Modifier.fillMaxWidth())
-        Text(
-            text = book.statusLabel,
-            color = YomuTheme.stack.muted,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            modifier = Modifier.padding(top = 5.dp),
-        )
-    }
-}
-
-/** Covers only: nothing but the books; the title and status stay available to accessibility. */
-@Composable
-fun CoverOnlyGridBookCard(
-    book: LibraryBook,
-    onClick: () -> Unit,
-    onLongPress: () -> Unit,
-    modifier: Modifier = Modifier,
-    selected: Boolean = false,
-    selecting: Boolean = false,
-) {
-    SelectableCover(
-        book = book,
-        selected = selected,
-        selecting = selecting,
-        modifier = modifier
-            .yomuPressable(onClick = onClick, onLongClick = onLongPress)
-            .clearAndSetSemantics {
-                contentDescription = "${book.title}, ${book.statusLabel.lowercase()}"
-                this.selected = selected
-            },
-    )
-}
-
-/**
- * The list row: a 44×66 thumbnail, title, caption, and how far in on the right. [title] may carry
- * emphasis (search matches); [caption] defaults to the author.
- */
+/** A book as a row: cover, title, author, where it stands, and its menu. Search bolds what matched in [title]. */
 @Composable
 fun BookListRow(
     book: LibraryBook,
-    onClick: () -> Unit,
-    onLongPress: () -> Unit,
+    actions: LibraryBookActions,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     selecting: Boolean = false,
     title: AnnotatedString = AnnotatedString(book.title),
-    titleWeight: FontWeight = FontWeight.SemiBold,
-    caption: String = book.author,
-    showProgress: Boolean = true,
-    divider: Boolean = true,
 ) {
     val stack = YomuTheme.stack
-    val container = rememberRowContainer(selected)
+    var menu by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .yomuPressable(onClick = onClick, onLongClick = onLongPress, shape = RoundedCornerShape(16.dp))
-            .semantics { this.selected = selected }
-            .clip(RoundedCornerShape(16.dp))
-            .drawBehind {
-                drawRect(container.value)
-                if (divider) {
-                    val rule = 1.dp.toPx()
-                    drawRect(stack.rule, topLeft = Offset(0f, size.height - rule), size = size.copy(height = rule))
-                }
-            }
-            .padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .heightIn(min = 96.dp)
+            .yomuPressable(
+                onClick = { if (selecting) actions.onToggleSelect(book) else actions.onOpen(book) },
+                onLongClick = { if (selecting) actions.onToggleSelect(book) else menu = true },
+                shape = RoundedCornerShape(16.dp),
+                pressOutset = 8.dp,
+            )
+            .semantics { this.selected = selected },
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SelectableCover(
@@ -203,38 +239,14 @@ fun BookListRow(
             selected = selected,
             selecting = selecting,
             thumbnail = true,
-            modifier = Modifier.size(width = 44.dp, height = 66.dp),
+            modifier = Modifier.width(52.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                color = stack.ink,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = titleWeight),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (caption.isNotBlank()) {
-                Text(
-                    text = caption,
-                    color = stack.muted,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
+            Text(text = title, color = stack.ink, style = StackType.Row, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = book.author, color = stack.muted, style = StackType.Value, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = book.statusLabel, color = stack.muted, style = StackType.Value, maxLines = 1)
         }
-        if (showProgress) {
-            if (book.inProgress) {
-                Text(
-                    text = book.statusLabel,
-                    color = stack.ink,
-                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = InstrumentSansCondensed),
-                )
-            } else {
-                Text(text = book.statusLabel, color = stack.muted, style = MaterialTheme.typography.bodySmall)
-            }
-        }
+        BookMenuButton(book, menu, { menu = it }, actions, enabled = !selecting, modifier = Modifier.offset(x = 12.dp))
     }
 }
 
@@ -295,7 +307,7 @@ private fun BoxScope.SelectionMark(selecting: Boolean, selected: Boolean, small:
                 .size(size)
                 .clip(CircleShape)
                 .drawBehind { drawRect(fill) }
-                .border(1.5.dp, if (selected) stack.sheet else Color.White, CircleShape),
+                .border(1.5.dp, if (selected) stack.desk else Color.White, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -384,13 +396,5 @@ private fun rememberCoverScale(selected: Boolean): State<Float> = animateFloatAs
     label = "coverScale",
 )
 
-/** A selected list row sits on the raised surface. */
-@Composable
-private fun rememberRowContainer(selected: Boolean): State<Color> = animateColorAsState(
-    targetValue = if (selected) YomuTheme.stack.raised else Color.Transparent,
-    animationSpec = if (yomuAnimationsEnabled()) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
-    label = "rowContainer",
-)
-
-/** The width every library cover decodes at: the largest a cover is drawn (the tablet pile). */
-private val CoverDecodeWidth = 180.dp
+/** The width every library cover decodes at: the largest a cover is drawn (Home's, on a tablet). */
+private val CoverDecodeWidth = 200.dp

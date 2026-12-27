@@ -25,18 +25,18 @@ import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.R
 
 /**
- * Stack, Open Reader's design system: a grey desk, white sheets that slide up and stack, ink text,
+ * Open Reader's colours: a plain page, quiet cards on it, sheets that float over it, ink text and
  * real covers. Colour comes from covers and reading themes only — there is no app accent. These
  * tokens are mapped onto Material's colour roles ([toColorScheme]) so every component follows;
  * [YomuTheme.stack] exposes them by their Stack names for code written against the spec.
  */
 @Immutable
 data class StackColors(
-    /** The screen background everything sits on. */
+    /** The page: every screen's background. */
     val desk: Color,
-    /** Sheets, cards and bars. */
+    /** A card on the page. Inside a floating surface it is that surface ([floating]). */
     val sheet: Color,
-    /** Rows, insets and fields inside a sheet. */
+    /** Controls: round buttons, fields, pills and tracks. */
     val raised: Color,
     /** Primary text and the primary action. */
     val ink: Color,
@@ -54,9 +54,8 @@ data class StackColors(
     val danger: Color,
     val isDark: Boolean,
     /**
-     * Surfaces that float over the page under a dim: bottom/side sheets, dialogs. Light leaves it
-     * the sheet (shadows and the dim do the work); in the dark, where shadows don't show, it is a
-     * step above the sheet, as a higher surface is lighter. Inside one, [floating] maps it to `sheet`.
+     * Surfaces that float over the page: bottom and side sheets, dialogs, the book panel. White on
+     * light; a step above the page in the dark. Inside one, [floating] maps it to `sheet`.
      */
     val elevated: Color,
     /**
@@ -66,65 +65,60 @@ data class StackColors(
      */
     val lifted: Color,
 ) {
-    /** Pure black: sheets sit close to the black desk, so they get a hairline edge. */
+    /** Pure black: floating surfaces sit close to the black page, so they get a hairline edge. */
     val flat: Boolean get() = isDark && desk == Color(0xFF000000)
 
-    /** A menu over a sheet: white with a shadow on light; in the dark, raised (with a hairline). */
-    val menu: Color get() = if (isDark) raised else sheet
+    /** A popup menu: white with a shadow on light; in the dark, raised (with a hairline). */
+    val menu: Color get() = if (isDark) raised else elevated
 
     /** These colours as seen inside a floating surface: its body ([elevated]) is the sheet. */
     fun floating(): StackColors = if (elevated == sheet) this else copy(sheet = elevated)
 
     companion object {
         val Light = StackColors(
-            desk = Color(0xFFE9EDF0),
-            sheet = Color(0xFFFFFFFF),
-            raised = Color(0xFFF1F4F6),
-            ink = Color(0xFF16191C),
+            desk = Color(0xFFFFFFFF),
+            sheet = Color(0xFFF4F6F7),
+            raised = Color(0xFFEEF1F3),
+            ink = Color(0xFF1F2326),
             onInk = Color(0xFFFFFFFF),
-            body = Color(0xFF2E3439),
-            muted = Color(0xFF5B636B),
+            body = Color(0xFF363C41),
+            muted = Color(0xFF59626A),
             faint = Color(0xFF636C74),
-            rule = Color(0xFFEDF0F2),
-            track = Color(0xFFD6DCE0),
+            rule = Color(0xFFE7EBED),
+            track = Color(0xFFD3D9DD),
             danger = Color(0xFFB3261E),
             isDark = false,
             elevated = Color(0xFFFFFFFF),
             lifted = Color(0xFFFFFFFF),
         )
 
-        // Dark: elevation is lightness. Each surface sits a clear step above the one below it —
-        // desk → sheet → elevated (floating) → raised (rows, fields, tracks) → lifted (chips on a
-        // track) — so cards, sheets and controls read as layers without shadows.
+        // Dark: elevation is lightness, as shadows don't show. A card or a floating sheet sits a step
+        // above the page, controls (raised) above both, and a chosen chip (lifted) above its track.
         val Dark = StackColors(
-            desk = Color(0xFF0E1114),
-            sheet = Color(0xFF1B1F23),
-            raised = Color(0xFF2F353B),
-            ink = Color(0xFFEEF1F3),
-            onInk = Color(0xFF0E1114),
-            body = Color(0xFFC9CFD4),
-            muted = Color(0xFF9AA3AB),
-            faint = Color(0xFF8C959D),
-            rule = Color(0xFF2E3439),
+            desk = Color(0xFF121517),
+            sheet = Color(0xFF1D2225),
+            raised = Color(0xFF2D3338),
+            ink = Color(0xFFE2E5E7),
+            onInk = Color(0xFF15181B),
+            body = Color(0xFFCBD0D4),
+            muted = Color(0xFFA3ABB2),
+            faint = Color(0xFF949DA4),
+            rule = Color(0xFF2A3034),
             track = Color(0xFF454C53),
-            danger = Color(0xFFF2B8B5),
+            danger = Color(0xFFFF9F92),
             isDark = true,
-            elevated = Color(0xFF252A2F),
-            lifted = Color(0xFF3B4248),
+            elevated = Color(0xFF22272B),
+            lifted = Color(0xFF4A5259),
         )
 
-        // Pure black: the desk (behind everything) is #000 so an OLED panel is off there. Sheets and
-        // cards sit a visible step above it (with a hairline at their edge), floating sheets and
-        // dialogs a step above those, and raised controls (chips, fields, tracks) clearly above all.
+        // Pure black: the page is #000 so an OLED panel is off there; everything else keeps Dark's steps.
         val Black = Dark.copy(
             desk = Color(0xFF000000),
-            sheet = Color(0xFF111316),
-            raised = Color(0xFF272B30),
+            sheet = Color(0xFF121415),
+            raised = Color(0xFF262A2E),
             onInk = Color(0xFF000000),
-            rule = Color(0xFF2C3136),
-            track = Color(0xFF41474E),
-            elevated = Color(0xFF1C2024),
-            lifted = Color(0xFF33383E),
+            rule = Color(0xFF24292C),
+            elevated = Color(0xFF16191B),
         )
 
         internal fun forMode(mode: YomuThemeMode): StackColors = when (mode) {
@@ -210,6 +204,12 @@ object StackType {
     val Title = style(26f, 28f, 600, (-0.6 / 26).em)
     val Heading = style(15f, 20f, 600)
     val Body = style(15f, 21f, 400)
+
+    /** The name of a row that opens something (a book, a collection, a chapter). */
+    val Row = style(17f, 24f, 500)
+
+    /** A heading over part of a page, and a book's title beside its cover. */
+    val Section = style(20f, 26f, 600, (-0.3 / 20).em)
     val BodySmall = style(14.5f, 21f, 400)
     val Label = style(13f, 17f, 600)
     val Caption = style(12f, 16f, 400)
@@ -238,12 +238,12 @@ object StackType {
 }
 
 /**
- * Stack's one static cover shadow (0 1 2 and 0 14 28 −12): covers sit on the page like objects.
- * Apply before the cover's clip. Nothing in Stack animates elevation.
+ * The one cover shadow: a hairline that keeps a pale cover off a white page, and a short soft drop.
+ * Apply before the cover's clip. Nothing animates elevation.
  */
 fun Modifier.stackCoverShadow(shape: Shape = RoundedCornerShape(4.dp)): Modifier = this
-    .dropShadow(shape, Shadow(radius = 28.dp, spread = (-12).dp, offset = DpOffset(0.dp, 14.dp), color = Color.Black.copy(alpha = 0.42f)))
-    .dropShadow(shape, Shadow(radius = 2.dp, offset = DpOffset(0.dp, 1.dp), color = Color.Black.copy(alpha = 0.2f)))
+    .dropShadow(shape, Shadow(radius = 14.dp, spread = (-5).dp, offset = DpOffset(0.dp, 6.dp), color = Color.Black.copy(alpha = 0.32f)))
+    .dropShadow(shape, Shadow(radius = 1.dp, spread = 0.5.dp, offset = DpOffset.Zero, color = Color.Black.copy(alpha = 0.12f)))
 
 internal val StackTypography: Typography = Typography(
     displayLarge = StackType.Figure,

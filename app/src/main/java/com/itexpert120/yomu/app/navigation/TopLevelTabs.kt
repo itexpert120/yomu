@@ -60,13 +60,12 @@ private class TabSlot(shown: Boolean) {
 }
 
 /**
- * The three top-level destinations (Library, Statistics, Settings) as one host that keeps every
- * tab it has shown composed, so switching back never rebuilds a page: the library keeps its pile,
- * scroll and covers (nothing reloads or blinks), and Statistics and Settings come back as left.
- * Statistics and Settings are also composed ahead, hidden, once the library has had a moment to
- * settle, so even the first switch has no page to build. Only the selected tab (and one moving
- * out) is laid out and drawn; a hidden tab's lifecycle sits at STARTED (it stays current, and its
- * back handlers are off), the selected one's follows the library's.
+ * The top-level destinations as one host that keeps every tab it has shown composed, so switching
+ * back never rebuilds a page: each keeps its scroll and covers (nothing reloads or blinks). The
+ * [ahead] tabs are also composed ahead, hidden, once Home has had a moment to settle, so even the
+ * first switch has no page to build. Only the selected tab (and one moving out) is laid out and
+ * drawn; a hidden tab's lifecycle sits at STARTED (it stays current, and its back handlers are
+ * off), the selected one's follows the host's.
  *
  * Switching is Stack's top-level move (motion spec): the content slides 24dp and fades through —
  * the outgoing tab fades out on the fast effects spring while sliding 24dp away, and the incoming
@@ -75,8 +74,8 @@ private class TabSlot(shown: Boolean) {
  * of it is graphicsLayer alpha and translation: no layout, no recomposition per frame. A new tap
  * mid-switch retargets from wherever things are.
  *
- * Back from Statistics or Settings is Stack's one back slide: the tab follows the finger sideways
- * over the library underneath, then completes on the spatial spring (or springs back); a back key
+ * Back from any other tab is Stack's one back slide: the tab follows the finger sideways
+ * over Home underneath, then completes on the spatial spring (or springs back); a back key
  * plays the same commit from rest.
  */
 @Composable
@@ -84,20 +83,21 @@ internal fun TopLevelTabs(
     selected: YomuTopLevelDestination,
     onSelectedChange: (YomuTopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
+    ahead: List<YomuTopLevelDestination> = PrewarmOrder,
     content: @Composable (YomuTopLevelDestination) -> Unit,
 ) {
     val slots = remember { YomuTopLevelDestination.entries.associateWith { TabSlot(shown = it == selected) } }
-    // Tabs composed so far, in first-shown order; the library always first, so a tab moving away
+    // Tabs composed so far, in first-shown order; Home always first, so a tab moving away
     // over it in a back gesture is drawn above it.
     val composed = remember {
-        mutableStateListOf(YomuTopLevelDestination.Library).apply { if (selected != YomuTopLevelDestination.Library) add(selected) }
+        mutableStateListOf(YomuTopLevelDestination.Home).apply { if (selected != YomuTopLevelDestination.Home) add(selected) }
     }
     if (selected !in composed) composed += selected
 
-    // Compose the other tabs ahead, one at a time, once the library has settled.
+    // Compose the other tabs ahead, one at a time, once Home has settled.
     LaunchedEffect(Unit) {
         delay(PrewarmStartMillis)
-        for (tab in PrewarmOrder) {
+        for (tab in ahead) {
             delay(PrewarmDelayMillis)
             if (tab !in composed) composed += tab
         }
@@ -119,15 +119,15 @@ internal fun TopLevelTabs(
         switchTabs(scope, slots, from, selected, animate, forward, travelPx, scheme)
     }
 
-    // Back from Statistics or Settings: the tab slides away over the library with the finger.
+    // Back from any other tab: it slides away over Home with the finger.
     val spatial = rememberSettlingSpatialSpring()
-    PredictiveBackHandler(enabled = selected != YomuTopLevelDestination.Library) { events ->
+    PredictiveBackHandler(enabled = selected != YomuTopLevelDestination.Home) { events ->
         val from = selected
-        val library = slots.getValue(YomuTopLevelDestination.Library)
+        val home = slots.getValue(YomuTopLevelDestination.Home)
         val leaving = slots.getValue(from)
-        library.placed = true
-        library.alpha.snapTo(1f)
-        library.shift.snapTo(0f)
+        home.placed = true
+        home.alpha.snapTo(1f)
+        home.shift.snapTo(0f)
         var width = 0f
         // Always toward the end edge, whichever edge the finger pulled from.
         val direction = if (rtl) -1f else 1f
@@ -138,8 +138,8 @@ internal fun TopLevelTabs(
             }
             width = leaving.width
             if (animate) leaving.shift.animateTo(width * direction, spatial)
-            shownTab = YomuTopLevelDestination.Library
-            onSelectedChange(YomuTopLevelDestination.Library)
+            shownTab = YomuTopLevelDestination.Home
+            onSelectedChange(YomuTopLevelDestination.Home)
             leaving.placed = false
             leaving.alpha.snapTo(0f)
             leaving.shift.snapTo(0f)
@@ -147,8 +147,8 @@ internal fun TopLevelTabs(
             scope.launch {
                 leaving.shift.animateTo(0f, spatial)
                 if (shownTab == from) {
-                    library.placed = false
-                    library.alpha.snapTo(0f)
+                    home.placed = false
+                    home.alpha.snapTo(0f)
                 }
             }
             throw e
@@ -182,7 +182,7 @@ internal fun TopLevelTabs(
                                     alpha = slot.alpha.value
                                     translationX = slot.shift.value
                                 }
-                                // A tab sliding over the library is one opaque sheet of desk.
+                                // A tab sliding over Home is one opaque sheet of desk.
                                 .drawBehind { if (slot.shift.value != 0f) drawRect(desk) }
                                 .then(if (tab == selected) Modifier else Modifier.clearAndSetSemantics { }),
                         ) { content(tab) }
@@ -256,7 +256,7 @@ private class TabLifecycleOwner : LifecycleOwner {
     }
 }
 
-/** The tabs composed ahead, hidden, after the library has settled, and how long apart. */
-private val PrewarmOrder = listOf(YomuTopLevelDestination.Statistics, YomuTopLevelDestination.Settings)
+/** The tabs composed ahead, hidden, after Home has settled, and how long apart. */
+private val PrewarmOrder = listOf(YomuTopLevelDestination.Library, YomuTopLevelDestination.Statistics)
 private const val PrewarmStartMillis = 1000L
-private const val PrewarmDelayMillis = 1200L
+private const val PrewarmDelayMillis = 800L

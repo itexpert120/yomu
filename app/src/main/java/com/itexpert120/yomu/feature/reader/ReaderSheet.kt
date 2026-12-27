@@ -62,6 +62,7 @@ import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.designsystem.yomuContentSwap
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
+import com.itexpert120.yomu.core.designsystem.yomuSheetHeight
 import com.itexpert120.yomu.core.model.CustomReaderTheme
 import com.itexpert120.yomu.core.model.ReaderSettings
 
@@ -134,7 +135,7 @@ internal fun ReaderControlsSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .readerSheetHeight(fraction = 0.75f, fill = false),
+            .yomuSheetHeight(fraction = 0.75f, fill = false),
     ) {
         YomuSheetHeader(
             title = page.title,

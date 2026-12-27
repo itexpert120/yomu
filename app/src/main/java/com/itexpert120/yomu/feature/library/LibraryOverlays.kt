@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itexpert120.yomu.app.navigation.LocalYomuNavigationBarShown
 import com.itexpert120.yomu.core.designsystem.YomuDialog
 import com.itexpert120.yomu.core.designsystem.YomuNotice
 import com.itexpert120.yomu.core.designsystem.YomuNoticeTone
@@ -64,11 +65,7 @@ private fun List<String>.naturalList(): String = when {
     else -> take(2).joinToString(", ") + " and ${size - 2} more"
 }
 
-/**
- * Import progress and results as a floating ink notice; while importing it carries a thin running
- * line along its bottom edge. It sits above the selection toolbar when that is showing
- * ([aboveBottomChrome]) instead of overlapping it.
- */
+/** Import progress and results, as the app's notice capsule at the bottom, above the selection bar. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ImportNotice(
@@ -78,58 +75,37 @@ internal fun ImportNotice(
     canRetry: Boolean,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    horizontalMargin: Dp = YomuTheme.space.md,
-    aboveBottomChrome: Boolean = false,
+    aboveSelectionBar: Boolean = false,
 ) {
-    val navBottom =
+    // Over the navigation bar the page already ends above the gesture area.
+    val navBottom = if (LocalYomuNavigationBarShown.current) {
+        0.dp
+    } else {
         WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    }
     val text = when {
-        importing && importingCount > 1 -> "Importing $importingCount books…"
-        importing -> "Importing…"
+        importing && importingCount > 1 -> "Importing $importingCount books"
+        importing -> "Importing"
         else -> notice
     }
     // Keep the last message on screen while the notice animates out.
     val lastText = remember { arrayOf("") }
     if (text != null) lastText[0] = text
-    val stackOffset = if (aboveBottomChrome) SelectionToolbarClearance else 0.dp
     val failed = !importing && canRetry
 
-    AnimatedVisibility(
-        visible = text != null,
-        enter = yomuChromeEnter(),
-        exit = yomuChromeExit(),
-        modifier = modifier,
-    ) {
-        val shape = RoundedCornerShape(16.dp)
-        Box(
+    AnimatedVisibility(visible = text != null, enter = yomuChromeEnter(), exit = yomuChromeExit(), modifier = modifier) {
+        YomuNotice(
+            text = text ?: lastText[0],
+            tone = YomuNoticeTone.Floating,
+            icon = if (failed) StackIcons.Error else null,
+            loading = importing,
+            actionLabel = if (failed) "Retry" else null,
+            onAction = onRetry,
             modifier = Modifier
-                .padding(horizontal = horizontalMargin)
-                .padding(bottom = navBottom + YomuTheme.space.md + stackOffset)
-                .widthIn(max = ImportNoticeMaxWidth)
+                .padding(horizontal = YomuTheme.space.md)
+                .padding(bottom = navBottom + YomuTheme.space.md + if (aboveSelectionBar) SelectionBarHeight else 0.dp)
                 .fillMaxWidth()
                 .semantics { liveRegion = if (failed) LiveRegionMode.Assertive else LiveRegionMode.Polite },
-        ) {
-            YomuNotice(
-                text = text ?: lastText[0],
-                tone = YomuNoticeTone.Floating,
-                icon = if (failed) StackIcons.Error else null,
-                modifier = Modifier.fillMaxWidth(),
-                actionLabel = if (failed) "Retry" else null,
-                onAction = onRetry,
-            )
-            if (importing) {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .padding(horizontal = 8.dp)
-                        .height(2.dp),
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                    trackColor = Color.Transparent,
-                    gapSize = 0.dp,
-                )
-            }
-        }
+        )
     }
 }

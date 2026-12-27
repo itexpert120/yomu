@@ -96,6 +96,8 @@ import com.itexpert120.yomu.core.designsystem.YomuButton
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
 import com.itexpert120.yomu.core.designsystem.YomuDialog
 import com.itexpert120.yomu.core.designsystem.YomuEmptyState
+import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelMargin
+import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelWidth
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -104,6 +106,8 @@ import com.itexpert120.yomu.core.designsystem.yomuChromeEnter
 import com.itexpert120.yomu.core.designsystem.yomuChromeExit
 import com.itexpert120.yomu.core.designsystem.yomuFadeThroughEnter
 import com.itexpert120.yomu.core.designsystem.yomuFadeThroughExit
+import com.itexpert120.yomu.core.designsystem.yomuFloatingPanel
+import com.itexpert120.yomu.core.designsystem.yomuFloatingPanelInsets
 import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
 import com.itexpert120.yomu.core.model.ManualStatus
 import com.itexpert120.yomu.core.model.ShelfStatus
@@ -127,8 +131,6 @@ private val WideSheetTopGap = 24.dp
 /** Width from which the book is a pane beside the library (spec: medium and up, landscape). */
 private val PaneMinWindowWidth = 600.dp
 
-/** Expanded and up: the book pane is 400 wide (spec), half the window on medium. */
-private val ExpandedPaneWidth = 400.dp
 private val ExpandedMinWindowWidth = 840.dp
 
 /** Room kept clear at the end of a list for the selection toolbar. */
@@ -138,10 +140,10 @@ private val FloatingActionClearance = 96.dp
 private val DismissDistance = 140.dp
 private const val DismissVelocityDp = 1100f
 
-/** The book pane's width beside the library: half the window on medium, 400dp from expanded. */
+/** The book panel's width beside the library: 392dp from expanded, half the window (with its margin) on medium. */
 fun bookPaneWidth(windowWidth: Dp): Dp = when {
-    windowWidth >= ExpandedMinWindowWidth -> ExpandedPaneWidth
-    else -> windowWidth / 2
+    windowWidth >= ExpandedMinWindowWidth -> YomuFloatingPanelWidth
+    else -> windowWidth / 2 - YomuFloatingPanelMargin
 }
 
 /**
@@ -246,7 +248,7 @@ fun BookDetailsScreen(
                 onDismiss = onBack,
                 resume = resume,
             ) {
-                SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp, closeIcon = StackIcons.KeyboardArrowDown)
+                SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp, closeIcon = StackIcons.Close)
             }
 
             libraryBeside -> {
@@ -255,16 +257,14 @@ fun BookDetailsScreen(
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
+                        .yomuFloatingPanelInsets()
                         .width(bookPaneWidth(windowWidth))
                         .fillMaxHeight()
-                        .padding(top = statusTop)
-                        .bookPaneEdge()
-                        .clip(RoundedCornerShape(topStart = SheetCorner))
-                        .background(MaterialTheme.colorScheme.surface)
+                        .yomuFloatingPanel(YomuTheme.stack)
                         // The pane swallows taps so they never reach the close area beneath it.
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
                 ) {
-                    SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 28.dp, closeIcon = StackIcons.Close)
+                    SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp, closeIcon = StackIcons.Close)
                 }
             }
 
@@ -293,7 +293,7 @@ fun BookDetailsScreen(
             exit = yomuChromeExit(),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .then(if (wide && libraryBeside) Modifier.width(bookPaneWidth(maxWidth)) else Modifier.fillMaxWidth()),
+                .then(if (wide && libraryBeside) Modifier.yomuFloatingPanelInsets().width(bookPaneWidth(maxWidth)) else Modifier.fillMaxWidth()),
         ) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                 ChapterSelectionToolbar(

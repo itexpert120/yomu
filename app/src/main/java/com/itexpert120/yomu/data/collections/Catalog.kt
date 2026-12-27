@@ -9,9 +9,9 @@ import com.itexpert120.yomu.core.model.shelfStatus
 
 /** One book in the library with the ids of the collections it is in. */
 data class CatalogEntry(val book: Book, val collectionIds: Set<String>) {
-    /** Whether this book is listed under the library tab [key]: Default (in no collection), its shelf status, or a collection it is in. */
+    /** Whether this book is listed under the library tab [key]: All books, its shelf status, or a collection it is in. */
     fun belongsTo(key: String): Boolean {
-        if (key == LibraryTabKeys.DEFAULT) return collectionIds.isEmpty()
+        if (key == LibraryTabKeys.DEFAULT) return true
         LibraryTabKeys.status(key)?.let { return book.shelfStatus == it }
         return LibraryTabKeys.collectionId(key)?.let { it in collectionIds } ?: false
     }
@@ -23,8 +23,8 @@ data class CatalogEntry(val book: Book, val collectionIds: Set<String>) {
  * projection are computed one way.
  */
 class Catalog(entries: List<CatalogEntry>, val collections: List<BookCollection>) {
-    // A synced membership can arrive before its collection does. Until then the book counts as
-    // uncategorised, or it would be on no tab at all.
+    // A synced membership can arrive before its collection does. Until then that
+    // membership is left out.
     val entries: List<CatalogEntry> = collections.mapTo(HashSet()) { it.id }.let { known ->
         entries.map { if (known.containsAll(it.collectionIds)) it else it.copy(collectionIds = it.collectionIds intersect known) }
     }
@@ -76,7 +76,7 @@ class Catalog(entries: List<CatalogEntry>, val collections: List<BookCollection>
      */
     private fun allTabs(order: List<String>): List<LibraryTab> {
         fun count(key: String) = entries.count { it.belongsTo(key) }
-        val defaults = StatusTabs.map { (key, status) -> LibraryTab(key, status?.label ?: "Default", count(key), status = status) } +
+        val defaults = StatusTabs.map { (key, status) -> LibraryTab(key, status?.label ?: "All books", count(key), status = status) } +
             collections.map { c ->
                 val key = LibraryTabKeys.collection(c.id)
                 LibraryTab(key, c.name, count(key), isCollection = true)

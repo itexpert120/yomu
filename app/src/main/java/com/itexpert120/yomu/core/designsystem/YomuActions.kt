@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -85,13 +86,13 @@ fun YomuNavigationBar(
     content: @Composable () -> Unit,
 ) {
     val stackRule = YomuTheme.stack.rule
-    // Stack bar A: a white sheet with a top rule; no tonal container.
+    // The page's own colour under a hairline; no tonal container.
     ShortNavigationBar(
         windowInsets = yomuStableSystemBarInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
         modifier = modifier.drawBehind {
             drawLine(stackRule, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
         },
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.background,
         content = content,
     )
 }
@@ -126,13 +127,12 @@ fun YomuNavigationBarItem(
 
 @Composable
 private fun YomuNavigationLabel(label: String) {
-    Text(text = label, style = MaterialTheme.typography.labelMedium)
+    Text(text = label, style = StackType.Value.copy(fontWeight = FontWeight.Medium))
 }
 
 /**
  * Stack's rail (medium widths and up): no surface of its own — it stands straight on the desk, so
  * the desk shows through in every theme; muted items, the active one in ink with its filled icon.
- * (The phone bar, by contrast, is a sheet-coloured strip with a top rule, on the library's sheet.)
  */
 @Composable
 fun YomuNavigationRail(

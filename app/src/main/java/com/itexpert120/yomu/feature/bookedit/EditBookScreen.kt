@@ -59,6 +59,7 @@ import com.itexpert120.yomu.core.designsystem.YomuEmptyState
 import com.itexpert120.yomu.core.designsystem.YomuNotice
 import com.itexpert120.yomu.core.designsystem.YomuNoticeTone
 import com.itexpert120.yomu.core.designsystem.YomuReadableMaxWidth
+import com.itexpert120.yomu.core.designsystem.YomuScrim
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTextField
 import com.itexpert120.yomu.core.designsystem.YomuTheme
@@ -97,9 +98,9 @@ fun EditBookScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            // The desk under the stacked sheets, dimmed to 80% like everything behind a sheet.
             .background(stack.desk)
-            .background(Color.Black.copy(alpha = 0.2f)),
+            // As everything behind a sheet.
+            .background(YomuScrim),
         contentAlignment = Alignment.TopCenter,
     ) {
         val coverBeside = YomuWidthClass.fromWidth(maxWidth).isExpanded
@@ -110,7 +111,7 @@ fun EditBookScreen(
                 .fillMaxWidth()
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(MaterialTheme.colorScheme.surface),
+                .background(stack.elevated),
         ) {
             EditBar(
                 state = state,
@@ -235,8 +236,7 @@ private fun CoverControls(editable: Boolean, onChangeCover: () -> Unit) {
             .height(44.dp)
             .yomuPressable(onClick = onChangeCover, enabled = editable, shape = CircleShape)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.5.dp, stack.track, CircleShape)
+            .background(stack.raised)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

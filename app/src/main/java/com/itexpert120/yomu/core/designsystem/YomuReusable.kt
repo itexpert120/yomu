@@ -87,8 +87,8 @@ internal val LocalYomuSheetScroll = staticCompositionLocalOf<ScrollState?> { nul
  * Stack's modal sheet. On phones it runs the full width of the window, flush to its bottom edge
  * and drawn behind the gesture bar (its content is padded clear of it): sheet-coloured, top radius
  * 32, no drag handle (the [YomuSheetHeader] title row carries the close ×). It rises on the default
- * spatial spring while the screen behind dims to 80% (black at 20%, no blur). From medium widths it
- * is a side sheet at the end edge instead (≤[wideMaxWidth], leading corners 32).
+ * spatial spring while the screen behind dims by 28% (no blur). From medium widths it
+ * is a floating panel by the end edge instead (≤[wideMaxWidth], corners 32).
  *
  * Every way out — the ×, back, a tap on the dim, a drag toward its edge (from the title row, or a
  * pull past the top of its content), the `dismiss` its content is handed — slides it off its edge
@@ -106,7 +106,7 @@ fun YomuBottomSheet(
     scrollable: Boolean = true,
     // Optional lower bound for focused sheets such as in-book search.
     minHeight: Dp = 0.dp,
-    // The side sheet's width from medium widths; Stack caps it at 420.
+    // The side sheet's width from medium widths; at most the book panel's 392.
     wideMaxWidth: Dp = SideSheetMaxWidth,
     // Override the standard 24 dp horizontal gutter for full-width list surfaces.
     horizontalContentPadding: Dp? = null,
@@ -288,7 +288,7 @@ private fun BoxScope.BottomSheetPanel(
 @Composable
 private fun navigationBarBottom(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-/** From medium widths: a full-height panel at the end edge, sliding in from it. */
+/** From medium widths: a panel floating by the end edge, sliding in from it. */
 @Composable
 private fun BoxScope.SideSheetPanel(
     motion: YomuSheetMotion,
@@ -298,74 +298,55 @@ private fun BoxScope.SideSheetPanel(
     sideGutter: Dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // Pure black: a hairline separates the panel from the dimmed page.
-    val rule = YomuTheme.stack.rule
     // +1 when "toward the end edge" is +x.
     val towardEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
-    // Its leading corners: 32, or the display's own corner where that is rounder.
-    val display = rememberDisplayCornerRadii()
-    val leading = maxOf(SideSheetCorner, display?.let { maxOf(it.top, it.bottom) } ?: SideSheetCorner)
-    val SideSheetShape = remember(leading) { RoundedCornerShape(topStart = leading, bottomStart = leading) }
+    val marginPx = with(LocalDensity.current) { YomuFloatingPanelMargin.toPx() }
     Column(
         modifier = Modifier
             .align(Alignment.CenterEnd)
+            .yomuFloatingPanelInsets()
             .fillMaxHeight()
             .widthIn(max = maxWidth.coerceAtMost(SideSheetMaxWidth))
             .fillMaxWidth()
-            .onSizeChanged { motion.extentPx = it.width.toFloat() }
-            .graphicsLayer { translationX = size.width * motion.travel * towardEdge }
-            // No dim behind a side sheet: a soft shadow and a hairline set it off the page.
-            .dropShadow(SideSheetShape, SideSheetShadow)
-            .clip(SideSheetShape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, rule, SideSheetShape)
+            .onSizeChanged { motion.extentPx = it.width + marginPx }
+            .graphicsLayer { translationX = (size.width + marginPx) * motion.travel * towardEdge }
+            // No dim behind it: a soft shadow and a hairline set it off the page.
+            .yomuFloatingPanel(YomuTheme.stack)
             .draggable(
                 orientation = Orientation.Horizontal,
                 state = rememberDraggableState { delta -> motion.dragBy(delta * towardEdge) },
                 onDragStopped = { velocity -> motion.release(velocity * towardEdge) },
             )
             .pointerInput(Unit) { detectTapGestures(onTap = {}) }
-            // Top and end insets stay outside; the bottom one goes inside the scroll (or to the content
-            // as LocalYomuSheetBottomInset), so content scrolls down to the panel's edge, not to a cut.
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.End))
             .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))
             .then(if (scrollable) Modifier.verticalScroll(scrollState) else Modifier)
             .padding(start = sideGutter, end = sideGutter, top = SideSheetTop)
             .then(
                 if (scrollable) {
-                    Modifier
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
-                        .padding(bottom = YomuTheme.space.lg)
+                    Modifier.padding(bottom = YomuTheme.space.lg)
                 } else {
                     Modifier
                 },
             ),
         verticalArrangement = Arrangement.spacedBy(YomuTheme.space.xxs),
     ) {
-        val inset = if (scrollable) 0.dp else systemBarBottom() + YomuTheme.space.lg
+        val inset = if (scrollable) 0.dp else YomuTheme.space.lg
         CompositionLocalProvider(LocalYomuSheetBottomInset provides inset, LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content() }
     }
 }
 
-@Composable
-private fun systemBarBottom(): Dp = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
-
 /** How far below the status bar a sheet at its tallest still leaves the screen showing. */
 private val SheetTopClearance = 24.dp
 
-/** Stack's side sheet: at most 420 wide, rounded 32 on its leading edge only. */
-private val SideSheetMaxWidth = 420.dp
-private val SideSheetCorner = 32.dp
-private val SideSheetGutter = 28.dp
+/** The side panel is as wide as the book's. */
+private val SideSheetMaxWidth = YomuFloatingPanelWidth
+private val SideSheetGutter = 24.dp
+private val SideSheetTop = 14.dp
 
-// The board's 44dp from the window's top edge: the status bar's 24 plus this.
-private val SideSheetTop = 20.dp
-private val SideSheetShadow = Shadow(radius = 32.dp, spread = (-24).dp, offset = DpOffset((-16).dp, 0.dp), color = Color(0xFF16191C).copy(alpha = 0.25f))
+/** The one softening: behind a sheet or dialog the screen dims by 28%, never blurs. */
+val YomuScrim: Color = Color.Black.copy(alpha = 0.28f)
 
-/** Stack's one softening: behind a sheet or dialog the screen dims to 80% (black at 20%). */
-val YomuScrim: Color = Color.Black.copy(alpha = 0.2f)
-
-/** Sets the enclosing dialog window's dim to Stack's 80% (call inside a `Dialog`'s content). */
+/** Sets the enclosing dialog window's dim to [YomuScrim] (call inside a `Dialog`'s content). */
 @Composable
 fun YomuDialogWindowDim() {
     val view = LocalView.current

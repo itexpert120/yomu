@@ -220,7 +220,7 @@ internal fun SettingsSubpage(
     title: String?,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    background: Color = YomuTheme.stack.sheet,
+    background: Color = YomuTheme.stack.desk,
     contentPadding: Dp = 24.dp,
     scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,

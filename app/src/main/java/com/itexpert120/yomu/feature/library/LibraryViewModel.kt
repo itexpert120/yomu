@@ -20,6 +20,7 @@ import com.itexpert120.yomu.data.collections.LibraryTabKeys
 import com.itexpert120.yomu.data.collections.isHideableTab
 import com.itexpert120.yomu.data.reader.ReaderPreloader
 import com.itexpert120.yomu.data.settings.LibraryPrefsRepository
+import com.itexpert120.yomu.data.stats.StatsRepository
 import com.itexpert120.yomu.domain.imports.ImportBooksUseCase
 import com.itexpert120.yomu.domain.imports.ImportSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,21 +44,16 @@ import java.util.IdentityHashMap
 import javax.inject.Inject
 
 /**
- * The pile: books in progress (started and not finished, or set to Reading by hand), most recently
- * opened first, at most three. A book only opened at its first page isn't in progress yet; with none,
- * the pile area collapses and the shelf sits under the title.
+ * The books being read (started and not finished, or set to Reading by hand), most recently opened
+ * first. A book only opened at its first page isn't in progress yet. The first is Home's book.
  */
-internal fun List<Book>.pileBooks(): List<Book> = asSequence()
-    .filter { book ->
-        book.shelfStatus == ShelfStatus.Reading &&
-            (book.manualStatus == ManualStatus.Reading || book.progress < 0.995f)
-    }
-    .sortedByDescending { it.lastOpenedAt }
-    .take(3)
-    .toList()
+internal fun List<Book>.inProgress(): List<Book> = filter { book ->
+    book.shelfStatus == ShelfStatus.Reading &&
+        (book.manualStatus == ManualStatus.Reading || book.progress < 0.995f)
+}.sortedByDescending { it.lastOpenedAt }
 
-/** Where a pile book is, to name its chapter. */
-private data class PilePosition(val id: BookId, val chapterId: String?, val href: String?) {
+/** Where a book in progress is, to name its chapter. */
+private data class ReadingPlace(val id: BookId, val chapterId: String?, val href: String?) {
     /** The contents entry the book is in (by chapter id, else by the resource it is reading). */
     fun chapterIn(toc: List<ReaderTocItem>): String? {
         val byId = chapterId?.let { id -> toc.firstOrNull { it.id == id } }
@@ -71,8 +67,6 @@ private data class PilePosition(val id: BookId, val chapterId: String?, val href
 private data class SearchState(
     val active: Boolean = false,
     val query: String = "",
-    // The user removed the open tab's filter: search every book.
-    val everywhere: Boolean = false,
 )
 
 /** Transient import progress/result, surfaced as an inline notice. */
@@ -92,7 +86,9 @@ private data class LibraryInputs(
     val search: SearchState,
     val import: ImportState,
     val selection: SelectionState,
-    val tab: String,
+    val place: LibraryPlace,
+    // The books the Organize sheet is open for, or null while it is closed.
+    val organizing: Set<String>?,
 )
 
 @HiltViewModel
@@ -104,6 +100,7 @@ class LibraryViewModel @Inject constructor(
     private val readerPreloader: ReaderPreloader,
     private val recentSearches: RecentLibrarySearches,
     private val publicationIndex: PublicationIndex,
+    stats: StatsRepository,
 ) : ViewModel() {
 
     private val search = MutableStateFlow(SearchState())
@@ -111,26 +108,24 @@ class LibraryViewModel @Inject constructor(
     private val selection = MutableStateFlow(SelectionState())
     private var importNoticeDismissJob: Job? = null
 
-    // The open tab is remembered across launches (device-local). The pending value covers the few
-    // milliseconds before DataStore reports the write, so a swipe never snaps back.
-    private val pendingTab = MutableStateFlow<String?>(null)
-    private val selectedTab = combine(libraryPrefs.preferences, pendingTab) { prefs, pending -> pending ?: prefs.lastTab }
+    private val place = MutableStateFlow(LibraryPlace())
+    private val organizing = MutableStateFlow<Set<String>?>(null)
 
-    private val inputs = combine(search, importState, selection, selectedTab, ::LibraryInputs)
+    private val inputs = combine(search, importState, selection, place, organizing, ::LibraryInputs)
 
     // Projections of the current Book instances, reused while the library data is unchanged so a
     // keystroke or selection change hands the grid the same LibraryBook instances (cheap skipping).
     // Only touched from the serial state pipeline below.
     private var projections = IdentityHashMap<Book, LibraryBook>()
 
-    // The chapter each book in progress is in (the pile's "Chapter 7", a list row's "Ch. 7"), from
+    // The chapter each book in progress is in ("Chapter 7" on Home), from
     // its already-indexed contents (never parses an EPUB).
     @OptIn(ExperimentalCoroutinesApi::class)
     private val chapters = catalog.observe()
         .map { catalog ->
             catalog.entries.map { it.book }
                 .filter { it.shelfStatus == ShelfStatus.Reading && (it.currentChapterId != null || it.currentHref != null) }
-                .map { PilePosition(it.id, it.currentChapterId, it.currentHref) }
+                .map { ReadingPlace(it.id, it.currentChapterId, it.currentHref) }
         }
         .distinctUntilChanged()
         .mapLatest { positions ->
@@ -141,9 +136,21 @@ class LibraryViewModel @Inject constructor(
         }
         .onStart { emit(emptyMap()) }
 
+    /** Seconds read per book, for the time left in the one on Home. */
+    private val readingSeconds = stats.bookReadingTimes
+        .map { times -> times.mapNotNull { t -> t.bookId?.let { it to t.seconds } }.toMap() }
+        .onStart { emit(emptyMap()) }
+        .distinctUntilChanged()
+
+    private val reading = combine(chapters, readingSeconds, ::Pair)
+
     val state: StateFlow<LibraryUiState> =
-        combine(catalog.observe(), libraryPrefs.preferences, inputs, recentSearches.searches, chapters) { d, prefs, i, recent, chapters ->
-            buildState(d, prefs, i, recent).copy(chapters = chapters)
+        combine(catalog.observe(), libraryPrefs.preferences, inputs, recentSearches.searches, reading) { d, prefs, i, recent, (chapters, seconds) ->
+            val built = buildState(d, prefs, i, recent)
+            built.copy(
+                chapters = chapters,
+                currentTimeLeft = built.current?.let { timeLeftLabel(it.progress, seconds[it.id] ?: 0L) },
+            )
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
@@ -163,26 +170,35 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun onSelectTab(key: String) {
-        if (key == state.value.selectedTab && pendingTab.value == null) return
-        pendingTab.value = key
-        viewModelScope.launch {
-            libraryPrefs.setLastTab(key)
-            pendingTab.compareAndSet(key, null)
-        }
+    fun onShowCollections() {
+        place.value = LibraryPlace(collections = true)
+    }
+
+    /** Opens the collection [key] from the list of collections, or straight from Home or the sidebar. */
+    fun onOpenShelf(key: String, fromCollections: Boolean = false) {
+        place.value = LibraryPlace(collections = fromCollections, shelf = key.takeIf { it != LibraryTabKeys.DEFAULT || fromCollections })
+        if (selection.value.active) onExitSelection()
+    }
+
+    /** Up one page: from a collection to the list it was opened from, from there to every book. */
+    fun onLibraryBack() = place.update { if (it.collections && it.shelf != null) LibraryPlace(collections = true) else LibraryPlace() }
+
+    fun onShowAllBooks() {
+        place.value = LibraryPlace()
     }
 
     // region Collections and status
 
-    fun onCreateCollection(name: String, addSelected: Boolean = false) {
-        val ids = if (addSelected) selectedBookIds() else emptyList()
+    /** A new collection; while the Organize sheet is open its books go straight in. */
+    fun onCreateCollection(name: String) {
+        val ids = organizedBookIds()
         launchSafely { catalog.createCollection(name, add = ids) }
     }
 
     fun onRenameCollection(id: String, name: String) = launchSafely { catalog.renameCollection(id, name) }
 
     fun onDeleteCollection(id: String) {
-        if (state.value.selectedTab == LibraryTabKeys.collection(id)) onSelectTab(LibraryTabKeys.DEFAULT)
+        if (place.value.shelf == LibraryTabKeys.collection(id)) onLibraryBack()
         launchSafely { catalog.deleteCollection(id) }
     }
 
@@ -196,19 +212,27 @@ class LibraryViewModel @Inject constructor(
         launchSafely { libraryPrefs.setTabOrder(order) }
     }
 
-    fun onSetSelectedInCollection(collectionId: String, member: Boolean) {
-        val ids = selectedBookIds()
+    fun onSetOrganizedInCollection(collectionId: String, member: Boolean) {
+        val ids = organizedBookIds()
         launchSafely { catalog.setMembership(collectionId, ids, member) }
+    }
+
+    fun onSetOrganizedStatus(status: ManualStatus?) {
+        val ids = organizedBookIds()
+        launchSafely { catalog.setManualStatus(ids, status) }
     }
 
     // The selected books on screen when the Organize sheet opened.
     private var shownAtOrganize: Set<String> = emptySet()
 
-    fun onOrganizeOpened() {
+    /** Opens the Organize sheet for one book, or for the selection. */
+    fun onOrganize(bookId: String? = null) {
+        organizing.value = bookId?.let(::setOf) ?: selection.value.ids.takeIf { it.isNotEmpty() }
         shownAtOrganize = visibleBookIds() intersect selection.value.ids
     }
 
     fun onOrganizeClosed() {
+        organizing.value = null
         val shownNow = visibleBookIds()
         selection.update { current ->
             val ids = selectionAfterOrganize(current.ids, shownAtOrganize, shownNow)
@@ -216,12 +240,7 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun onSetSelectedStatus(status: ManualStatus?) {
-        val ids = selectedBookIds()
-        launchSafely { catalog.setManualStatus(ids, status) }
-    }
-
-    private fun selectedBookIds() = selection.value.ids.map { BookId(it) }
+    private fun organizedBookIds() = organizing.value.orEmpty().map { BookId(it) }
 
     private fun launchSafely(block: suspend () -> Unit) {
         viewModelScope.launch {
@@ -237,8 +256,9 @@ class LibraryViewModel @Inject constructor(
 
     // endregion
 
-    fun onEnterSelection(bookId: String) {
-        selection.value = SelectionState(active = true, ids = setOf(bookId))
+    /** Starts selecting, with nothing picked yet. */
+    fun onEnterSelection() {
+        selection.value = SelectionState(active = true)
     }
 
     fun onToggleSelect(bookId: String) = selection.update { current ->
@@ -259,39 +279,30 @@ class LibraryViewModel @Inject constructor(
         selection.value = SelectionState()
     }
 
-    fun onRemoveSelected() {
-        val ids = selection.value.ids.map { BookId(it) }
+    /** Removes one book, or the selection. */
+    fun onRemove(bookId: String? = null) {
+        val ids = targets(bookId)
         viewModelScope.launch {
             repository.remove(ids)
-            selection.value = SelectionState()
+            if (bookId == null) selection.value = SelectionState()
         }
     }
 
-    fun onMarkSelectedRead() {
-        val ids = selection.value.ids.map { BookId(it) }
+    /** Marks one book, or the selection, as finished or as not read. */
+    fun onMarkFinished(finished: Boolean, bookId: String? = null) {
+        val ids = targets(bookId)
         viewModelScope.launch {
             try {
-                repository.markRead(ids)
+                if (finished) repository.markRead(ids) else repository.markUnread(ids)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                showImportNotice(ImportState(notice = "Couldn't mark selected books read. Please retry."))
+                showImportNotice(ImportState(notice = "Couldn't update that. Try again."))
             }
         }
     }
 
-    fun onMarkSelectedUnread() {
-        val ids = selection.value.ids.map { BookId(it) }
-        viewModelScope.launch {
-            try {
-                repository.markUnread(ids)
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                showImportNotice(ImportState(notice = "Couldn't mark selected books unread. Please retry."))
-            }
-        }
-    }
+    private fun targets(bookId: String?): List<BookId> = (bookId?.let(::listOf) ?: selection.value.ids.toList()).map { BookId(it) }
 
     private fun visibleBookIds(): Set<String> = buildSet {
         state.value.books.forEach { add(it.id) }
@@ -338,16 +349,13 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    fun onSearchToggle() = search.update {
-        if (it.active) SearchState() else it.copy(active = true)
-    }
-
-    /** Opens search (the launcher's "Search library"); an open search stays as it is. */
     fun onOpenSearch() = search.update { it.copy(active = true) }
 
-    fun onSearchQueryChange(query: String) = search.update { it.copy(query = query) }
+    fun onCloseSearch() {
+        search.value = SearchState()
+    }
 
-    fun onSearchEverywhere() = search.update { it.copy(everywhere = true) }
+    fun onSearchQueryChange(query: String) = search.update { it.copy(query = query) }
 
     /** The query was submitted or led to a book: keep it among the recent searches. */
     fun onRememberSearch(query: String) {
@@ -360,9 +368,6 @@ class LibraryViewModel @Inject constructor(
 
     fun onSortModeChange(mode: SortMode) = persist { libraryPrefs.setSortMode(mode) }
     fun onViewModeChange(mode: LibraryViewMode) = persist { libraryPrefs.setViewMode(mode) }
-    fun onPortraitGridColumnsChange(columns: Int) = persist { libraryPrefs.setPortraitGridColumns(columns) }
-    fun onLandscapeGridColumnsChange(columns: Int) = persist { libraryPrefs.setLandscapeGridColumns(columns) }
-    fun onCoverCropChange(crop: Boolean) = persist { libraryPrefs.setCoverCrop(crop) }
 
     private fun persist(block: suspend () -> Unit) {
         viewModelScope.launch { block() }
@@ -386,42 +391,33 @@ class LibraryViewModel @Inject constructor(
         val projected = project(entries.map { it.book })
         val search = inputs.search
         val selection = inputs.selection
-        // The hero and the pile cover every book, whatever tab is open or searched.
-        val continueBook = entries.asSequence().map { it.book }.filter { it.lastOpenedAt > 0L }.maxByOrNull { it.lastOpenedAt }
-        val pile = entries.map { it.book }.pileBooks().map { projected.getValue(it) }
-        val tabs = catalog.tabs(prefs.tabOrder, prefs.hiddenTabs, inputs.tab)
+        val inProgress = entries.map { it.book }.inProgress().map { projected.getValue(it) }
+        val shelf = inputs.place.shelf
+        val tabs = catalog.tabs(prefs.tabOrder, prefs.hiddenTabs, shelf ?: LibraryTabKeys.DEFAULT)
+        // A collection that is gone (deleted here or on a synced device, or hidden) closes.
+        val place = if (shelf != null && tabs.selected != shelf) inputs.place.copy(shelf = null) else inputs.place
         val sorted = entries.sortedBy(prefs.sortMode)
         val pages = tabs.visible.map { tab ->
             LibraryPage(tab.key, sorted.mapNotNull { entry -> projected.getValue(entry.book).takeIf { entry.belongsTo(tab.key) } })
         }
-        // Default is where the library opens, so it never narrows a search; other tabs do until asked not to.
-        val searchShelf = tabs.visible.firstOrNull { it.key == tabs.selected }
-            ?.takeIf { search.active && !search.everywhere && it.key != LibraryTabKeys.DEFAULT }
-        val results = if (search.active) sorted.searchResults(search.query.trim(), searchShelf?.key) else emptyList()
-        val collectionLabels = results.filter { it.collectionIds.isNotEmpty() }.associate { entry ->
-            entry.book.id.value to catalog.collections
-                .filter { it.id in entry.collectionIds }
-                .joinToString(", ") { it.name }
-        }
-        val books = if (search.active) {
-            results.map { projected.getValue(it.book) }
-        } else {
-            pages.first { it.key == tabs.selected }.books
-        }
+        val query = search.query.trim()
         return LibraryUiState(
             isLoading = false,
             totalCount = entries.size,
-            continueReading = continueBook?.let { projected.getValue(it) },
-            pile = pile,
-            books = books,
+            current = inProgress.firstOrNull(),
+            reading = inProgress.drop(1),
+            toRead = entries.sortedBy(SortMode.Recent)
+                .filter { it.book.shelfStatus == ShelfStatus.ToRead }
+                .take(HOME_ROW_BOOKS)
+                .map { projected.getValue(it.book) },
+            place = place,
+            tabs = tabs.visible,
+            pages = pages,
             sortMode = prefs.sortMode,
             viewMode = prefs.viewMode,
-            portraitGridColumns = prefs.portraitGridColumns,
-            landscapeGridColumns = prefs.landscapeGridColumns,
             searchActive = search.active,
             searchQuery = search.query,
-            searchShelf = searchShelf,
-            collectionLabels = collectionLabels,
+            results = if (search.active && query.isNotEmpty()) sorted.matching(query).map { projected.getValue(it.book) } else emptyList(),
             isImporting = inputs.import.isImporting,
             importingCount = inputs.import.count,
             recentSearches = recent,
@@ -430,12 +426,10 @@ class LibraryViewModel @Inject constructor(
             selectionMode = selection.active,
             selectedIds = selection.ids,
             selectedTitles = sorted.filter { it.book.id.value in selection.ids }.map { it.book.title },
-            tabs = tabs.visible,
-            selectedTab = tabs.selected,
-            pages = pages,
             allTabs = tabs.all,
             hiddenTabs = prefs.hiddenTabs,
-            organize = catalog.organize(selection.ids.map { BookId(it) }),
+            organizing = inputs.organizing?.size ?: 0,
+            organize = catalog.organize(inputs.organizing.orEmpty().map { BookId(it) }),
         )
     }
 }
@@ -444,9 +438,12 @@ private fun ImportSummary.toNotice(): String = buildList {
     if (imported > 0) add("${books(imported)} added")
     if (duplicates > 0) add("$duplicates already in your library")
     if (failed > 0) add("$failed couldn't be opened")
-}.joinToString(" · ").ifEmpty { "Nothing imported" }
+}.joinToString(", ").ifEmpty { "Nothing imported" }
 
 private fun books(count: Int) = if (count == 1) "1 book" else "$count books"
+
+/** How many unopened books Home's "To read" row holds. */
+private const val HOME_ROW_BOOKS = 20
 
 private const val IMPORT_NOTICE_DURATION_MS = 3_500L
 

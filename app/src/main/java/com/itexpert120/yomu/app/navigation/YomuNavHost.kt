@@ -24,7 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -55,18 +55,23 @@ import com.itexpert120.yomu.app.AppViewModel
 import com.itexpert120.yomu.app.ExternalOpenViewModel
 import com.itexpert120.yomu.app.shortcuts.AppShortcut
 import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
+import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelMargin
 import com.itexpert120.yomu.core.designsystem.YomuMotion
 import com.itexpert120.yomu.core.designsystem.YomuTheme
+import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.YomuWidthMove
 import com.itexpert120.yomu.core.reader.ReaderOpenTrace
 import com.itexpert120.yomu.core.reader.ReaderRenderState
+import com.itexpert120.yomu.data.collections.LibraryTabKeys
 import com.itexpert120.yomu.feature.about.AboutRoute
 import com.itexpert120.yomu.feature.bookdetails.BookDetailsRoute
 import com.itexpert120.yomu.feature.bookdetails.bookPaneBesideLibrary
 import com.itexpert120.yomu.feature.bookdetails.bookPaneWidth
 import com.itexpert120.yomu.feature.bookedit.EditBookRoute
+import com.itexpert120.yomu.feature.library.HomeRoute
 import com.itexpert120.yomu.feature.library.LibraryEntryAction
 import com.itexpert120.yomu.feature.library.LibraryRoute
+import com.itexpert120.yomu.feature.library.LibraryViewModel
 import com.itexpert120.yomu.feature.reader.FontLibraryRoute
 import com.itexpert120.yomu.feature.reader.ReaderDefaultsRoute
 import com.itexpert120.yomu.feature.reader.ReaderRoute
@@ -301,6 +306,18 @@ fun YomuNavHost(
                     AboutRoute(onBack = { popWhenSettled(entry) })
                 }
             }
+            composable<Settings> { entry ->
+                BackPreviewFrame(backMotion) {
+                    SettingsRoute(
+                        appViewModel = appViewModel,
+                        onBack = { popWhenSettled(entry) },
+                        onOpenFontLibrary = { navController.navigate(FontLibrary) },
+                        onOpenAbout = { navController.navigate(About) },
+                        onOpenReaderDefaults = { navController.navigate(ReaderDefaults) },
+                        onOpenSync = { navController.navigate(Sync) },
+                    )
+                }
+            }
             composable<Sync> { entry ->
                 BackPreviewFrame(backMotion) {
                     SyncRoute(onBack = { popWhenSettled(entry) })
@@ -335,6 +352,7 @@ fun YomuNavHost(
                 onOpenAbout = { navController.navigate(About) },
                 onOpenReaderDefaults = { navController.navigate(ReaderDefaults) },
                 onOpenSync = { navController.navigate(Sync) },
+                onOpenSettings = { navController.navigate(Settings) },
                 // A tab switch beside an open book pane closes the pane as the tab changes.
                 onLeaveLibrary = {
                     navController.currentBackStackEntry?.takeIf { it.destination.hasRoute<BookDetails>() }?.let(::popWhenSettled)
@@ -394,15 +412,14 @@ private fun LibraryLayer(
         LocalSavedStateRegistryOwner provides home,
         LocalNavigationEventDispatcherOwner provides back,
     ) {
-        // The desk shows in the gap between the library's sheet and a book pane (Stack's tablet board).
+        // The page's colour shows around the floating pane.
         val desk = YomuTheme.stack.desk
         BoxWithConstraints(Modifier.fillMaxSize().drawBehind { if (shown) drawRect(desk) }) {
-            // Beside a pane the library ends the board's gap (16dp, as its sheet keeps from the rail)
-            // short of it. Its visible edge is a clip that follows the pane's edge every frame (a back
+            // Beside a pane the library ends where the pane begins. Its visible edge is a clip that follows the pane's edge every frame (a back
             // gesture scrubbing it 1:1); nothing in it changes size, and with its gutter and cell size
             // held (LibraryScreen, yomuSteadyAdaptiveCells) a relayout only changes how many covers
             // fit in a row — the covers in view keep their places.
-            val roomPx = with(density) { (bookPaneWidth(maxWidth) + BookPaneGap).toPx() }
+            val roomPx = with(density) { (bookPaneWidth(maxWidth) + YomuFloatingPanelMargin).toPx() }
             val fullPx = constraints.maxWidth
             val laidOut = remember { IntArray(1) }
             val moving by remember(pane) { derivedStateOf { pane.openness != null && pane.moving() } }
@@ -441,9 +458,10 @@ private fun LibraryLayer(
                         // Moving: this node is the library laid out at full width, from the start
                         // edge; the visible part is the first [visible] px, up to the pane's edge.
                         val visible = edge().toFloat().coerceAtMost(size.width)
-                        // The sheet keeps its rounded top-end corner at the moving edge, as at rest.
-                        val path = libraryClipPath(size.width, size.height, visible, widthMove.sheet?.invoke(), layoutDirection == LayoutDirection.Rtl)
-                        clipPath(path) { this@drawWithContent.drawContent() }
+                        val rtl = layoutDirection == LayoutDirection.Rtl
+                        clipRect(left = if (rtl) size.width - visible else 0f, right = if (rtl) size.width else visible) {
+                            this@drawWithContent.drawContent()
+                        }
                     }
                     .then(if (shown && (homeOnTop || besidePane)) Modifier else Modifier.clearAndSetSemantics { }),
             ) {
@@ -452,9 +470,6 @@ private fun LibraryLayer(
         }
     }
 }
-
-/** The desk between the library's sheet and a book pane beside it. */
-private val BookPaneGap = 16.dp
 
 /** The library layer's lifecycle (see [LibraryLayer]). */
 private class LibraryLifecycleOwner : LifecycleOwner {
@@ -475,16 +490,28 @@ private fun TopLevelNavigationShell(
     onOpenAbout: () -> Unit,
     onOpenReaderDefaults: () -> Unit,
     onOpenSync: () -> Unit,
+    onOpenSettings: () -> Unit,
     onLeaveLibrary: () -> Unit,
     shortcut: AppShortcut? = null,
     onShortcutShown: () -> Unit = {},
 ) {
-    var selected by rememberSaveable { mutableStateOf(YomuTopLevelDestination.Library) }
+    var selected by rememberSaveable { mutableStateOf(YomuTopLevelDestination.Home) }
+    // Home and the library are two views of the same books: one ViewModel, in this entry.
+    val library: LibraryViewModel = hiltViewModel()
+    val libraryState by library.state.collectAsStateWithLifecycle()
     fun select(destination: YomuTopLevelDestination) {
-        if (destination == selected) return
+        if (destination == selected) {
+            if (destination == YomuTopLevelDestination.Library) library.onShowAllBooks()
+            return
+        }
         selected = destination
         onLeaveLibrary()
     }
+
+    // On a phone Settings is a page behind Home's gear, not a tab: a window made narrow leaves it.
+    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val phone = !YomuWidthClass.fromWidth(windowWidth).isWide
+    LaunchedEffect(phone) { if (phone && selected == YomuTopLevelDestination.Settings) selected = YomuTopLevelDestination.Home }
 
     // A launcher quick action: Statistics is its tab; search and import are the library's to show.
     LaunchedEffect(shortcut) {
@@ -494,7 +521,8 @@ private fun TopLevelNavigationShell(
                 onShortcutShown()
             }
 
-            AppShortcut.SearchLibrary, AppShortcut.ImportBooks -> select(YomuTopLevelDestination.Library)
+            AppShortcut.SearchLibrary, AppShortcut.ImportBooks ->
+                if (selected != YomuTopLevelDestination.Library) select(YomuTopLevelDestination.Library)
 
             is AppShortcut.Continue, null -> Unit
         }
@@ -506,10 +534,25 @@ private fun TopLevelNavigationShell(
     }
 
     var librarySelecting by remember { mutableStateOf(false) }
+
+    // Home's headings and the sidebar open a collection in the library.
+    fun openShelf(key: String) {
+        library.onOpenShelf(key)
+        if (selected != YomuTopLevelDestination.Library) select(YomuTopLevelDestination.Library)
+    }
     YomuTopLevelNavigation(
         selected = selected,
-        onSelected = ::select,
+        onSelected = { destination ->
+            // The sidebar's Library is every book, also from another tab.
+            if (destination == YomuTopLevelDestination.Library && !phone) library.onShowAllBooks()
+            select(destination)
+        },
         barVisible = !librarySelecting,
+        collections = remember(libraryState.tabs) {
+            libraryState.tabs.filter { it.key != LibraryTabKeys.DEFAULT }.map { SidebarCollection(it.key, it.label, it.count) }
+        },
+        selectedCollection = libraryState.place.shelf?.takeIf { it != LibraryTabKeys.DEFAULT },
+        onCollection = ::openShelf,
     ) { hostModifier ->
         TopLevelTabs(
             selected = selected,
@@ -517,8 +560,17 @@ private fun TopLevelNavigationShell(
             modifier = hostModifier,
         ) { tab ->
             when (tab) {
-                YomuTopLevelDestination.Library -> LibraryRoute(
+                YomuTopLevelDestination.Home -> HomeRoute(
+                    viewModel = library,
                     onOpenReader = { bookId -> onOpenReader(Reader(bookId), "resume") },
+                    onOpenDetails = onOpenDetails,
+                    onOpenShelf = ::openShelf,
+                    onHaveSyncWords = onOpenSync,
+                    onOpenSettings = onOpenSettings.takeIf { phone },
+                )
+
+                YomuTopLevelDestination.Library -> LibraryRoute(
+                    viewModel = library,
                     onOpenDetails = onOpenDetails,
                     onSelectionModeChange = { librarySelecting = it },
                     onHaveSyncWords = onOpenSync,

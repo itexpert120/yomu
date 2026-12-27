@@ -62,6 +62,7 @@ import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
+import com.itexpert120.yomu.core.designsystem.yomuSheetHeight
 import com.itexpert120.yomu.core.reader.ReaderBookmark
 import com.itexpert120.yomu.core.reader.ReaderHighlight
 import com.itexpert120.yomu.core.reader.ReaderPageTarget
@@ -187,7 +188,7 @@ internal fun ReaderBrowseSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .readerSheetHeight(fraction = 0.82f, fill = true),
+            .yomuSheetHeight(fraction = 0.82f, fill = true),
     ) {
         ReaderPagerTabs(tabs = tabs, label = { it.label }, pager = pager, onClose = dismiss)
         HorizontalPager(

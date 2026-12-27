@@ -63,14 +63,14 @@ class ReaderLaunchBenchmark(private val fixture: String, private val title: Stri
                 required(By.res("book-details-read"))
                 if (entry == "library") {
                     device.pressBack()
-                    required(By.desc("Resume $title"))
+                    required(By.desc("Continue $title"))
                 } else if (entry == "chapter") {
                     required(By.text("Chapter 2"))
                 }
             },
             measureBlock = {
                 val selector = when (entry) {
-                    "library" -> By.desc("Resume $title")
+                    "library" -> By.desc("Continue $title")
                     "details" -> By.res("book-details-read")
                     else -> By.text("Chapter 2")
                 }

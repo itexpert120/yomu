@@ -7,10 +7,10 @@ import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.platform.app.InstrumentationRegistry
+import com.itexpert120.yomu.benchmark.LibraryJourneys.browse
 import com.itexpert120.yomu.benchmark.LibraryJourneys.importFixture
 import com.itexpert120.yomu.benchmark.LibraryJourneys.readJourney
-import com.itexpert120.yomu.benchmark.LibraryJourneys.swipeTabs
-import com.itexpert120.yomu.benchmark.LibraryJourneys.waitForLibrary
+import com.itexpert120.yomu.benchmark.LibraryJourneys.waitForHome
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,12 +36,12 @@ class LibraryBenchmark(private val compilation: CompilationMode) {
         setupBlock = {
             // A fresh install has an empty library; startup is measured with a book in it.
             startActivityAndWait()
-            if (device.findObject(androidx.test.uiautomator.By.text(NORMAL_TITLE)) == null) importFixture(context)
+            if (device.findObject(androidx.test.uiautomator.By.desc("Continue $NORMAL_TITLE")) == null) importFixture(context)
             pressHome()
         },
     ) {
         startActivityAndWait()
-        waitForLibrary()
+        waitForHome()
     }
 
     @Test
@@ -53,11 +53,11 @@ class LibraryBenchmark(private val compilation: CompilationMode) {
         iterations = 5,
         setupBlock = {
             startActivityAndWait()
-            if (device.findObject(androidx.test.uiautomator.By.text(NORMAL_TITLE)) == null) importFixture(context)
-            waitForLibrary()
+            if (device.findObject(androidx.test.uiautomator.By.desc("Continue $NORMAL_TITLE")) == null) importFixture(context)
+            waitForHome()
         },
     ) {
-        swipeTabs()
+        browse()
     }
 
     @Test
@@ -69,8 +69,8 @@ class LibraryBenchmark(private val compilation: CompilationMode) {
         iterations = 3,
         setupBlock = {
             startActivityAndWait()
-            if (device.findObject(androidx.test.uiautomator.By.text(NORMAL_TITLE)) == null) importFixture(context)
-            waitForLibrary()
+            if (device.findObject(androidx.test.uiautomator.By.desc("Continue $NORMAL_TITLE")) == null) importFixture(context)
+            waitForHome()
         },
     ) {
         readJourney()

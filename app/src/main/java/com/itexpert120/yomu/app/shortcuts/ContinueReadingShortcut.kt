@@ -20,7 +20,7 @@ import com.itexpert120.yomu.R
 import com.itexpert120.yomu.app.di.ApplicationScope
 import com.itexpert120.yomu.core.model.Book
 import com.itexpert120.yomu.data.books.BookRepository
-import com.itexpert120.yomu.feature.library.pileBooks
+import com.itexpert120.yomu.feature.library.inProgress
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,10 +39,10 @@ import kotlin.math.roundToInt
 internal data class ContinueTarget(val bookId: String, val title: String, val coverPath: String?)
 
 /**
- * The book the launcher's "Continue" shortcut opens: the front of the library's pile, i.e. the most
+ * The book the launcher's "Continue" shortcut opens: the one on Home, i.e. the most
  * recently opened book in progress (not finished). Null without one.
  */
-internal fun continueTarget(books: List<Book>): ContinueTarget? = books.pileBooks().firstOrNull()
+internal fun continueTarget(books: List<Book>): ContinueTarget? = books.inProgress().firstOrNull()
     ?.let { ContinueTarget(it.id.value, it.title, it.coverImagePath) }
 
 /** [title] in at most [room] characters, cut at a word where it can be and ended with "…". */

@@ -5,7 +5,6 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,13 +36,6 @@ class YomuWidthMove(val fullExtra: () -> Int) {
     var generation = 0
 
     /**
-     * Where the container's sheet stands, for a clip at its moving edge to round the sheet's
-     * top-end corner as the sheet itself does: [YomuSheetEdge] in the container's px, read while
-     * drawing. Set by the container's content (the library); null when it has no sheet.
-     */
-    var sheet: (() -> YomuSheetEdge)? = null
-
-    /**
      * While the container's visible end is moving (clipped short of its laid-out end), how far in
      * px that visible end stands inside the laid-out one; 0 at rest. Read while drawing.
      */
@@ -61,10 +53,6 @@ fun Modifier.yomuFollowVisibleEnd(): Modifier = composed {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     graphicsLayer { translationX = move.endShift() * if (rtl) 1f else -1f }
 }
-
-/** A sheet's top (px from the container's top), its top-end corner radius and its end inset (px). */
-@Immutable
-data class YomuSheetEdge(val top: Float, val radius: Float, val endInset: Float)
 
 val LocalYomuWidthMove = staticCompositionLocalOf { YomuWidthMove { 0 } }
 

@@ -245,8 +245,8 @@ private fun StackCheckbox(membership: Membership) {
 }
 
 /**
- * Shelves: every library tab — Default, the status tabs, then "Your collections" — to show or hide with
- * a switch and to reorder by dragging a row's handle (within its group; Default stays first). Tapping a
+ * Edit collections: every one — All books, the status ones, then "Your collections" — to show or hide with
+ * a switch and to reorder by dragging a row's handle (within its group; All books stays first). Tapping a
  * collection's name renames or deletes it, and the last row adds a new one.
  */
 @Composable
@@ -264,7 +264,7 @@ fun ManageTabsSheet(
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
     YomuBottomSheet(visible = visible, onDismiss = onDismiss) { dismiss ->
-        YomuSheetHeader(title = "Shelves", onClose = dismiss)
+        YomuSheetHeader(title = "Edit collections", onClose = dismiss)
         Column {
             Text(
                 text = "Drag to reorder, switch to hide.",
@@ -589,7 +589,7 @@ private fun NewCollectionField(onCreate: (String) -> Unit, modifier: Modifier = 
 }
 
 @Composable
-private fun NewCollectionDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun NewCollectionDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     YomuDialog(
         title = "New collection",
@@ -624,7 +624,7 @@ private fun EditCollectionDialog(
     if (confirmDelete) {
         YomuDialog(
             title = "Delete “$name”?",
-            text = "The collection and its tab go away. Its books stay in your library.",
+            text = "Its books stay in your library.",
             confirmLabel = "Delete",
             destructive = true,
             onConfirm = {

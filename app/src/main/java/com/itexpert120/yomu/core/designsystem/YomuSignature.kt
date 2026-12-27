@@ -306,6 +306,56 @@ fun YomuCard(
 enum class YomuNoticeTone { Neutral, Accent, Error, Floating }
 
 /**
+ * A short message as a capsule near the bottom edge: a few words and at most one action, sized to
+ * what it says. An icon only marks a failure; [loading] turns a small ring beside the words.
+ */
+@Composable
+private fun FloatingNotice(
+    text: String,
+    modifier: Modifier,
+    icon: ImageVector?,
+    actionLabel: String?,
+    onAction: (() -> Unit)?,
+    leading: (@Composable () -> Unit)?,
+    loading: Boolean,
+) {
+    val stack = YomuTheme.stack
+    val shape = RoundedCornerShape(24.dp)
+    val action = actionLabel != null && onAction != null
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier
+                .dropShadow(shape, NoticeShadow)
+                .clip(shape)
+                .background(stack.menu)
+                .border(1.dp, if (stack.isDark) stack.track else stack.rule, shape)
+                .heightIn(min = 48.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .padding(start = 20.dp, end = if (action) 4.dp else 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            when {
+                loading -> YomuLoadingIndicator(Modifier.size(18.dp))
+                leading != null -> CompositionLocalProvider(LocalContentColor provides stack.ink) { leading() }
+                icon != null -> Icon(icon, contentDescription = null, tint = stack.danger, modifier = Modifier.size(20.dp))
+            }
+            Text(
+                text = text,
+                style = StackType.Body.copy(fontWeight = FontWeight.Medium),
+                color = stack.ink,
+                modifier = Modifier.weight(1f, fill = false).padding(vertical = 10.dp),
+            )
+            if (action) {
+                YomuPill(onClick = checkNotNull(onAction), container = if (stack.isDark) stack.lifted else stack.raised, height = 40.dp, horizontalPadding = 16.dp) {
+                    Text(checkNotNull(actionLabel), style = StackType.ButtonSmall, color = stack.ink)
+                }
+            }
+        }
+    }
+}
+
+/**
  * A notice. [YomuNoticeTone.Floating] is Stack's snackbar replacement: an ink card (radius 16, soft
  * static shadow) with on-ink text and the optional action as an on-ink 600 label on the right; it
  * carries no icon. The other tones are inline strips on the raised colour ([YomuNoticeTone.Error]
@@ -323,24 +373,22 @@ fun YomuNotice(
     leading: (@Composable () -> Unit)? = null,
     loading: Boolean = false,
 ) {
+    if (tone == YomuNoticeTone.Floating) {
+        FloatingNotice(text, modifier, icon, actionLabel, onAction, leading, loading)
+        return
+    }
     val stack = YomuTheme.stack
-    val floating = tone == YomuNoticeTone.Floating
-    val container = if (floating) stack.ink else stack.raised
-    val onContainer = if (floating) stack.onInk else stack.ink
+    val container = stack.raised
+    val onContainer = stack.ink
     val iconTint = when (tone) {
-        YomuNoticeTone.Floating -> stack.onInk
         YomuNoticeTone.Error -> stack.danger
         else -> stack.muted
     }
-    // A floating notice sits about 16dp above the bottom edge: concentric with the display's corner.
-    val floatingCorner = yomuConcentricCorner(gap = 16.dp, minimum = 16.dp)
-    val shape = if (tone == YomuNoticeTone.Floating) RoundedCornerShape(floatingCorner) else YomuShapeTokens.tile
+    val shape = YomuShapeTokens.tile
     Column(
         modifier = modifier
-            .then(if (floating) Modifier.dropShadow(shape, NoticeShadow) else Modifier)
             .clip(shape)
-            .background(container)
-            .semantics { if (floating) liveRegion = LiveRegionMode.Polite },
+            .background(container),
     ) {
         Row(
             modifier = Modifier
@@ -355,13 +403,13 @@ fun YomuNotice(
             CompositionLocalProvider(LocalContentColor provides iconTint) {
                 when {
                     leading != null -> leading()
-                    icon != null && !floating -> Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                    icon != null -> Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
             }
             Text(
                 text = text,
                 modifier = Modifier.weight(1f).padding(vertical = 14.dp),
-                style = if (floating) StackType.Notice else MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium,
                 color = onContainer,
             )
             if (actionLabel != null && onAction != null) {

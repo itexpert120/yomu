@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.feature.bookdetails.BookSheetResumeScroll
 import com.itexpert120.yomu.feature.bookdetails.bookSheetTop
@@ -176,7 +177,7 @@ internal fun AnimatedContentScope.ReaderEntranceFrame(
     }
     val cornerPx = with(density) { rememberBookSheetCorner().toPx() }
     val libraryRisePx = with(density) { LibraryEntranceRise.toPx() }
-    val sheetColor = MaterialTheme.colorScheme.surface
+    val sheetColor = YomuTheme.stack.elevated
 
     // Navigation keeps the page underneath until this page's move has settled.
     fun settled(): Boolean = transition.currentState == EnterExitState.Visible

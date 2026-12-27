@@ -3,10 +3,10 @@ package com.itexpert120.yomu.benchmark
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import com.itexpert120.yomu.benchmark.LibraryJourneys.browse
 import com.itexpert120.yomu.benchmark.LibraryJourneys.importFixture
 import com.itexpert120.yomu.benchmark.LibraryJourneys.readJourney
-import com.itexpert120.yomu.benchmark.LibraryJourneys.swipeTabs
-import com.itexpert120.yomu.benchmark.LibraryJourneys.waitForLibrary
+import com.itexpert120.yomu.benchmark.LibraryJourneys.waitForHome
 import org.junit.Rule
 import org.junit.Test
 
@@ -25,17 +25,17 @@ class BaselineProfileGenerator {
     fun startup() = rule.collect(packageName = APP_ID, includeInStartupProfile = true) {
         pressHome()
         startActivityAndWait()
-        if (device.findObject(By.text(NORMAL_TITLE)) == null) importFixture(context)
-        waitForLibrary()
+        if (device.findObject(By.desc("Continue $NORMAL_TITLE")) == null) importFixture(context)
+        waitForHome()
     }
 
     @Test
     fun journeys() = rule.collect(packageName = APP_ID, includeInStartupProfile = false) {
         pressHome()
         startActivityAndWait()
-        if (device.findObject(By.text(NORMAL_TITLE)) == null) importFixture(context)
-        waitForLibrary()
-        swipeTabs()
+        if (device.findObject(By.desc("Continue $NORMAL_TITLE")) == null) importFixture(context)
+        waitForHome()
+        browse()
         readJourney()
     }
 }

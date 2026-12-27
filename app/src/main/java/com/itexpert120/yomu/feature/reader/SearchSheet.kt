@@ -53,6 +53,7 @@ import com.itexpert120.yomu.core.designsystem.YomuNoticeTone
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
+import com.itexpert120.yomu.core.designsystem.yomuSheetHeight
 import com.itexpert120.yomu.core.reader.ReaderSearchResult
 import com.itexpert120.yomu.core.web.openWebSearchSheet
 
@@ -120,7 +121,7 @@ internal fun ReaderSearchSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .readerSheetHeight(fraction = 0.82f, fill = true),
+            .yomuSheetHeight(fraction = 0.82f, fill = true),
     ) {
         Row(
             modifier = Modifier

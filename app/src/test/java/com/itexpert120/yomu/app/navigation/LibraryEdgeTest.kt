@@ -1,6 +1,7 @@
 package com.itexpert120.yomu.app.navigation
 
 import androidx.compose.ui.unit.dp
+import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelMargin
 import com.itexpert120.yomu.feature.bookdetails.bookPaneWidth
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -10,7 +11,7 @@ class LibraryEdgeTest {
     private fun edgeDp(density: Float, openness: Float): Float {
         val windowDp = 1280.dp
         val fullPx = (windowDp.value * density).toInt()
-        val roomPx = (bookPaneWidth(windowDp).value + 16f) * density
+        val roomPx = (bookPaneWidth(windowDp).value + YomuFloatingPanelMargin.value) * density
         return libraryVisibleEdge(fullPx, roomPx, openness) / density
     }
 
@@ -21,14 +22,14 @@ class LibraryEdgeTest {
     }
 
     @Test
-    fun `open it ends 16dp before the 400dp pane, at any density`() {
-        assertEquals(864f, edgeDp(2f, 1f), 0.5f)
-        assertEquals(864f, edgeDp(3f, 1f), 0.5f)
+    fun `open it ends where the floating panel and its margin begin, at any density`() {
+        assertEquals(868f, edgeDp(2f, 1f), 0.5f)
+        assertEquals(868f, edgeDp(3f, 1f), 0.5f)
     }
 
     @Test
     fun `half open it is half way`() {
-        assertEquals(1072f, edgeDp(2f, 0.5f), 0.5f)
-        assertEquals(1072f, edgeDp(3f, 0.5f), 0.5f)
+        assertEquals(1074f, edgeDp(2f, 0.5f), 0.5f)
+        assertEquals(1074f, edgeDp(3f, 0.5f), 0.5f)
     }
 }

@@ -4,8 +4,8 @@ import com.itexpert120.yomu.core.model.Book
 import com.itexpert120.yomu.core.model.BookId
 import com.itexpert120.yomu.core.model.SortMode
 import com.itexpert120.yomu.data.collections.CatalogEntry
-import com.itexpert120.yomu.data.collections.LibraryTabKeys
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LibraryQueryTest {
@@ -25,15 +25,24 @@ class LibraryQueryTest {
     }
 
     @Test
-    fun searchCoversEveryBookUnlessATabNarrowsIt() {
+    fun searchMatchesTitlesAnywhereInTheLibrary() {
         val books = listOf(entry("moby", 0, 0), entry("mobile", 0, 0, "c1"), entry("emma", 0, 0))
-        assertEquals(listOf("moby", "mobile"), books.searchResults("mob", null).ids())
-        assertEquals(listOf("mobile"), books.searchResults("mob", LibraryTabKeys.collection("c1")).ids())
+        assertEquals(listOf("moby", "mobile"), books.matching("MOB").ids())
+        assertEquals(3, books.matching("").size)
+    }
+
+    @Test
+    fun timeLeftNeedsEnoughReadingToGoBy() {
+        assertEquals("7 h left", timeLeftLabel(progress = 0.34f, seconds = 13_000))
+        assertEquals("30 min left", timeLeftLabel(progress = 0.5f, seconds = 1_800))
+        assertNull(timeLeftLabel(progress = 0.5f, seconds = 600))
+        assertNull(timeLeftLabel(progress = 0.01f, seconds = 3_600))
+        assertNull(timeLeftLabel(progress = 1f, seconds = 36_000))
     }
 
     @Test
     fun organizingABookOffTheScreenDeselectsIt() {
-        // "a" moved into a collection from Default; "b" stayed; "c" was picked on another tab.
+        // "a" moved off the open collection; "b" stayed; "c" was picked in another.
         assertEquals(
             setOf("b", "c"),
             selectionAfterOrganize(selected = setOf("a", "b", "c"), shownBefore = setOf("a", "b"), shownNow = setOf("b")),

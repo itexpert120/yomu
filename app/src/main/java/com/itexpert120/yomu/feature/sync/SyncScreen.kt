@@ -278,7 +278,7 @@ fun SyncScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(stack.sheet)
+            .background(stack.desk)
             .then(if (onBack != null) Modifier.statusBarsPadding() else Modifier),
     ) {
         if (onBack != null) SettingsTopRow(title = "Sync", onBack = onBack)

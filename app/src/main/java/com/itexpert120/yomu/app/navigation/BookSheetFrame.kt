@@ -33,8 +33,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.LayoutDirection
+import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelMargin
 import com.itexpert120.yomu.core.designsystem.YomuMotion
-import com.itexpert120.yomu.core.designsystem.YomuSheetEdge
+import com.itexpert120.yomu.core.designsystem.YomuScrim
 import com.itexpert120.yomu.core.designsystem.rememberSettlingSpatialSpring
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.feature.bookdetails.BookSheetHold
@@ -47,45 +48,13 @@ import kotlin.math.roundToInt
 
 /**
  * How far (px, from its start edge) the library beside a book pane is visible: its full width
- * [fullPx] less [roomPx] (the pane's width and the desk gap before it) by how far the pane is
+ * [fullPx] less [roomPx] (the panel and its margin) by how far the pane is
  * open ([openness], 0..1). Both in px of the same window.
  */
 internal fun libraryVisibleEdge(fullPx: Int, roomPx: Float, openness: Float): Int = (fullPx - (roomPx * openness.coerceIn(0f, 1f)).roundToInt()).coerceIn(0, fullPx)
 
-/**
- * The library's clip while a book pane moves: everything up to [visible] px from its start edge,
- * except that the sheet ([sheet], when there is one) ends [YomuSheetEdge.endInset] short of that
- * edge with its rounded top-end corner — exactly as the sheet itself ends at rest — so the corner
- * stays round through the move and nothing changes when it settles. The area above the sheet
- * (the pile, on the desk) is cut straight. Mirrored under RTL.
- */
-internal fun libraryClipPath(width: Float, height: Float, visible: Float, sheet: YomuSheetEdge?, rtl: Boolean): Path {
-    fun x(value: Float) = if (rtl) width - value else value
-    val path = Path()
-    if (sheet == null) {
-        path.addRect(Rect(x(0f).coerceAtMost(x(visible)), 0f, x(0f).coerceAtLeast(x(visible)), height))
-        return path
-    }
-    val top = sheet.top.coerceIn(0f, height)
-    val sheetEnd = (visible - sheet.endInset).coerceAtLeast(0f)
-    val r = sheet.radius.coerceIn(0f, minOf(sheetEnd, height - top).coerceAtLeast(0f))
-    path.moveTo(x(0f), 0f)
-    path.lineTo(x(visible), 0f)
-    path.lineTo(x(visible), top)
-    path.lineTo(x(sheetEnd - r), top)
-    if (r > 0f) {
-        // The sheet's top-end corner, a quarter circle from its top edge down to its end edge.
-        val left = if (rtl) x(sheetEnd) else sheetEnd - 2 * r
-        path.arcTo(Rect(left, top, left + 2 * r, top + 2 * r), if (rtl) 270f else 270f, if (rtl) -90f else 90f, false)
-    }
-    path.lineTo(x(sheetEnd), height)
-    path.lineTo(x(0f), height)
-    path.close()
-    return path
-}
-
-/** Behind an open book the library dims to 80% (spec: black at 20%, never blur). */
-internal const val SheetDim = 0.2f
+/** How much the library dims behind an open book ([YomuScrim]; never a blur). */
+internal val SheetDim = YomuScrim.alpha
 
 /**
  * How far a book pane beside the library (medium widths and up) is open, [openness] 0..1, read
@@ -123,7 +92,7 @@ internal class BookPaneSpace {
  * never removed while a book is open — see [YomuNavHost]), so nothing stands in for it.
  *
  * On a phone the book sheet rises from the bottom on the spatial default spring over the library,
- * which dims to 80% on the effects spring and never moves or scales; the dimmed library takes no
+ * which dims on the effects spring and never moves or scales; the dimmed library takes no
  * touches. Closing is Stack's one back motion ([BackSlide]): the sheet slides back down and the dim
  * lifts with it — following the finger during a back gesture, from rest on a back tap or the close
  * button, and from wherever a drag let go of it ([BookSheetHold], handed over by the sheet).
@@ -228,7 +197,7 @@ internal fun AnimatedContentScope.BookSheetFrame(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val besideLibrary = paneMode && bookPaneBesideLibrary(maxWidth, maxHeight)
-        val paneWidthPx = with(LocalDensity.current) { bookPaneWidth(maxWidth).toPx() }
+        val paneWidthPx = with(LocalDensity.current) { (bookPaneWidth(maxWidth) + YomuFloatingPanelMargin).toPx() }
         if (!besideLibrary) {
             Box(
                 Modifier

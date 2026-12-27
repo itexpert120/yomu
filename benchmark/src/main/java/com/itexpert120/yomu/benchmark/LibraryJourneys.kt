@@ -34,25 +34,32 @@ internal object LibraryJourneys {
         device.waitForIdle()
     }
 
-    fun MacrobenchmarkScope.waitForLibrary(): UiObject2 = required(By.res("library-pager"), 15_000L)
+    /** The app opens on Home, over the book in progress; the library is its own tab. */
+    fun MacrobenchmarkScope.waitForHome(): UiObject2 = required(By.desc("Continue $NORMAL_TITLE"), 15_000L)
 
-    /** Swipes across the library tabs and back, the pager driving the pill indicator. */
-    fun MacrobenchmarkScope.swipeTabs() {
-        val pager = waitForLibrary()
-        pager.setGestureMargin(device.displayWidth / 8)
-        repeat(3) {
-            pager.swipe(Direction.LEFT, 0.8f)
+    fun MacrobenchmarkScope.openLibrary(): UiObject2 {
+        tap(By.text("Library"))
+        return required(By.res("library-grid"), 15_000L)
+    }
+
+    /** Goes round the top-level pages and scrolls the library. */
+    fun MacrobenchmarkScope.browse() {
+        repeat(2) {
+            val grid = openLibrary()
+            grid.setGestureMargin(device.displayHeight / 6)
+            grid.fling(Direction.DOWN)
             device.waitForIdle()
-        }
-        repeat(3) {
-            pager.swipe(Direction.RIGHT, 0.8f)
+            tap(By.text("Statistics"))
             device.waitForIdle()
+            tap(By.text("Home"))
+            waitForHome()
         }
     }
 
     /** Library → book details → scroll the contents → reader → a few page turns → back out. */
     fun MacrobenchmarkScope.readJourney() {
-        tap(By.text(NORMAL_TITLE).hasAncestor(By.res("library-pager")))
+        openLibrary()
+        tap(By.desc(NORMAL_TITLE))
         required(By.res("book-details-read"))
         device.findObject(By.scrollable(true))?.let { list ->
             list.setGestureMargin(device.displayHeight / 6)
@@ -69,7 +76,7 @@ internal object LibraryJourneys {
         }
         // The reader may spend the first Back revealing its chrome; press until details is back.
         backUntil(By.res("book-details-read"))
-        backUntil(By.res("library-pager"))
+        backUntil(By.res("library-grid"))
     }
 
     /**

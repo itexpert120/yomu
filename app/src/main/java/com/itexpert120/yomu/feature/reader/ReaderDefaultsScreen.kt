@@ -145,7 +145,7 @@ internal fun ReaderDefaultsScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(stack.sheet),
+            .background(stack.desk),
     ) {
         val sideBySide = YomuWidthClass.fromWidth(maxWidth).isExpanded
         val gutter = if (onBack == null || sideBySide) 32.dp else 24.dp
