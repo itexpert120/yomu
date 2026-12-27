@@ -56,10 +56,6 @@ private fun pageSet(page: Color, ink: Color, muted: Color, sheet: Color, raised:
     rule = lerp(sheet, ink, 0.12f),
     track = track,
     danger = if (dark) Color(0xFFFF9F92) else Color(0xFFB83A2A),
-    // On the page the one colour is the ink itself: nothing tinted sits beside the text.
-    accent = ink,
-    onAccent = on,
-    accentInk = ink,
     isDark = dark,
     elevated = sheet,
     lifted = if (dark) track else Color.White,

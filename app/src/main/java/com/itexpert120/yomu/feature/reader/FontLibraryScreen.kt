@@ -274,8 +274,8 @@ private fun FontTile(
             ) { shown ->
                 when (shown) {
                     FontTileState.Available -> Icon(StackIcons.Download, contentDescription = null, tint = stack.muted, modifier = Modifier.size(20.dp))
-                    FontTileState.Downloading -> CircularProgressIndicator(Modifier.size(20.dp), color = stack.accentInk, strokeWidth = 2.dp, trackColor = stack.track)
-                    FontTileState.Installed -> Icon(StackIcons.Check, contentDescription = null, tint = stack.accentInk, modifier = Modifier.size(20.dp))
+                    FontTileState.Downloading -> CircularProgressIndicator(Modifier.size(20.dp), color = stack.ink, strokeWidth = 2.dp, trackColor = stack.track)
+                    FontTileState.Installed -> Icon(StackIcons.Check, contentDescription = null, tint = stack.ink, modifier = Modifier.size(20.dp))
                 }
             }
         }

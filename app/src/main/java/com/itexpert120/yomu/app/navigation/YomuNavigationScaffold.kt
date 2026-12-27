@@ -294,7 +294,7 @@ private fun SidebarItem(
 ) {
     val stack = YomuTheme.stack
     val shape = RoundedCornerShape(12.dp)
-    val color = if (selected) stack.accentInk else stack.muted
+    val color = if (selected) stack.ink else stack.muted
     Row(
         modifier = Modifier
             .fillMaxWidth()

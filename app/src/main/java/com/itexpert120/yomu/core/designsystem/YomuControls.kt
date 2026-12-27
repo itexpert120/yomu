@@ -97,7 +97,7 @@ fun YomuButton(
 ) {
     val stack = YomuTheme.stack
     val (container, content) = when (emphasis) {
-        YomuButtonEmphasis.Primary -> stack.accent to stack.onAccent
+        YomuButtonEmphasis.Primary -> stack.ink to stack.onInk
         YomuButtonEmphasis.Secondary -> stack.raised to stack.ink
         YomuButtonEmphasis.Ghost -> Color.Transparent to stack.ink
         YomuButtonEmphasis.Danger -> Color.Transparent to stack.danger
@@ -496,9 +496,9 @@ fun YomuSelectableChip(
     )
     val stack = YomuTheme.stack
     val raised = stack.raised
-    val ink = stack.accent
+    val ink = stack.ink
     val restContent = stack.body
-    val selectedContent = stack.onAccent
+    val selectedContent = stack.onInk
     val contentColor = ColorProducer { lerp(restContent, selectedContent, fill.value.coerceIn(0f, 1f)) }
     val optionPainter = rememberVectorPainter(icon)
     val checkPainter = rememberVectorPainter(StackIcons.Check)

@@ -103,7 +103,7 @@ private fun RowScope.ThemeSymbol(icon: ImageVector, colors: StackColors) {
 internal fun Modifier.choiceRing(chosen: Boolean, shape: RoundedCornerShape): Modifier {
     val stack = YomuTheme.stack
     val width by animateDpAsState(if (chosen) 2.5.dp else 1.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "ring")
-    val color by animateColorAsState(if (chosen) stack.accentInk else stack.track, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "ringColor")
+    val color by animateColorAsState(if (chosen) stack.ink else stack.track, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "ringColor")
     return border(width.coerceAtLeast(0.dp), color, shape)
 }
 

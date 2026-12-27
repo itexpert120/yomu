@@ -300,7 +300,7 @@ private fun BoxScope.SelectionMark(selecting: Boolean, selected: Boolean, small:
     val animate = yomuAnimationsEnabled()
     val stack = YomuTheme.stack
     val fill by animateColorAsState(
-        targetValue = if (selected) stack.accent else Color.Black.copy(alpha = 0.25f),
+        targetValue = if (selected) stack.ink else Color.Black.copy(alpha = 0.25f),
         animationSpec = if (animate) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
         label = "selectionMarkFill",
     )
@@ -325,7 +325,7 @@ private fun BoxScope.SelectionMark(selecting: Boolean, selected: Boolean, small:
                 Icon(
                     imageVector = StackIcons.Check,
                     contentDescription = null,
-                    tint = stack.onAccent,
+                    tint = stack.onInk,
                     modifier = Modifier.size(if (small) 14.dp else 16.dp),
                 )
             }

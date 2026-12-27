@@ -115,9 +115,9 @@ fun YomuNavigationBarItem(
         label = { YomuNavigationLabel(label) },
         // Active is ink with the filled icon; there is no indicator.
         colors = ShortNavigationBarItemDefaults.colors(
-            selectedIconColor = stack.accentInk,
-            selectedTextColorTopIconPosition = stack.accentInk,
-            selectedTextColorStartIconPosition = stack.accentInk,
+            selectedIconColor = stack.ink,
+            selectedTextColorTopIconPosition = stack.ink,
+            selectedTextColorStartIconPosition = stack.ink,
             selectedIndicatorColor = Color.Transparent,
             unselectedIconColor = stack.muted,
             unselectedTextColor = stack.muted,
@@ -167,9 +167,9 @@ fun YomuNavigationRailItem(
         icon = { Icon(if (selected) selectedIcon else icon, contentDescription = null) },
         label = { YomuNavigationLabel(label) },
         colors = WideNavigationRailItemDefaults.colors(
-            selectedIconColor = stack.accentInk,
-            selectedTextColorTopIconPosition = stack.accentInk,
-            selectedTextColorStartIconPosition = stack.accentInk,
+            selectedIconColor = stack.ink,
+            selectedTextColorTopIconPosition = stack.ink,
+            selectedTextColorStartIconPosition = stack.ink,
             selectedIndicatorColor = Color.Transparent,
             unselectedIconColor = stack.muted,
             unselectedTextColor = stack.muted,

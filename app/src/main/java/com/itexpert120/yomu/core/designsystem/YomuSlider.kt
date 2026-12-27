@@ -49,7 +49,7 @@ fun YomuSlider(
         enabled = enabled,
         onValueChangeFinished = onValueChangeFinished,
         thumb = {
-            Box(Modifier.size(width = 6.dp, height = 24.dp).background(stack.accentInk, SliderHandleShape))
+            Box(Modifier.size(width = 6.dp, height = 24.dp).background(stack.ink, SliderHandleShape))
         },
         track = { sliderState ->
             Canvas(Modifier.fillMaxWidth().height(4.dp)) {
@@ -59,7 +59,7 @@ fun YomuSlider(
                 val fraction = ((sliderState.value - range.start) / span).coerceIn(0f, 1f)
                 val radius = CornerRadius(size.height / 2f)
                 drawRoundRect(stack.track, cornerRadius = radius)
-                drawRoundRect(stack.accentInk, topLeft = Offset.Zero, size = Size(size.width * fraction, size.height), cornerRadius = radius)
+                drawRoundRect(stack.ink, topLeft = Offset.Zero, size = Size(size.width * fraction, size.height), cornerRadius = radius)
             }
         },
     )

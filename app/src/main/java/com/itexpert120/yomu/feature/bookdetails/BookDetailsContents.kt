@@ -464,10 +464,10 @@ private fun SelectionBox(selected: Boolean) {
         modifier = Modifier
             .size(22.dp)
             .clip(shape)
-            .then(if (selected) Modifier.background(stack.accent) else Modifier.border(1.5.dp, stack.faint, shape)),
+            .then(if (selected) Modifier.background(stack.ink) else Modifier.border(1.5.dp, stack.faint, shape)),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) Icon(StackIcons.Check, contentDescription = null, tint = stack.onAccent, modifier = Modifier.size(18.dp))
+        if (selected) Icon(StackIcons.Check, contentDescription = null, tint = stack.onInk, modifier = Modifier.size(18.dp))
     }
 }
 

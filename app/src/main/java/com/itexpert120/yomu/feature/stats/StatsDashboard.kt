@@ -266,7 +266,7 @@ private val MaxBarWidth = 30.dp
 private fun barFills(bar: TrendBar, stack: StackColors): List<Pair<Color, Float>> {
     if (bar.seconds == 0L) return listOf(stack.rule to 1f)
     val known = bar.parts.sumOf { it.seconds }
-    if (known == 0L) return listOf(stack.accentInk to 1f)
+    if (known == 0L) return listOf(stack.ink to 1f)
     val whole = maxOf(bar.seconds, known).toFloat()
     // A book opened for a moment would only be a stray stripe: its time goes to the day's main book.
     val (shown, slivers) = bar.parts.partition { it.seconds / whole >= MinPartShare }

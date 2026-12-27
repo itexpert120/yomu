@@ -26,7 +26,7 @@ class CoverToneTest {
                         assertTrue("$seed ${contrast(text, surface)}", contrast(text, surface) >= 4.5f)
                     }
                 }
-                assertTrue(contrast(on.onAccent, on.accent) >= 7f)
+                assertTrue(contrast(on.onInk, on.ink) >= 7f)
             }
         }
     }

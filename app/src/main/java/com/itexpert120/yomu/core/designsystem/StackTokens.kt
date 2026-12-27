@@ -55,14 +55,6 @@ data class StackColors(
     /** Control tracks, "off" states and secondary borders. */
     val track: Color,
     val danger: Color,
-    /**
-     * The app's one colour. It fills the primary action and marks what is on: a switch, a chosen item,
-     * how far through a book you are. Never decoration, never a surface.
-     */
-    val accent: Color,
-    val onAccent: Color,
-    /** [accent] as a mark or word on the page: lighter in the dark, so it reads. */
-    val accentInk: Color,
     val isDark: Boolean,
     /**
      * Surfaces that float over the page: bottom and side sheets, dialogs, the book panel. White on
@@ -87,20 +79,17 @@ data class StackColors(
 
     companion object {
         val Light = StackColors(
-            desk = Color(0xFFFCFCFB),
-            sheet = Color(0xFFF2F5F3),
-            raised = Color(0xFFEAEEEB),
-            ink = Color(0xFF191D1B),
+            desk = Color(0xFFFCFCFC),
+            sheet = Color(0xFFF4F4F4),
+            raised = Color(0xFFEDEDED),
+            ink = Color(0xFF1C1C1C),
             onInk = Color(0xFFFFFFFF),
-            body = Color(0xFF353B38),
-            muted = Color(0xFF59625D),
-            faint = Color(0xFF616A65),
-            rule = Color(0xFFE4E9E6),
-            track = Color(0xFFCDD4D0),
+            body = Color(0xFF3A3A3A),
+            muted = Color(0xFF606060),
+            faint = Color(0xFF686868),
+            rule = Color(0xFFE8E8E8),
+            track = Color(0xFFD2D2D2),
             danger = Color(0xFFB3261E),
-            accent = Color(0xFF1F6A50),
-            onAccent = Color(0xFFFFFFFF),
-            accentInk = Color(0xFF1F6A50),
             isDark = false,
             elevated = Color(0xFFFFFFFF),
             lifted = Color(0xFFFFFFFF),
@@ -109,33 +98,30 @@ data class StackColors(
         // Dark: elevation is lightness, as shadows don't show. A card or a floating sheet sits a step
         // above the page, controls (raised) above both, and a chosen chip (lifted) above its track.
         val Dark = StackColors(
-            desk = Color(0xFF111412),
-            sheet = Color(0xFF1B201D),
-            raised = Color(0xFF292F2B),
-            ink = Color(0xFFECEFED),
-            onInk = Color(0xFF141816),
-            body = Color(0xFFD0D6D2),
-            muted = Color(0xFFA2ABA6),
-            faint = Color(0xFF949D98),
-            rule = Color(0xFF262C29),
-            track = Color(0xFF444C47),
+            desk = Color(0xFF131313),
+            sheet = Color(0xFF1F1F1F),
+            raised = Color(0xFF2D2D2D),
+            ink = Color(0xFFEEEEEE),
+            onInk = Color(0xFF171717),
+            body = Color(0xFFD4D4D4),
+            muted = Color(0xFFA9A9A9),
+            faint = Color(0xFF9B9B9B),
+            rule = Color(0xFF2B2B2B),
+            track = Color(0xFF4A4A4A),
             danger = Color(0xFFFF9F92),
-            accent = Color(0xFF2C7A5E),
-            onAccent = Color(0xFFFFFFFF),
-            accentInk = Color(0xFF62BA97),
             isDark = true,
-            elevated = Color(0xFF202623),
-            lifted = Color(0xFF49524D),
+            elevated = Color(0xFF252525),
+            lifted = Color(0xFF505050),
         )
 
         // Pure black: the page is #000 so an OLED panel is off there; everything else keeps Dark's steps.
         val Black = Dark.copy(
             desk = Color(0xFF000000),
-            sheet = Color(0xFF121513),
-            raised = Color(0xFF252A27),
+            sheet = Color(0xFF141414),
+            raised = Color(0xFF292929),
             onInk = Color(0xFF000000),
-            rule = Color(0xFF232826),
-            elevated = Color(0xFF161A18),
+            rule = Color(0xFF272727),
+            elevated = Color(0xFF191919),
         )
 
         internal fun forMode(mode: YomuThemeMode): StackColors = when (mode) {
