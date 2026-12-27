@@ -17,8 +17,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -51,7 +49,12 @@ class FontRepository @Inject constructor(
     settings: ReaderSettingsRepository,
     @ApplicationScope scope: CoroutineScope,
 ) {
-    private val previewSlots = Semaphore(4)
+    private val samples = FontSamples(
+        folder = File(context.cacheDir, "font-samples"),
+        scope = scope,
+        stylesheet = { query -> fetchCss("$CSS_ENDPOINT?$query", "samples") },
+        download = ::httpGetBytes,
+    )
     private val installation = FontInstallationStore(dataStore, settings::replaceCustomFontReferences, fileStorage::deleteFont)
 
     init {
@@ -59,6 +62,8 @@ class FontRepository @Inject constructor(
         scope.launch {
             runCatching { installation.recover() }
             upgradeWoff2()
+            // Earlier versions kept each font's name here.
+            File(context.cacheDir, "font-previews").deleteRecursively()
         }
     }
 
@@ -132,25 +137,8 @@ class FontRepository @Inject constructor(
         }
     }
 
-    /**
-     * A few kilobytes of [family]: just the letters of its own name, so the font page can show each
-     * name in its face without downloading the font. Kept in the cache; null when it can't be had.
-     */
-    suspend fun preview(family: String): File? = withContext(Dispatchers.IO) {
-        val file = File(File(context.cacheDir, "font-previews").apply { mkdirs() }, family.replace(Regex("[^A-Za-z0-9]+"), "_") + ".ttf")
-        if (file.length() > 0) return@withContext file
-        previewSlots.withPermit {
-            runCatching {
-                val name = URLEncoder.encode(family, "UTF-8")
-                val css = fetchCss("$CSS_ENDPOINT?family=$name&text=$name", family)
-                val bytes = httpGetBytes(requireNotNull(SRC_URL.find(css)).groupValues[1])
-                val part = File(file.path + ".part")
-                part.writeBytes(bytes)
-                check(part.renameTo(file))
-                file
-            }.onFailure { if (it is CancellationException) throw it }.getOrNull()
-        }
-    }
+    /** [family]'s [FONT_SAMPLE] line, a few kilobytes; null when it can't be had now. */
+    suspend fun preview(family: String): File? = samples.get(family)
 
     /** Removes an installed custom font and deletes its files. */
     suspend fun remove(family: String) = installation.remove(family)
@@ -170,11 +158,13 @@ class FontRepository @Inject constructor(
                 runCatching { connection.errorStream?.bufferedReader()?.use { it.readText() } }
                 error("Google Fonts returned ${connection.responseCode} for \"$family\"")
             }
+            // Read to its end and closed, not disconnected: the next request reuses the connection.
             return connection.inputStream.use { input ->
                 readBounded(input, MAX_CSS_BYTES).toString(Charsets.UTF_8)
             }
-        } finally {
+        } catch (failure: Exception) {
             runCatching { connection.disconnect() }
+            throw failure
         }
     }
 
@@ -190,8 +180,9 @@ class FontRepository @Inject constructor(
                 error("Font download failed (${connection.responseCode})")
             }
             return connection.inputStream.use { readBounded(it, MAX_FONT_BYTES) }
-        } finally {
+        } catch (failure: Exception) {
             runCatching { connection.disconnect() }
+            throw failure
         }
     }
 

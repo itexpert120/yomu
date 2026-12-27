@@ -2,9 +2,11 @@
 
 package com.itexpert120.yomu.feature.reader
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -36,6 +38,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -57,6 +60,8 @@ import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.yomuChromeEnter
+import com.itexpert120.yomu.core.designsystem.yomuChromeExit
 import com.itexpert120.yomu.core.designsystem.yomuPopupEnter
 import com.itexpert120.yomu.core.designsystem.yomuPopupExit
 import com.itexpert120.yomu.core.designsystem.yomuPressable
@@ -103,53 +108,45 @@ private val MarginLine = 16.dp
 // The discs lie either side of the words.
 private val MarginSideRoom = 72.dp
 
+/** Words in a margin, and what they tell: new words of the same [kind] (a turned page's) are simply set, another kind fades in. */
+@Immutable
+internal data class MarginWords(val text: String?, val kind: String)
+
 /** The words in the top and bottom margins. A spread's two page numbers each stand under their page. */
 @Composable
 internal fun BoxScope.ReaderMarginText(
-    top: String?,
-    bottom: String?,
+    top: MarginWords,
+    bottom: MarginWords,
     margins: ReaderMargins,
-    modifier: Modifier = Modifier,
-    /** Over a scrolling page there is no margin: the words get the page's colour behind them. */
+    /** Over a scrolling page there is no margin: the page fades into its own colour behind the words. */
     washed: Boolean = false,
     below: Dp = 0.dp,
+    topMotion: Modifier = Modifier,
+    bottomMotion: Modifier = Modifier,
 ) {
     val stack = YomuTheme.stack
     val style = StackType.Value.copy(fontSize = 13.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum")
     if (washed) {
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(margins.textTop + MarginWash).pageWash(stack.desk, solid = margins.textTop, fromTop = true))
         Box(
-            modifier.align(Alignment.TopCenter).fillMaxWidth().height(margins.textTop + 32.dp)
-                .background(Brush.verticalGradient(0f to stack.desk, 0.7f to stack.desk, 1f to stack.desk.copy(alpha = 0f))),
-        )
-        Box(
-            modifier.align(Alignment.BottomCenter).fillMaxWidth().height(margins.textBottom + 40.dp)
-                .background(Brush.verticalGradient(0f to stack.desk.copy(alpha = 0f), 0.35f to stack.desk, 1f to stack.desk)),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(margins.textBottom + below + MarginWash)
+                .pageWash(stack.desk, solid = margins.textBottom + below, fromTop = false),
         )
     }
-    if (!top.isNullOrBlank()) {
+    MarginSwap(top, Modifier.align(Alignment.TopCenter).then(topMotion).padding(top = margins.titleTop).padding(horizontal = MarginSideRoom)) { text ->
         Text(
-            text = top,
+            text = text,
             color = stack.muted,
             style = style,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = modifier
-                .align(Alignment.TopCenter)
-                .padding(top = margins.titleTop)
-                .padding(horizontal = MarginSideRoom)
-                .fillMaxWidth()
-                .semantics { heading() },
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
         )
     }
-    if (!bottom.isNullOrBlank()) {
-        val pages = bottom.split('–')
-        Row(
-            modifier.align(Alignment.BottomCenter)
-                .padding(bottom = margins.numberBottom + below)
-                .padding(horizontal = if (pages.size == 2) 0.dp else MarginSideRoom)
-                .fillMaxWidth(),
-        ) {
+    MarginSwap(bottom, Modifier.align(Alignment.BottomCenter).then(bottomMotion).padding(bottom = margins.numberBottom + below)) { text ->
+        val pages = text.split('–')
+        Row(Modifier.padding(horizontal = if (pages.size == 2) 0.dp else MarginSideRoom).fillMaxWidth()) {
             pages.forEach { page ->
                 Text(
                     text = page,
@@ -164,6 +161,47 @@ internal fun BoxScope.ReaderMarginText(
         }
     }
 }
+
+@Composable
+private fun MarginSwap(words: MarginWords, modifier: Modifier, content: @Composable (String) -> Unit) {
+    val enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
+    val exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+    AnimatedContent(
+        targetState = words,
+        modifier = modifier.fillMaxWidth().heightIn(min = MarginLine),
+        contentKey = { it.kind to it.text.isNullOrBlank() },
+        transitionSpec = { enter togetherWith exit using null },
+        label = "marginWords",
+    ) { shown -> if (!shown.text.isNullOrBlank()) content(shown.text) }
+}
+
+/** How far past the margin's words the page takes to come back. */
+private val MarginWash = 56.dp
+
+/**
+ * The page's own [color] over the page: whole behind the margin's words ([solid] from the edge), then
+ * eased away on a smooth curve, so no line shows where it begins or ends.
+ */
+private fun Modifier.pageWash(color: Color, solid: Dp, fromTop: Boolean): Modifier = drawWithCache {
+    val hold = (solid.toPx() / size.height).coerceIn(0f, 1f)
+    val stops = Array(WashSteps + 1) { step ->
+        val t = step / WashSteps.toFloat()
+        val at = hold * WashHold + (1f - hold * WashHold) * t
+        // Smootherstep: flat at both ends.
+        val eased = t * t * t * (t * (t * 6f - 15f) + 10f)
+        at to color.copy(alpha = color.alpha * WashStrength * (1f - eased))
+    }
+    val brush = if (fromTop) {
+        Brush.verticalGradient(*stops, startY = 0f, endY = size.height)
+    } else {
+        Brush.verticalGradient(*stops, startY = size.height, endY = 0f)
+    }
+    onDrawBehind { drawRect(brush) }
+}
+
+private const val WashSteps = 12
+private const val WashHold = 0.8f
+private const val WashStrength = 0.97f
 
 /** A page that is kept carries a small mark in its corner. */
 @Composable
@@ -198,22 +236,22 @@ internal fun BoxScope.ReaderControls(
     onOpenMenu: () -> Unit,
     actions: ReaderMenuActions,
 ) {
-    val enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
-    val exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+    // Each comes in from its own edge; the menu's disc only fades where its card takes over.
+    val fade = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
     // Centred on the line of the margin's words.
     val discShift = 24.dp - MarginLine / 2
     AnimatedVisibility(
         visible = visible,
-        enter = enter,
-        exit = exit,
+        enter = yomuChromeEnter(fromBottom = false),
+        exit = yomuChromeExit(toBottom = false),
         modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp).offset(y = (margins.titleTop - discShift).coerceAtLeast(0.dp)),
     ) {
         ReaderDisc(StackIcons.Close, "Close book", onClose)
     }
     AnimatedVisibility(
         visible = visible && !menuOpen,
-        enter = enter,
-        exit = exit,
+        enter = yomuChromeEnter(),
+        exit = if (visible) fade else yomuChromeExit(),
         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = (margins.numberBottom - discShift).coerceAtLeast(0.dp)),
     ) {
         ReaderDisc(StackIcons.Toc, "Menu", onOpenMenu)

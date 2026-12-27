@@ -205,6 +205,9 @@ internal fun SettingsSubpage(
     background: Color = YomuTheme.stack.desk,
     contentPadding: Dp = 24.dp,
     scrollable: Boolean = true,
+    maxWidth: Dp = YomuReadableMaxWidth,
+    // Off for content that scrolls itself down behind the gesture bar.
+    bottomPadding: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -226,11 +229,16 @@ internal fun SettingsSubpage(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = YomuReadableMaxWidth + contentPadding * 2)
+                    .widthIn(max = maxWidth + contentPadding * 2)
                     .fillMaxWidth()
                     .padding(horizontal = contentPadding)
-                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom))
-                    .padding(bottom = 24.dp),
+                    .then(
+                        if (bottomPadding) {
+                            Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom)).padding(bottom = 24.dp)
+                        } else {
+                            Modifier
+                        },
+                    ),
                 content = content,
             )
         }

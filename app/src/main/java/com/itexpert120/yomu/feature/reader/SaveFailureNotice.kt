@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -128,7 +129,8 @@ internal fun <T : Any> ReaderFloatingNotice(value: T?, onSwipeAway: (() -> Unit)
     val scope = rememberCoroutineScope()
     val pushed = remember(value != null) { Animatable(0f) }
     val back = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    Popup(alignment = Alignment.BottomCenter) {
+    // Unclipped: clipping would move it up in one frame when the system's bars come with the controls.
+    Popup(alignment = Alignment.BottomCenter, properties = PopupProperties(clippingEnabled = false)) {
         AnimatedVisibility(visibleState = visibleState, enter = yomuPopupEnter(BottomCenterOrigin), exit = yomuPopupExit(BottomCenterOrigin)) {
             // The padding sits inside the popup window so the shadow isn't clipped by it.
             Box(

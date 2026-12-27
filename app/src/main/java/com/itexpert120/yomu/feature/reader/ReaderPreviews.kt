@@ -77,8 +77,8 @@ private fun ReaderChromeSample(theme: ReaderThemeMode, controls: Boolean, belowH
                 modifier = Modifier.padding(horizontal = 26.dp, vertical = 82.dp),
             )
             ReaderMarginText(
-                top = if (controls) "6 min left in chapter" else "The Piper at the Gates of Dawn",
-                bottom = marginPageLabel("27", "194", 12, tapped = false).takeUnless { controls },
+                top = if (controls) MarginWords("6 min left in chapter", "left") else MarginWords("The Piper at the Gates of Dawn", "title"),
+                bottom = MarginWords(marginPageLabel("27", "194", 12, tapped = false).takeUnless { controls }, "page"),
                 margins = margins,
                 below = belowHinge,
             )

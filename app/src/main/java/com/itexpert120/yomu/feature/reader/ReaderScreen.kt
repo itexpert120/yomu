@@ -15,6 +15,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -58,6 +60,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.ViewCompat
@@ -320,6 +323,7 @@ fun ReaderScreen(
             }
         }
     }
+    val marginSpring = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     val revealTravelPx = with(LocalDensity.current) { ChapterRevealTravel.toPx() }
     // Session creation changes which layer owns the opening scrim. Keep the indicator as movable
     // content so Compose transfers its animation state instead of disposing and restarting it.
@@ -396,23 +400,46 @@ fun ReaderScreen(
                     exit = fadeOut(fastEffectsSpec),
                     modifier = Modifier.matchParentSize(),
                 ) {
+                    // On a scrolling page the words leave with the controls, saying what they said.
+                    val tapped = controls || !paged
+                    val menu = remember { booleanArrayOf(false) }
+                    if (tapped == controls) menu[0] = state.chrome.menuOpen
+                    val menuOpen = menu[0]
+                    // There they also come from their own edges; in a paged book's margins they stand still.
+                    val moves = !paged && yomuAnimationsEnabled()
+                    fun fromEdge(sign: Int) = if (!moves) {
+                        Modifier
+                    } else {
+                        Modifier.animateEnterExit(
+                            enter = slideInVertically(marginSpring) { sign * it / 4 },
+                            exit = slideOutVertically(marginSpring) { sign * it / 4 },
+                        )
+                    }
                     Box(Modifier.fillMaxSize()) {
                         ReaderMarginText(
-                            top = if (state.chrome.menuOpen) {
-                                ReadingTime.chapterLabel(reading.minutesLeftInChapter)
-                                    ?: chapterRemainingLabel(reading.settings.layout, reading.chapterPagesLeft, reading.chapterProgression)
+                            top = if (menuOpen) {
+                                MarginWords(
+                                    ReadingTime.chapterLabel(reading.minutesLeftInChapter)
+                                        ?: chapterRemainingLabel(reading.settings.layout, reading.chapterPagesLeft, reading.chapterProgression),
+                                    kind = "left",
+                                )
                             } else {
-                                reading.chapterTitle ?: reading.title
+                                MarginWords(reading.chapterTitle ?: reading.title, kind = "title")
                             },
-                            bottom = marginPageLabel(
-                                pageLabel = reading.shownPage,
-                                lastPage = reading.lastPage,
-                                progressPercent = reading.progressPercent,
-                                tapped = controls,
-                            ).takeUnless { noticeShown || state.chrome.menuOpen },
+                            bottom = MarginWords(
+                                marginPageLabel(
+                                    pageLabel = reading.shownPage,
+                                    lastPage = reading.lastPage,
+                                    progressPercent = reading.progressPercent,
+                                    tapped = tapped,
+                                ).takeUnless { noticeShown || menuOpen },
+                                kind = if (tapped) "place" else "page",
+                            ),
                             margins = margins,
                             washed = !paged,
                             below = belowHinge,
+                            topMotion = fromEdge(-1),
+                            bottomMotion = fromEdge(1),
                         )
                         ReaderBookmarkMark(reading.currentPageBookmarked, margins)
                     }
