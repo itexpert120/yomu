@@ -6,12 +6,14 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -45,12 +47,18 @@ class YomuPressIndication(
     private val outset: Dp = YomuPressOutset,
     // The tint's colour; unspecified = the content colour where the element sits.
     private val color: Color = Color.Unspecified,
+    // How large the element draws itself inside its bounds, so the tint keeps to what is seen.
+    private val scale: State<Float>? = null,
 ) : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode = YomuPressNode(interactionSource, shape, outset, color)
+    override fun create(interactionSource: InteractionSource): DelegatableNode = YomuPressNode(interactionSource, shape, outset, color, scale)
 
-    override fun equals(other: Any?): Boolean = other is YomuPressIndication && other.shape == shape && other.outset == outset && other.color == color
+    override fun equals(other: Any?): Boolean = other is YomuPressIndication &&
+        other.shape == shape &&
+        other.outset == outset &&
+        other.color == color &&
+        other.scale === scale
 
-    override fun hashCode(): Int = (31 * shape.hashCode() + outset.hashCode()) * 31 + color.hashCode()
+    override fun hashCode(): Int = ((31 * shape.hashCode() + outset.hashCode()) * 31 + color.hashCode()) * 31 + (scale?.hashCode() ?: 0)
 }
 
 private class YomuPressNode(
@@ -58,6 +66,7 @@ private class YomuPressNode(
     private val shape: Shape,
     private val outset: Dp,
     private val tint: Color,
+    private val drawnScale: State<Float>?,
 ) : Modifier.Node(),
     DrawModifierNode,
     CompositionLocalConsumerModifierNode {
@@ -103,11 +112,13 @@ private class YomuPressNode(
         if (a <= 0f) return
         val o = outset.toPx()
         val color = tint.takeOrElse { currentValueOf(LocalContentColor) }
-        translate(-o, -o) {
-            drawOutline(
-                outline = shape.createOutline(Size(size.width + o * 2, size.height + o * 2), layoutDirection, this),
-                color = color.copy(alpha = color.alpha * PressAlpha * a),
-            )
+        scale(drawnScale?.value ?: 1f) {
+            translate(-o, -o) {
+                drawOutline(
+                    outline = shape.createOutline(Size(size.width + o * 2, size.height + o * 2), layoutDirection, this),
+                    color = color.copy(alpha = color.alpha * PressAlpha * a),
+                )
+            }
         }
     }
 }

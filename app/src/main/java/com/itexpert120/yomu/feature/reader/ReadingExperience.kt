@@ -170,8 +170,8 @@ data class ReadingExperienceState(
         get() = locator?.let { bookmarks.at(it.bookmarkAnchor()).isNotEmpty() } ?: false
 }
 
-/** "Continue from <device> at <percent>%?" */
-data class SyncOfferUi(val device: String?, val percent: Int, val locatorJson: String)
+/** Another device is further on in this book, [progress] (0..1) of the way through. */
+data class SyncOfferUi(val device: String?, val progress: Double, val locatorJson: String)
 
 internal sealed interface ReadingExperienceEvent {
     data object ToggleChrome : ReadingExperienceEvent
@@ -421,7 +421,7 @@ internal class ReadingExperience(
         }
         scope.launch {
             syncOffer.collect { offer ->
-                val ui = offer?.let { SyncOfferUi(it.device, (it.progress * 100).roundToInt().coerceIn(0, 100), it.locatorJson) }
+                val ui = offer?.let { SyncOfferUi(it.device, it.progress.toDouble().coerceIn(0.0, 1.0), it.locatorJson) }
                 _state.update { it.copy(syncOffer = ui) }
             }
         }

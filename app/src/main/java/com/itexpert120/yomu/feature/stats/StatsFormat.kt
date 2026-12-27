@@ -2,6 +2,7 @@ package com.itexpert120.yomu.feature.stats
 
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAccessor
@@ -42,7 +43,6 @@ internal fun formatDays(days: Int): String = plural(days, "day")
 /** "412,000": the full number, grouped for the reader's locale. */
 internal fun formatGrouped(value: Long): String = java.text.NumberFormat.getIntegerInstance().format(value)
 
-private val ClockFormat = LocaleDateFormatter("h:mm a")
 private val DayFormat = LocaleDateFormatter("EEE d MMM")
 private val DayWithYearFormat = LocaleDateFormatter("EEE d MMM yyyy")
 
@@ -59,18 +59,10 @@ private class LocaleDateFormatter(private val pattern: String) {
     }
 }
 
-internal fun formatClock(millis: Long): String = ClockFormat.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
-
-/** "8:12 – 8:44 PM" style range for a session that started at [startMillis] and lasted [seconds]. */
-internal fun formatClockRange(startMillis: Long, seconds: Long): String = "${formatClock(startMillis)} – ${formatClock(startMillis + seconds * 1000)}"
+internal fun clockTime(millis: Long): LocalTime = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalTime()
 
 internal fun formatDayHeader(day: LocalDate, today: LocalDate = LocalDate.now()): String = when (day) {
     today -> "Today"
     today.minusDays(1) -> "Yesterday"
     else -> if (day.year == today.year) DayFormat.format(day) else DayWithYearFormat.format(day)
 }
-
-private val HourFormat = LocaleDateFormatter("h a")
-
-/** "9 PM". */
-internal fun formatHour(hour: Int): String = HourFormat.format(java.time.LocalTime.of(hour, 0))

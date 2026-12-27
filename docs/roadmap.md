@@ -2,7 +2,7 @@
 
 This roadmap keeps Yomu from starting with EPUB complexity before the product language is clear.
 
-**Overall status (current):** Phases 0–8 are substantially complete. Open Reader includes the Material 3 Expressive migration baseline on the `v2` branch, a Yomu compatibility layer, Room-backed library, hardened SAF import, Readium reader, contents, bookmarks, highlights, full-text search, dictionary/TTS, advanced typography, custom themes/fonts, and reading statistics with history. The next v2 work is guided screen-by-screen visual redesign, with later phases still focused on performance and optional expansion such as OPDS, additional formats, and sync.
+**Overall status (current):** Phases 0–8 are substantially complete. Open Reader includes the Material 3 Expressive migration baseline on the `v2` branch, a Yomu compatibility layer, Room-backed library, hardened SAF import, Readium reader, contents, bookmarks, highlights, full-text search, dictionary/TTS, advanced typography, custom themes/fonts, and reading statistics with history. The December 2026 redesign round (Home, Settings, Statistics, Book Details as a page, tablets laid out like Apple Books, a book opening from its cover, page counts for percents) is in, followed by a motion pass over the phone: no overshoot anywhere, theme changes crossfade, nothing jumps when books are picked. The next v2 work is guided screen-by-screen visual redesign, with later phases still focused on performance and optional expansion such as OPDS, additional formats, and sync.
 
 ## Phase 0: Project Baseline
 

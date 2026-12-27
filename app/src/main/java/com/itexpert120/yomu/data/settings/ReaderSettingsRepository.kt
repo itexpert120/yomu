@@ -4,15 +4,20 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.itexpert120.yomu.app.di.ApplicationScope
 import com.itexpert120.yomu.core.database.BookDao
 import com.itexpert120.yomu.core.database.ReaderSettingsEntity
 import com.itexpert120.yomu.core.model.BookId
 import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.core.model.CustomReaderTheme
 import com.itexpert120.yomu.core.model.ReaderSettings
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -26,6 +31,7 @@ import javax.inject.Singleton
 class ReaderSettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
     private val dao: BookDao,
+    @ApplicationScope scope: CoroutineScope,
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -38,6 +44,9 @@ class ReaderSettingsRepository @Inject constructor(
     val global: Flow<ReaderSettings> = dataStore.data.map { prefs ->
         (prefs[KeyGlobal]?.let { decode(it) } ?: ReaderSettings()).floatingChrome()
     }
+
+    /** [global], kept warm so a page about it opens on what is stored (null until first read). */
+    val globalNow: StateFlow<ReaderSettings?> = global.stateIn(scope, SharingStarted.Eagerly, null)
 
     /** Whether [bookId] currently carries its own override. */
     fun hasOverride(id: BookId): Flow<Boolean> = dao.observeReaderSettings(id.value).map { it != null }

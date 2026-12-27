@@ -399,6 +399,8 @@ fun <T> YomuConnectedChoiceGroup(
                     .yomuPressable(
                         onClick = { choose(index) },
                         enabled = enabled,
+                        // The chip answers the tap itself; a tint under it would read as a second chip.
+                        pressColor = Color.Transparent,
                         role = Role.RadioButton,
                         shape = CircleShape,
                     )

@@ -114,6 +114,7 @@ internal fun ReaderBrowseSheet(
     chapterProgress: Double? = null,
     currentPercent: Int? = null,
     lastPage: String? = null,
+    pageCount: Int? = null,
     minutesLeft: Int? = null,
     pageLabel: String? = null,
     chapterTitle: String? = null,
@@ -151,6 +152,7 @@ internal fun ReaderBrowseSheet(
             chapterProgress = chapterProgress,
             currentPercent = currentPercent,
             lastPage = lastPage,
+            pageCount = pageCount,
             minutesLeft = minutesLeft,
             pageLabel = pageLabel,
             chapterTitle = chapterTitle,
@@ -184,6 +186,7 @@ internal fun ReaderBrowseSheetContent(
     chapterProgress: Double? = null,
     currentPercent: Int? = null,
     lastPage: String? = null,
+    pageCount: Int? = null,
     minutesLeft: Int? = null,
     pageLabel: String? = null,
     chapterTitle: String? = null,
@@ -244,7 +247,7 @@ internal fun ReaderBrowseSheetContent(
                     onGoToPage = onGoToPage,
                 )
 
-                BrowseTab.Bookmarks -> BookmarksPage(bookmarks, toc, onJumpToBookmark, onDeleteBookmark)
+                BrowseTab.Bookmarks -> BookmarksPage(bookmarks, toc, pageCount, onJumpToBookmark, onDeleteBookmark)
 
                 BrowseTab.Highlights -> HighlightsPage(highlights, toc, onJumpToHighlight, onDeleteHighlight, calibreAvailable, onAnnotationAction)
             }
@@ -531,6 +534,7 @@ private const val SeekHoldMillis = 1_500L
 private fun BookmarksPage(
     bookmarks: List<ReaderBookmark>,
     toc: List<ReaderTocItem>,
+    pageCount: Int?,
     onJump: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
@@ -549,6 +553,7 @@ private fun BookmarksPage(
             bookmark = item,
             onClick = { onJump(item.locatorJson) },
             onDelete = { onDelete(item.id) },
+            pageCount = pageCount,
         )
     }
 }

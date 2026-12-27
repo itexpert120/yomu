@@ -379,7 +379,7 @@ private fun SyncOff(state: SyncUiState, onTurnOn: () -> Unit, onOpenJoin: () -> 
             Column(Modifier.padding(top = 14.dp)) {
                 SyncPoint(
                     StackIcons.Bookmarks,
-                    "Progress, bookmarks, highlights, shelves, reading time and settings stay the same everywhere. Book files stay on each device.",
+                    "Progress, bookmarks, highlights, collections, reading time and settings stay the same everywhere. Book files stay on each device.",
                 )
                 SyncPoint(StackIcons.Key, "No account. Twelve words are the only key, so keep them somewhere safe.")
                 SyncPoint(StackIcons.Lock, "Everything is encrypted on this device first. The server only ever sees scrambled data.")

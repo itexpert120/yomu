@@ -55,7 +55,7 @@ Yomu stays native Material 3 Expressive — system Roboto, Material roles, Mater
 - **Headers**: one screen title treatment (`YomuScreenTitle`: emphasized weight, slightly tight tracking, aligned to the content column on wide screens), one page-level section header (`YomuSectionHeader`: primary, `titleMediumEmphasized`), the smaller `YomuSectionLabel` inside sheets, and one sheet header (`YomuSheetHeader`) on every bottom sheet.
 - **Messages**: `YomuNotice` (tonal strip; the `Floating` tone replaces stock snackbars) and `YomuDialog` (badge icon, emphasized title, press-morphing buttons, error-toned destructive confirm) replace stock `Snackbar`/`AlertDialog` everywhere.
 - **Sheets on tablets**: every `YomuBottomSheet` becomes a centred dialog (max 460dp) from 600dp width, on the same tonal surface as the phone sheet, materializing with `yomuPopupEnter/Exit` and showing a close button in its header.
-- **Motion personality**: geometry on the expressive spatial springs, opacity/colour on effects springs, no raw `tween`/`spring` in feature code. Presses scale on the fast spatial spring; tabs and panes swap directionally (`yomuContentSwap`); state handoffs fade through.
+- **Motion personality**: geometry on the spatial springs, which settle without overshoot, opacity/colour on effects springs, no raw `tween`/`spring` in feature code. Presses scale on the fast spatial spring; tabs and panes swap directionally (`yomuContentSwap`); state handoffs fade through.
 - **Native refresh rate**: `MainActivity` calls `preferNativeRefreshRate()` so the window requests the display's fastest mode (90/120/144 Hz). Animations read their values in the draw/layout phase (`graphicsLayer { }`, `offset { }`, draw lambdas) rather than recomposing per frame, so they stay on the render path at that rate.
 - **Spacing**: the 4dp-based `YomuTheme.space` scale (4/8/12/16/24/32/48) for all paddings and gaps; screen gutters come from `YomuWidthClass.margin` (16dp compact, 24dp from medium) measured from the content width, not the window.
 
@@ -92,7 +92,7 @@ Applied patterns (2026-09 refresh):
 - **Toolbars**: contextual actions (library/chapter selection, reader actions) use floating toolbars — vibrant for temporary modes — and the nav bar steps aside rather than stacking.
 - **Feedback**: the morphing loading indicator for short waits, wavy progress for long or hero progress, haptic ticks on toggles, choice groups, swatches and snapped sliders.
 - **Hero moments** (kept to a few): empty library, Book Details cover, Stats reading-time card, About.
-- **Motion**: geometry on spatial springs, fades on effects springs; library items animate to new positions; chapters reveal directionally; paged taps slide.
+- **Motion**: geometry on spatial springs (no overshoot), fades on effects springs; theme and title font changes crossfade the whole window; library items animate to new positions; chapters reveal directionally; paged taps slide.
 
 Use these as the baseline for every redesign:
 

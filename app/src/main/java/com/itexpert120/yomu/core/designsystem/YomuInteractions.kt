@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,8 @@ fun Modifier.yomuPressable(
     pressOutset: Dp = YomuPressOutset,
     // The press tint; unspecified = the content colour (pass the on-colour over a filled container).
     pressColor: Color = Color.Unspecified,
+    // For content that draws itself smaller than its bounds (a picked cover): the tint follows it.
+    contentScale: State<Float>? = null,
 ): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
     // The press highlight sees presses only; hover and focus are drawn here in the element's shape.
@@ -111,7 +114,7 @@ fun Modifier.yomuPressable(
                 }
             }
         }
-        .indication(presses, remember(shape, pressOutset, pressColor) { YomuPressIndication(shape, pressOutset, pressColor) })
+        .indication(presses, remember(shape, pressOutset, pressColor, contentScale) { YomuPressIndication(shape, pressOutset, pressColor, contentScale) })
         .onPreviewKeyEvent {
             if (focused) keyed = true
             false

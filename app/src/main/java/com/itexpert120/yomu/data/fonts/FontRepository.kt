@@ -15,7 +15,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -105,6 +108,9 @@ class FontRepository @Inject constructor(
 
     /** Custom fonts the user has installed, newest last. */
     val installed: Flow<List<CustomFontRef>> = installation.installed
+
+    /** [installed], kept warm so a page's first frame has the right number of fonts. */
+    val installedNow: StateFlow<List<CustomFontRef>> = installation.installed.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /**
      * Downloads [family] from Google Fonts and registers it. Idempotent: re-installing replaces the

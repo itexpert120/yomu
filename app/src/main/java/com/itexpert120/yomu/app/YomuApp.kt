@@ -64,7 +64,11 @@ fun YomuApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val bottomChrome = remember { YomuBottomChromeInset() }
 
-    val resolved = appearance.resolveThemeMode(systemDark)
+    val crossfade = rememberLookCrossfade(
+        look = AppLook(appearance.resolveThemeMode(systemDark), appearance.headingFont),
+        loaded = appearance.isLoaded,
+    )
+    val resolved = crossfade.shown.mode
     val dark = resolved != YomuThemeMode.Light
     LaunchedEffect(resolved) { onResolvedThemeChange(resolved) }
     LaunchedEffect(preference, oledDark, dark) { onSplashThemeChange(preference, oledDark && dark) }
@@ -75,7 +79,7 @@ fun YomuApp(
         }
     }
 
-    val headingFace = rememberHeadingFace(appearance.headingFont)
+    val headingFace = rememberHeadingFace(crossfade.shown.headingFont)
     // Set while composing, so the first frame already has the titles in their face.
     remember(headingFace) { headingFace.also(StackType::useHeadings) }
 
@@ -85,6 +89,7 @@ fun YomuApp(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(remember(crossfade) { crossfade.overlay() })
                 .background(MaterialTheme.colorScheme.background),
         ) {
             // The top-level navigation bar reports how much of the bottom it covers, so app-wide

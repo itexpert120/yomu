@@ -6,7 +6,10 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.PathEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,12 +29,12 @@ import androidx.compose.ui.unit.dp
 /**
  * Yomu's unified motion language, built on the Material 3 Expressive motion scheme so custom
  * transitions share the springs Material components use. Grammar: geometry (slide, scale, size,
- * shape) takes *spatial* springs, which may overshoot; opacity and colour take *effects* springs,
- * which never do. Small elements use the fast tokens, surfaces the default ones. Screen-level
+ * shape) takes *spatial* springs, opacity and colour take *effects* springs; none of them
+ * overshoots ([SettledMotionScheme]). Small elements use the fast tokens, surfaces the default ones. Screen-level
  * shared-axis transitions keep fixed timings so the handoff never shows a seam.
  */
 object YomuMotion {
-    val scheme = MotionScheme.expressive()
+    val scheme: MotionScheme = SettledMotionScheme
     val Emphasized = PathEasing(
         Path().apply {
             moveTo(0f, 0f)
@@ -64,6 +67,18 @@ object YomuMotion {
     // spatial spring or retracing. Never a scale, corner rounding or darkening. A back runs as a
     // seekable transition this long (see app/navigation/BackSlide).
     const val BackSlideMillis = 450
+}
+
+/**
+ * Material 3 Expressive's springs at the same stiffness but critically damped: things arrive and
+ * stay. Menus, sheets, rows and panes never bounce past where they are going.
+ */
+private object SettledMotionScheme : MotionScheme by MotionScheme.expressive() {
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = spring(Spring.DampingRatioNoBouncy, 380f)
+
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = spring(Spring.DampingRatioNoBouncy, 800f)
+
+    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = spring(Spring.DampingRatioNoBouncy, 200f)
 }
 
 /** Honors the system's reduced-motion setting without calling the API 26 method on older devices. */

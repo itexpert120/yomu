@@ -18,6 +18,8 @@ import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.data.settings.AppSettingsRepository
 import com.itexpert120.yomu.data.settings.LibraryPrefsRepository
 import com.itexpert120.yomu.data.settings.ReaderSettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -45,7 +47,7 @@ internal class FakeSyncWorld {
     private val dataStore = InMemoryPreferences()
     val appSettings = AppSettingsRepository(dataStore)
     val libraryPrefs = LibraryPrefsRepository(dataStore)
-    val readerSettings = ReaderSettingsRepository(dataStore, FakeBookDao())
+    val readerSettings = ReaderSettingsRepository(dataStore, FakeBookDao(), CoroutineScope(Dispatchers.Unconfined))
 
     private val syncDao = FakeSyncDao()
     private val collectionDao = FakeCollectionDao()

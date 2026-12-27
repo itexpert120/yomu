@@ -1,10 +1,9 @@
 package com.itexpert120.yomu.app.navigation
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,10 +34,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itexpert120.yomu.core.designsystem.LocalStackPlacesHeight
@@ -139,22 +140,21 @@ internal fun YomuTopLevelNavigation(
             val covered = if (showBar) barHeight else 0.dp
             SideEffect { inset.height = covered }
             DisposableEffect(inset) { onDispose { inset.height = 0.dp } }
-            Column(Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                ) {
-                    CompositionLocalProvider(LocalYomuNavigationBarShown provides showBar) {
+            // The bar fades where it stands. The content takes the whole height as soon as the bar
+            // starts to go and ends above it again only once it is fully back, so a contextual
+            // toolbar (picking books) stands exactly in its place under both fades.
+            val bar = remember { MutableTransitionState(showBar) }.apply { targetState = showBar }
+            val barStands = bar.currentState && bar.isIdle
+            NavigationBarLayout(
+                barStands = barStands,
+                content = {
+                    CompositionLocalProvider(LocalYomuNavigationBarShown provides barStands) {
                         content(Modifier.fillMaxSize())
                     }
-                }
-                // Contextual toolbars (e.g. library selection) replace the bar rather than stack on it.
-                AnimatedVisibility(
-                    visible = showBar,
-                    enter = expandVertically(YomuMotion.scheme.defaultSpatialSpec(), expandFrom = Alignment.Top),
-                    exit = shrinkVertically(YomuMotion.scheme.defaultSpatialSpec(), shrinkTowards = Alignment.Top),
-                ) {
+                },
+            ) {
+                val fade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                AnimatedVisibility(visibleState = bar, enter = fadeIn(fade), exit = fadeOut(fade)) {
                     YomuNavigationBar(
                         modifier = Modifier.onSizeChanged { size ->
                             barHeight = with(density) { size.height.toDp() }
@@ -172,6 +172,23 @@ internal fun YomuTopLevelNavigation(
                     }
                 }
             }
+        }
+    }
+}
+
+/** [content] over the whole height, or down to the [bar] at the bottom while it stands there ([barStands]). */
+@Composable
+private fun NavigationBarLayout(barStands: Boolean, content: @Composable () -> Unit, bar: @Composable () -> Unit) {
+    Layout(contents = listOf(content, bar), modifier = Modifier.fillMaxSize()) { (contents, bars), constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val barPlaceables = bars.map { it.measure(Constraints(maxWidth = width, maxHeight = height)) }
+        val barHeight = barPlaceables.maxOfOrNull { it.height } ?: 0
+        val room = if (barStands) (height - barHeight).coerceAtLeast(0) else height
+        val contentPlaceables = contents.map { it.measure(Constraints.fixed(width, room)) }
+        layout(width, height) {
+            contentPlaceables.forEach { it.place(0, 0) }
+            barPlaceables.forEach { it.place(0, height - it.height) }
         }
     }
 }

@@ -103,17 +103,21 @@ fun BookCell(
     selecting: Boolean = false,
     small: Boolean = false,
 ) {
+    val coverScale = rememberCoverScale(selected)
     Column(modifier) {
         SelectableCover(
             book = book,
             selected = selected,
             selecting = selecting,
+            scale = coverScale,
             modifier = Modifier
                 .fillMaxWidth()
                 .yomuPressable(
                     onClick = { if (selecting) actions.onToggleSelect(book) else actions.onOpen(book) },
                     onLongClick = { if (selecting) actions.onToggleSelect(book) else actions.onHold?.invoke(book) },
                     shape = YomuShapeTokens.cover,
+                    pressOutset = 0.dp,
+                    contentScale = coverScale,
                 )
                 .semantics(mergeDescendants = true) {
                     contentDescription = book.title
@@ -271,8 +275,8 @@ private fun SelectableCover(
     selecting: Boolean,
     modifier: Modifier = Modifier,
     thumbnail: Boolean = false,
+    scale: State<Float> = rememberCoverScale(selected),
 ) {
-    val scale = rememberCoverScale(selected)
     val shape = if (thumbnail) RoundedCornerShape(3.dp) else YomuShapeTokens.cover
     Box(modifier = modifier) {
         BookCoverImage(
@@ -290,12 +294,14 @@ private fun SelectableCover(
             // Every card names its book itself; TalkBack shouldn't hear the title twice.
             described = false,
         )
-        SelectionMark(selecting = selecting, selected = selected, small = thumbnail)
+        SelectionMark(selecting = selecting, picked = selected, small = thumbnail)
     }
 }
 
 @Composable
-private fun BoxScope.SelectionMark(selecting: Boolean, selected: Boolean, small: Boolean) {
+private fun BoxScope.SelectionMark(selecting: Boolean, picked: Boolean, small: Boolean) {
+    // Selecting ends by clearing the picks; the mark leaves as it was, not emptied first.
+    val selected = rememberWhile(selecting, picked)
     val animate = yomuAnimationsEnabled()
     val stack = YomuTheme.stack
     val fill by animateColorAsState(

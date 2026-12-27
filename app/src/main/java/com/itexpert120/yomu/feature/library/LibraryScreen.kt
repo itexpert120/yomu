@@ -194,24 +194,39 @@ fun LibraryScreen(
         BackHandler(enabled = selecting, onBack = onExitSelection)
 
         val fade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        val picked = rememberWhile(selecting, state.selectedIds.size)
+        val allPicked = rememberWhile(selecting, state.allSelected)
         AnimatedVisibility(visible = selecting, enter = fadeIn(fade), exit = fadeOut(fade), modifier = Modifier.align(Alignment.TopCenter)) {
             LibrarySelectionHeader(
-                selectedCount = state.selectedIds.size,
-                allSelected = state.allSelected,
+                selectedCount = picked,
+                allSelected = allPicked,
                 onExitSelection = onExitSelection,
                 onSelectAll = onSelectAll,
                 onDeselectAll = onDeselectAll,
                 gutter = gutter,
             )
         }
-        AnimatedVisibility(visible = selecting, enter = fadeIn(fade), exit = fadeOut(fade), modifier = Modifier.align(Alignment.BottomCenter)) {
+        val selectionBar: @Composable (Modifier) -> Unit = { modifier ->
             LibrarySelectionBar(
-                enabled = state.selectedIds.isNotEmpty(),
+                modifier = modifier,
+                enabled = picked > 0,
                 onOrganize = { onOrganize(null) },
                 onMarkFinished = { onMarkFinished(true, null) },
                 onMarkUnread = { onMarkFinished(false, null) },
                 onRemove = { removing = Removing(null, state.selectedTitles) },
             )
+        }
+        if (wide) {
+            AnimatedVisibility(visible = selecting, enter = fadeIn(fade), exit = fadeOut(fade), modifier = Modifier.align(Alignment.BottomCenter)) {
+                selectionBar(Modifier)
+            }
+        } else {
+            // The navigation bar fades out and in over this place, so the selection bar doesn't move or
+            // fade itself: it is there from when that bar gives up the place until it stands again.
+            val navigationStands = LocalYomuNavigationBarShown.current
+            val inPlace = remember { booleanArrayOf(false) }
+            inPlace[0] = !navigationStands && (selecting || inPlace[0])
+            if (inPlace[0]) selectionBar(Modifier.align(Alignment.BottomCenter))
         }
         ImportNotice(
             importing = state.isImporting,

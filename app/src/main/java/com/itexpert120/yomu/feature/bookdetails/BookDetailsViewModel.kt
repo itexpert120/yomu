@@ -616,10 +616,10 @@ private fun formatReadingDuration(seconds: Long): String? {
     }
 }
 
-/** Friendly absolute date + time like "Jun 21, 2026 · 3:45 PM"; null for unset (0) timestamps. */
+/** "21 Jun 2026", as dates read everywhere else in the app; null for unset (0) timestamps. */
 private fun formatDate(millis: Long): String? {
     if (millis <= 0L) return null
-    return java.text.SimpleDateFormat("MMM d, yyyy · h:mm a", java.util.Locale.getDefault())
+    return java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault())
         .format(java.util.Date(millis))
 }
 

@@ -89,16 +89,16 @@ internal class BackSlide(private val nowNanos: () -> Long = System::nanoTime) {
 }
 
 /**
- * The default spatial spring's response from 0 to 1, stretched or squeezed to fill a 0..1 window
+ * A spatial spring's response from 0 to 1, stretched or squeezed to fill a 0..1 window
  * ([at]'s `c`) so it always lands as the window closes. [at]'s `speed` is the speed (in positions
  * per second) the move starts at: a commit's window lasts its remaining share of
  * [YomuMotion.BackSlideMillis], so the spring time runs at `springLength / BackSlideMillis` of real
  * time whatever the remaining distance, and that ratio converts the speed.
  */
 internal object BackSlideCurve {
-    private val spring: FloatSpringSpec = (YomuMotion.scheme.defaultSpatialSpec<Float>() as? SpringSpec<Float>)
-        ?.let { FloatSpringSpec(it.dampingRatio, it.stiffness, 0.0005f) }
-        ?: FloatSpringSpec(visibilityThreshold = 0.0005f)
+    // As stiff as the default spatial spring but a little under critical damping: a page leaving goes
+    // past the screen's edge unseen, where a settled spring would leave a sliver of it there to creep out.
+    private val spring = FloatSpringSpec(dampingRatio = 0.8f, stiffness = 380f, visibilityThreshold = 0.0005f)
 
     // The spring's own settle time from rest.
     private val springNanos = spring.getDurationNanos(0f, 1f, 0f)

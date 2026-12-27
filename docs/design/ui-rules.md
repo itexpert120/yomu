@@ -60,7 +60,8 @@ Four, and only one open at a time. A choice card over its own sheet is the one e
 - Every target is at least 48 by 48, even when it looks smaller.
 - Things grow from where they were tapped: cards from the button, sheets from the bottom edge.
 - Sheets follow the finger and settle on a spring. Cards take about 0.2 s, sheets about 0.35 s.
-- No bounce, blur, zoom or 3D, except the page curl.
+- No bounce, blur, zoom or 3D, except the page curl. Springs settle without passing their end.
+- Nothing cuts: a changed value, period or theme crossfades in place, and nothing else moves for it.
 - With system animations off, everything changes at once.
 
 ## 6. Messages

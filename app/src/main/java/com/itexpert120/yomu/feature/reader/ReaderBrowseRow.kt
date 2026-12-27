@@ -235,16 +235,17 @@ internal fun readerSheetListMaxHeight(reserved: Dp): Dp {
 /** Deepest table-of-contents level that still adds indent; deeper entries align with it. */
 internal const val ReaderTocMaxIndentLevels = 4
 
-/** "Today, 9:12" · "Mon, 22:40" · "3 Nov" · "3 Nov 2024": when a bookmark or note was made. */
-internal fun readerTimestamp(millis: Long, now: Long = System.currentTimeMillis(), locale: Locale = Locale.getDefault()): String {
+/** "Today, 9:12 AM" · "Mon, 22:40" · "3 Nov" · "3 Nov 2024": when a bookmark or note was made. */
+internal fun readerTimestamp(millis: Long, hours24: Boolean, now: Long = System.currentTimeMillis(), locale: Locale = Locale.getDefault()): String {
     val then = Calendar.getInstance().apply { timeInMillis = millis }
     val today = Calendar.getInstance().apply { timeInMillis = now }
     val sameYear = then.get(Calendar.YEAR) == today.get(Calendar.YEAR)
     val daysAgo = ((startOfDay(now) - startOfDay(millis)) / DayMillis).toInt()
+    val clock = if (hours24) "HH:mm" else "h:mm a"
     val pattern = when {
-        daysAgo == 0 -> "'Today', H:mm"
-        daysAgo == 1 -> "'Yesterday', H:mm"
-        daysAgo in 2..6 -> "EEE, H:mm"
+        daysAgo == 0 -> "'Today', $clock"
+        daysAgo == 1 -> "'Yesterday', $clock"
+        daysAgo in 2..6 -> "EEE, $clock"
         sameYear -> "d MMM"
         else -> "d MMM yyyy"
     }

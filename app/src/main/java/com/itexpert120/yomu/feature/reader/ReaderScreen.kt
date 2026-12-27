@@ -127,6 +127,7 @@ fun ReaderScreen(
     val syncOffer = state.experience.syncOffer.takeIf { quiet && jumpBack == null }
     SyncOfferNotice(
         offer = syncOffer,
+        pageCount = state.experience.pageCount,
         onJump = { onAction(ReaderAction.AcceptSyncOffer) },
         onDismiss = { onAction(ReaderAction.DismissSyncOffer) },
     )
@@ -353,7 +354,7 @@ fun ReaderScreen(
                     immersive = true,
                     modifier = Modifier
                         .fillMaxSize()
-                        // The spatial spring may overshoot below zero; padding must not.
+                        // The spring may land a hair below zero; padding must not.
                         .padding(top = topInset, bottom = bottomInset.coerceAtLeast(0.dp) + belowHinge)
                         .graphicsLayer {
                             alpha = reveal.value
@@ -542,6 +543,7 @@ fun ReaderScreen(
                         minutesLeft = reading.minutesLeftInChapter,
                         pageLabel = reading.shownPage,
                         lastPage = reading.lastPage,
+                        pageCount = reading.pageCount,
                         chapterTitle = reading.chapterTitle,
                         onSeekChapter = { onAction(ReaderAction.SeekInChapter(it)) },
                         currentPercent = reading.progressPercent,

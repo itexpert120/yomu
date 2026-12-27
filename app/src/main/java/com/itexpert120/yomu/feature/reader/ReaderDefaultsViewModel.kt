@@ -39,6 +39,8 @@ class ReaderDefaultsViewModel @Inject constructor(
     private val editor = ReaderSettingsEditor(viewModelScope, settingsRepository::setGlobal) { settingsRepository.global.first() }
 
     init {
+        // Seeded with what is already known, so the page's first frame isn't the built-in defaults.
+        settingsRepository.globalNow.value?.let(editor::observe)
         viewModelScope.launch { settingsRepository.global.collect(editor::observe) }
     }
 
@@ -56,7 +58,11 @@ class ReaderDefaultsViewModel @Inject constructor(
             customSheetVisible = sheet,
             installedFonts = installed,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReaderDefaultsUiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        ReaderDefaultsUiState(settings = editor.state.value.settings, installedFonts = fonts.installedNow.value),
+    )
 
     fun onUpdate(settings: ReaderSettings) {
         editor.edit(settings)

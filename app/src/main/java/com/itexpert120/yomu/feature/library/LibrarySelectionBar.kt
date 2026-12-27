@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,6 +41,14 @@ import com.itexpert120.yomu.core.designsystem.YomuIconButton
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuPressable
+
+/** [value] while [active], then the last it had: what is fading out keeps saying what it said. */
+@Composable
+internal fun <T> rememberWhile(active: Boolean, value: T): T {
+    val last = remember { mutableListOf(value) }
+    if (active) last[0] = value
+    return last[0]
+}
 
 /** Height the selection bar takes above the gesture area, so the grid can scroll clear of it. */
 internal val SelectionBarHeight = 64.dp

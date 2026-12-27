@@ -1,9 +1,13 @@
 package com.itexpert120.yomu.feature.stats
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,7 +70,9 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
+import com.itexpert120.yomu.core.designsystem.yomuClockHour
 import com.itexpert120.yomu.core.designsystem.yomuPressable
+import com.itexpert120.yomu.core.designsystem.yomuUses24HourClock
 import com.itexpert120.yomu.core.model.ReadingStats
 import java.io.File
 import java.time.LocalDate
@@ -127,8 +133,11 @@ internal fun PeriodPicker(
                     }
                     .heightIn(min = 40.dp)
                     .clip(CircleShape)
+                    // The chip answers the tap itself; a tint under it would read as a second chip.
                     .selectable(
                         selected = isSelected,
+                        interactionSource = null,
+                        indication = null,
                         role = Role.RadioButton,
                         onClick = {
                             if (!isSelected) {
@@ -170,8 +179,19 @@ internal fun PeriodFigure(page: StatsPage, day: LocalDate?, today: LocalDate, mo
             contentDescription = spoken
         },
     ) {
-        Text(formatReadingTime(seconds, zero = "0 min"), style = StackType.Title, color = YomuTheme.stack.ink, maxLines = 1)
-        Text(caption, style = StackType.Body, color = YomuTheme.stack.muted, modifier = Modifier.padding(top = 2.dp))
+        // Another day, or its whole week, on the same chart: the words fade over, in place.
+        val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        AnimatedContent(
+            targetState = formatReadingTime(seconds, zero = "0 min") to caption,
+            transitionSpec = { fadeIn(enter) togetherWith fadeOut(exit) using null },
+            label = "periodFigure",
+        ) { (figure, words) ->
+            Column {
+                Text(figure, style = StackType.Title, color = YomuTheme.stack.ink, maxLines = 1)
+                Text(words, style = StackType.Body, color = YomuTheme.stack.muted, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
     }
 }
 
@@ -382,10 +402,11 @@ private fun StatFact(value: String, label: String, modifier: Modifier = Modifier
 /** How you read, in short: runs of days, pace, the usual hour. What isn't known yet is left out. */
 @Composable
 internal fun FactsSection(stats: ReadingStats, habits: ReadingHabits, year: YearReading, bestDaySeconds: Long, wide: Boolean, modifier: Modifier = Modifier) {
+    val hours24 = yomuUses24HourClock()
     val facts = listOfNotNull(
         formatDays(stats.currentStreakDays) to "in a row",
         formatDays(stats.longestStreakDays) to "longest run",
-        habits.usualHour?.let { formatHour(it) to "usual reading time" },
+        habits.usualHour?.let { yomuClockHour(it, hours24) to "usual reading time" },
         formatReadingTime(bestDaySeconds, zero = "0 min") to "longest day",
         habits.pagesPerHour?.let { plural(it, "page") to "an hour" },
         year.pages?.let { "${formatGrouped(it.toLong())} ${if (it == 1) "page" else "pages"}" to "read in ${year.year}" },
