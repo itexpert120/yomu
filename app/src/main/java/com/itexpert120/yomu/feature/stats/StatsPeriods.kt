@@ -32,7 +32,7 @@ data class TrendBar(
 
 /** What the one figure says for a page. */
 @Immutable
-data class PeriodSummary(val figure: String, val caption: String, val compact: String, val spoken: String)
+data class PeriodSummary(val figure: String, val caption: String, val spoken: String)
 
 /** One week or month the dashboard can show: its days (inclusive), bars and figure. */
 @Immutable
@@ -56,6 +56,7 @@ data class StatsPage(
 data class StatsTrend(
     val weeks: List<StatsPage> = emptyList(),
     val months: List<StatsPage> = emptyList(),
+    val bestDaySeconds: Long = 0L,
 )
 
 internal fun StatsTrend.pages(period: StatsPeriod): List<StatsPage> = when (period) {
@@ -89,7 +90,7 @@ internal fun buildStatsTrend(days: List<DailyReading>, locale: Locale = Locale.g
         months += calendar.monthPage(month, byDate)
         month = month.plusMonths(1)
     }
-    return StatsTrend(weeks = weeks, months = months)
+    return StatsTrend(weeks = weeks, months = months, bestDaySeconds = byDate.values.max())
 }
 
 /** Labels and figures for pages, relative to [today]. */
@@ -169,9 +170,9 @@ private class StatsCalendar(private val today: LocalDate, private val locale: Lo
         val days = ChronoUnit.DAYS.between(start, minOf(end, today)) + 1
         val perDay = seconds / days.coerceAtLeast(1L)
         val figure = formatReadingTime(seconds, zero = "0 min")
-        // The page's title sits above the figure, so the caption doesn't name the period again.
+        // Follows the page's title: "This week, 37 min a day".
         val caption = when {
-            seconds == 0L -> "Nothing read"
+            seconds == 0L -> "nothing read"
             perDay < 60L -> "less than a minute a day"
             else -> "${formatReadingTime(perDay)} a day"
         }
@@ -184,7 +185,6 @@ private class StatsCalendar(private val today: LocalDate, private val locale: Lo
             summary = PeriodSummary(
                 figure = figure,
                 caption = caption,
-                compact = "$title · $figure",
                 spoken = if (seconds == 0L) "Nothing read $window" else "${speakReadingTime(seconds)} read $window, ${speakReadingTime(perDay)} a day",
             ),
             chartHeading = "Reading time, $heading",

@@ -114,12 +114,12 @@ internal fun ReaderSettings.chromeColors(): ReaderChromeColors {
 /** Stack's tabular figures, for numbers that tick (clock, battery, percentages). */
 internal val ReaderFigures: TextStyle = StackType.Caption.copy(fontFeatureSettings = "tnum")
 
-/** The bundled Lora, for reading-text previews in sheets (highlights, notes, search context). */
+/** The bundled Literata, for reading-text previews in sheets (highlights, notes, search context). */
 @Composable
 internal fun rememberReadingSerif(): FontFamily {
     val assets = LocalContext.current.assets
     return remember(assets) {
-        FontFamily(Font("fonts/Lora-Regular.ttf", assets), Font("fonts/Lora-Italic.ttf", assets, style = FontStyle.Italic))
+        FontFamily(Font("fonts/Literata-Regular.ttf", assets), Font("fonts/Literata-Italic.ttf", assets, style = FontStyle.Italic))
     }
 }
 

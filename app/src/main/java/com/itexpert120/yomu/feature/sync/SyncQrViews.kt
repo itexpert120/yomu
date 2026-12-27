@@ -141,7 +141,6 @@ internal fun SyncQrScanner(onScanned: (String) -> Unit, modifier: Modifier = Mod
     ) {
         when {
             cameraFailed -> YomuEmptyState(
-                icon = StackIcons.NoPhotography,
                 title = "Camera unavailable",
                 body = "The camera couldn't start on this device. Type the words instead.",
                 compact = true,
@@ -168,7 +167,6 @@ internal fun SyncQrScanner(onScanned: (String) -> Unit, modifier: Modifier = Mod
             }
 
             showDenied -> YomuEmptyState(
-                icon = StackIcons.NoPhotography,
                 title = "Camera access is off",
                 body = "Allow camera access in system settings to scan, or type the words instead.",
                 compact = true,

@@ -579,7 +579,6 @@ private fun TopLevelNavigationShell(
                 )
 
                 YomuTopLevelDestination.Statistics -> StatsRoute(
-                    onBack = null,
                     onOpenLibrary = { select(YomuTopLevelDestination.Library) },
                 )
 

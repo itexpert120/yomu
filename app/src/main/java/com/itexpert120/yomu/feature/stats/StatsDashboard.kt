@@ -67,66 +67,13 @@ import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.model.ReadingStats
 import java.io.File
 
-/** Metric values: Title size on the condensed face, so long times still fit two to a row. */
-internal val StatsValueStyle: TextStyle = StackType.Title.copy(fontFamily = InstrumentSansCondensed)
-
-/** The tablet's larger hero figure. */
-internal val StatsWideFigureStyle: TextStyle = StackType.Figure.copy(fontSize = 64.sp, lineHeight = 64.sp, letterSpacing = (-2.4 / 64).em)
-
 internal val ThumbShape = RoundedCornerShape(3.dp)
-
-private val MaxBarWidth = 64.dp
 
 internal val ReadingStats.hasActivity: Boolean
     get() = sessionCount != 0 || totalReadingSeconds != 0L
 
 /**
- * The screen title and the period choice beside it, on the desk. With large text the choice
- * moves under the title rather than squeezing it.
- */
-@Composable
-internal fun StatsTitleRow(
-    onBack: (() -> Unit)?,
-    period: StatsPeriod?,
-    onPeriodChange: (StatsPeriod) -> Unit,
-    modifier: Modifier = Modifier,
-    startPadding: Dp = YomuTheme.space.lg,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = if (onBack != null) YomuTheme.space.xxs else startPadding, end = YomuTheme.space.md, top = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                Icon(StackIcons.ArrowBack, contentDescription = "Back", tint = YomuTheme.stack.ink)
-            }
-        }
-        FlowRow(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(YomuTheme.space.xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Statistics",
-                style = StackType.Display,
-                color = YomuTheme.stack.ink,
-                modifier = Modifier
-                    .padding(end = YomuTheme.space.sm)
-                    .semantics { heading() },
-            )
-            if (period != null) {
-                PeriodPicker(selected = period, onSelect = onPeriodChange)
-            }
-        }
-    }
-}
-
-/**
- * Stack's segmented choice on the desk: a track pill with a sheet-coloured chip under the chosen
- * period. The chip glides between options on the default spatial spring, read in the draw phase.
+ * The Week / Month choice: a raised pill with a lifted chip under the chosen period. The chip glides between options on the default spatial spring, read in the draw phase.
  */
 @Composable
 internal fun PeriodPicker(
@@ -153,8 +100,8 @@ internal fun PeriodPicker(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(if (stack.isDark) stack.raised else stack.track.copy(alpha = 0.6f))
-            .padding(if (compact) 2.dp else 3.dp)
+            .background(stack.raised)
+            .padding(4.dp)
             .drawBehind {
                 val from = position.toInt().coerceIn(0, options.lastIndex)
                 val to = (from + 1).coerceAtMost(options.lastIndex)
@@ -176,7 +123,7 @@ internal fun PeriodPicker(
                         starts[index] = it.positionInParent().x
                         widths[index] = it.size.width.toFloat()
                     }
-                    .heightIn(min = if (compact) 32.dp else 42.dp)
+                    .heightIn(min = if (compact) 36.dp else 40.dp)
                     .clip(RoundedCornerShape(50))
                     .selectable(
                         selected = isSelected,
@@ -188,12 +135,12 @@ internal fun PeriodPicker(
                             }
                         },
                     )
-                    .padding(horizontal = if (compact) 12.dp else 14.dp),
+                    .padding(horizontal = if (compact) 13.dp else 15.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = option.label,
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = if (compact) 13.sp else 14.sp),
+                    style = if (isSelected) StackType.Label else StackType.Value,
                     color = if (isSelected) stack.ink else stack.muted,
                     maxLines = 1,
                 )
@@ -208,30 +155,33 @@ private val StatsPeriod.label: String
         StatsPeriod.Month -> "Month"
     }
 
-/** The one figure: reading time for the period, with what it covers underneath. */
+/** The one figure: reading time for the period, with what it covers and the daily average under it. */
 @Composable
-internal fun HeroFigure(summary: PeriodSummary, wide: Boolean, modifier: Modifier = Modifier) {
+internal fun HeroFigure(page: StatsPage, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = summary.spoken },
+        modifier = modifier.semantics(mergeDescendants = true) {
+            heading()
+            contentDescription = page.summary.spoken
+        },
     ) {
         Text(
-            text = summary.figure,
-            style = if (wide) StatsWideFigureStyle else StackType.Figure,
+            text = page.summary.figure,
+            style = StackType.Figure,
             color = YomuTheme.stack.ink,
             maxLines = 1,
         )
         Text(
-            text = summary.caption,
-            style = if (wide) StackType.Body else MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-            color = YomuTheme.stack.body,
-            modifier = Modifier.padding(top = if (wide) 8.dp else 6.dp),
+            text = "${page.title}, ${page.summary.caption}",
+            style = StackType.Body,
+            color = YomuTheme.stack.muted,
+            modifier = Modifier.padding(top = 2.dp),
         )
     }
 }
 
 /**
- * Minutes per day as bars on the desk: sheet-coloured bars, an ink bar for today, a track sliver
- * for days without reading, nothing yet for days still to come. Bars grow to their height on the
+ * Minutes per day as grey bars, today's in ink; a sliver for days without reading, nothing yet
+ * for days still to come. Bars grow to their height on the
  * spatial spring, read in the draw phase. A [dense] chart (a month) labels one bar a week.
  */
 @Composable
@@ -244,14 +194,8 @@ internal fun TrendChart(
 ) {
     val stack = YomuTheme.stack
     val max = bars.maxOfOrNull { it.seconds }?.coerceAtLeast(1L) ?: 1L
-    val chartHeight = if (wide) 180.dp else 118.dp
-    val gap = when {
-        dense -> 3.dp
-        wide -> 14.dp
-        else -> 8.dp
-    }
-    val barColor = if (stack.isDark) stack.track else stack.sheet
-    val emptyColor = if (stack.isDark) stack.rule else stack.track
+    val chartHeight = if (wide) 220.dp else 150.dp
+    val gap = if (dense) 4.dp else 14.dp
     val description = remember(bars, heading, dense) { chartDescription(bars, heading, dense) }
     val animate = yomuAnimationsEnabled()
     val growSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
@@ -259,7 +203,7 @@ internal fun TrendChart(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(chartHeight - 24.dp),
+                .height(chartHeight),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -268,18 +212,8 @@ internal fun TrendChart(
                 // Bars grow up from the baseline when the chart first shows, then follow new data.
                 val fraction = remember { Animatable(if (animate) 0f else target) }
                 LaunchedEffect(target) { fraction.animateTo(target, growSpec) }
-                val color = when {
-                    bar.isCurrent && bar.seconds > 0 -> stack.ink
-                    bar.seconds == 0L -> emptyColor
-                    else -> barColor
-                }
-                val radius = if (dense) {
-                    3.dp
-                } else if (wide) {
-                    10.dp
-                } else {
-                    8.dp
-                }
+                val color = if (bar.isCurrent && bar.seconds > 0) stack.ink else stack.track
+                val radius = if (dense) 3.dp else 6.dp
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -289,12 +223,10 @@ internal fun TrendChart(
                             val minHeight = 4.dp.toPx()
                             val shown = if (bar.seconds == 0L) minHeight else (size.height * fraction.value).coerceAtLeast(minHeight)
                             val r = radius.toPx().coerceAtMost(shown / 2f).coerceAtLeast(2.dp.toPx())
-                            // Wide panes cap a bar at 64dp, centred in its slot.
-                            val width = size.width.coerceAtMost(MaxBarWidth.toPx())
                             drawRoundRect(
                                 color = color,
-                                topLeft = Offset((size.width - width) / 2f, size.height - shown),
-                                size = Size(width, shown),
+                                topLeft = Offset(0f, size.height - shown),
+                                size = Size(size.width, shown),
                                 cornerRadius = CornerRadius(r, r),
                             )
                         },
@@ -313,7 +245,7 @@ private fun TrendLabels(bars: List<TrendBar>, wide: Boolean, dense: Boolean, gap
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp),
+                .padding(top = 8.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 bars.forEach { bar ->
@@ -337,7 +269,7 @@ private fun TrendLabels(bars: List<TrendBar>, wide: Boolean, dense: Boolean, gap
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp),
+                .padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
             bars.forEach { bar ->
@@ -384,125 +316,57 @@ private fun chartDescription(bars: List<TrendBar>, heading: String, dense: Boole
     return heading + ": " + spoken.joinToString(", ") { "${it.spokenLabel} ${speakReadingTime(it.seconds)}" }
 }
 
-/** One fact: a big value with its caption underneath. */
+/** One fact: a value with its caption underneath. */
 @Composable
-internal fun StatFact(value: String, label: String, modifier: Modifier = Modifier, valueStyle: TextStyle = StatsValueStyle) {
+private fun StatFact(value: String, label: String, modifier: Modifier = Modifier) {
     Column(modifier.semantics(mergeDescendants = true) {}) {
-        Text(text = value, style = valueStyle, color = YomuTheme.stack.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = YomuTheme.stack.muted,
-            modifier = Modifier.padding(top = 2.dp),
-        )
+        Text(text = value, style = StackType.Section, color = YomuTheme.stack.ink)
+        Text(text = label, style = StackType.Value, color = YomuTheme.stack.muted)
     }
 }
 
-internal data class StatsMetric(val value: String, val label: String)
-
-/** The three headline facts that sit under the figure. */
-internal fun ReadingStats.headlineFacts(): List<StatsMetric> = listOf(
-    StatsMetric(formatDays(currentStreakDays), "streak · best $longestStreakDays"),
-    StatsMetric(booksFinishedThisYear.toString(), "finished this year"),
-    StatsMetric(daysRead.toString(), if (daysRead == 1) "day with reading" else "days with reading"),
-)
-
-internal fun ReadingStats.detailMetrics(): List<StatsMetric> = listOf(
-    StatsMetric(formatReadingTime(totalReadingSeconds), "in total"),
-    StatsMetric(formatReadingTime(longestSessionSeconds), "longest session"),
-    StatsMetric(sessionCount.toString(), if (sessionCount == 1) "reading session" else "reading sessions"),
-    StatsMetric(chaptersRead.toString(), if (chaptersRead == 1) "chapter read" else "chapters read"),
-)
-
+/** The streak, the year's finished books and the longest day. */
 @Composable
-internal fun FactsRow(stats: ReadingStats, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.sm)) {
-        stats.headlineFacts().forEach { fact ->
-            StatFact(fact.value, fact.label, Modifier.weight(1f))
-        }
+internal fun FactsRow(stats: ReadingStats, bestDaySeconds: Long, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        StatFact(formatDays(stats.currentStreakDays), "in a row", Modifier.weight(1f))
+        StatFact(stats.booksFinishedThisYear.toString(), "finished this year", Modifier.weight(1f))
+        StatFact(formatReadingTime(bestDaySeconds, zero = "0 min"), "best day", Modifier.weight(1f))
     }
 }
 
-/** The tablet's facts: each one a sheet card on the desk. */
 @Composable
-internal fun FactCards(stats: ReadingStats, modifier: Modifier = Modifier) {
+internal fun SectionHeading(text: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+        Text(text = text, style = StackType.Section, color = YomuTheme.stack.ink, modifier = Modifier.semantics { heading() })
+    }
+}
+
+/** A book with a line or two of quiet text: the same row as the library's list. */
+@Composable
+internal fun StatsBookRow(
+    title: String,
+    supporting: List<String>,
+    coverImagePath: String?,
+    removed: Boolean,
+    spoken: String,
+    modifier: Modifier = Modifier,
+) {
+    val stack = YomuTheme.stack
     Row(
-        modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.md),
+            .heightIn(min = 96.dp)
+            .semantics(mergeDescendants = true) { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        stats.headlineFacts().forEach { fact ->
-            StatFact(
-                value = fact.value,
-                label = fact.label,
-                valueStyle = StatsValueStyle.copy(fontSize = 30.sp, lineHeight = 32.sp),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(MaterialTheme.shapes.large)
-                    .background(YomuTheme.stack.sheet)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-            )
-        }
-    }
-}
-
-/** Every other figure, as a ruled grid: value over caption, a rule under each cell. */
-@Composable
-internal fun ReadingDetailsGrid(stats: ReadingStats, columns: Int, modifier: Modifier = Modifier) {
-    val metrics = stats.detailMetrics()
-    Column(modifier.fillMaxWidth()) {
-        val rows = metrics.chunked(columns)
-        rows.forEachIndexed { rowIndex, row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                row.forEach { metric ->
-                    StatFact(
-                        value = metric.value,
-                        label = metric.label,
-                        modifier = Modifier
-                            .weight(1f)
-                            .ruleBelow(show = rowIndex != rows.lastIndex)
-                            .padding(vertical = 14.dp),
-                    )
-                }
-                repeat(columns - row.size) { Box(Modifier.weight(1f)) }
+        if (removed) RemovedBooksThumb(width = 52.dp) else CoverThumb(path = coverImagePath, title = title, width = 52.dp)
+        Column(Modifier.weight(1f)) {
+            Text(text = title, style = StackType.Row, color = stack.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            supporting.forEach { line ->
+                Text(text = line, style = StackType.Value, color = stack.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-        }
-    }
-}
-
-/** A 1dp divider in the rule colour along the bottom edge. */
-@Composable
-internal fun Modifier.ruleBelow(show: Boolean = true): Modifier {
-    if (!show) return this
-    val rule = YomuTheme.stack.rule
-    return drawBehind {
-        val stroke = 1.dp.toPx()
-        drawRect(rule, topLeft = Offset(0f, size.height - stroke), size = Size(size.width, stroke))
-    }
-}
-
-@Composable
-internal fun SectionHeading(text: String, modifier: Modifier = Modifier, trailing: String? = null) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        Text(
-            text = text,
-            style = StackType.Heading,
-            color = YomuTheme.stack.ink,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-        )
-        if (trailing != null) {
-            Text(
-                text = trailing,
-                style = MaterialTheme.typography.bodySmall,
-                color = YomuTheme.stack.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = YomuTheme.space.sm),
-            )
         }
     }
 }

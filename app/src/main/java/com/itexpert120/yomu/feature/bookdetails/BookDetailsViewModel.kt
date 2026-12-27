@@ -29,6 +29,7 @@ import com.itexpert120.yomu.feature.annotations.AnnotationTransfer
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferState
 import com.itexpert120.yomu.feature.annotations.BookAnnotationsTransferPort
+import com.itexpert120.yomu.feature.library.timeLeftLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +62,8 @@ data class BookDetailsUi(
     val progress: Float,
     // Total time spent reading this book, e.g. "3h 24m"; null when nothing has been read yet.
     val readingTime: String?,
+    // "7 h left" at your pace in this book; null while there is too little to go on.
+    val timeLeft: String? = null,
     // Reading-timeline dates, pre-formatted for display; null when the event hasn't happened.
     val addedDate: String?,
     val startedDate: String?,
@@ -548,6 +551,7 @@ private fun Book.toUi(readingSeconds: Long): BookDetailsUi = BookDetailsUi(
     description = description?.toPlainDescription(),
     progress = progress,
     readingTime = formatReadingDuration(readingSeconds),
+    timeLeft = timeLeftLabel(progress, readingSeconds),
     addedDate = formatDate(addedAt),
     startedDate = formatDate(startedAt),
     lastReadDate = formatDate(lastOpenedAt),

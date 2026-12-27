@@ -23,47 +23,17 @@ import androidx.compose.ui.unit.dp
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuButton
 import com.itexpert120.yomu.core.designsystem.YomuButtonEmphasis
+import com.itexpert120.yomu.core.designsystem.YomuEmptyState
 import com.itexpert120.yomu.core.designsystem.YomuSkeletonCover
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.model.ShelfStatus
 import com.itexpert120.yomu.data.collections.LibraryTab
 
-/** A page with nothing on it yet: a few words, and at most one or two things to do about it. */
-@Composable
-internal fun LibraryMessage(
-    title: String,
-    body: String,
-    modifier: Modifier = Modifier,
-    actions: (@Composable () -> Unit)? = null,
-) {
-    val stack = YomuTheme.stack
-    Column(
-        modifier = modifier.padding(horizontal = 40.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(text = title, style = StackType.Section, color = stack.ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        Text(
-            text = body,
-            style = StackType.Body,
-            color = stack.muted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(max = 320.dp).padding(top = 4.dp),
-        )
-        if (actions != null) {
-            Column(
-                modifier = Modifier.padding(top = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) { actions() }
-        }
-    }
-}
-
 /** The first run: there are no books, and one thing to do. */
 @Composable
 internal fun EmptyLibrary(onImport: () -> Unit, onHaveSyncWords: (() -> Unit)?, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
-        LibraryMessage(
+        YomuEmptyState(
             title = "No books yet",
             body = "Open Reader reads EPUB files from this device.",
             actions = {
@@ -87,7 +57,7 @@ internal fun EmptyShelf(tab: LibraryTab?, modifier: Modifier = Modifier) {
         ShelfStatus.Dropped -> "Nothing dropped" to "Books you set to Dropped are kept here."
         null -> "Nothing here yet" to "Hold a book in your library and choose Add to collection."
     }
-    LibraryMessage(title = title, body = body, modifier = modifier.fillMaxWidth())
+    YomuEmptyState(title = title, body = body, modifier = modifier.fillMaxWidth())
 }
 
 /** The covers' places while the library loads. */

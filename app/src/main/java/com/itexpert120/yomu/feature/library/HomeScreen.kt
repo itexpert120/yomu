@@ -53,6 +53,7 @@ import com.itexpert120.yomu.core.designsystem.YomuAppSurface
 import com.itexpert120.yomu.core.designsystem.YomuButton
 import com.itexpert120.yomu.core.designsystem.YomuButtonEmphasis
 import com.itexpert120.yomu.core.designsystem.YomuButtonSize
+import com.itexpert120.yomu.core.designsystem.YomuEmptyState
 import com.itexpert120.yomu.core.designsystem.YomuIconButton
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
@@ -123,7 +124,7 @@ fun HomeScreen(
                         modifier = Modifier.padding(horizontal = gutter).widthIn(max = 560.dp),
                     )
                 } else if (!state.isLoading) {
-                    LibraryMessage(
+                    YomuEmptyState(
                         title = "Nothing in progress",
                         body = "The book you are reading will be here.",
                         modifier = Modifier.fillMaxWidth(),

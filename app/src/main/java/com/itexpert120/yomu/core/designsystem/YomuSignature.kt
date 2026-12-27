@@ -147,95 +147,49 @@ fun YomuShapeBadge(
 }
 
 /**
- * The one empty / no-results / error state, drawing-free: a large muted symbol (48dp) — or, with
- * [coverOutline], a cover-shaped dashed outline — then the title (20/600), an optional body (15,
- * muted) and the action(s), usually one primary [YomuButton]. [compact] suits sheets and panes.
- * [shape] and [tone] are ignored (Stack has no badges).
+ * The one empty, no-results or failed state: what is missing or went wrong, a quiet line on what
+ * then, and one way on. Words only. [compact] sits it inside a sheet.
  */
 @Composable
 fun YomuEmptyState(
-    icon: ImageVector,
     title: String,
     modifier: Modifier = Modifier,
     body: String? = null,
-    shape: YomuBadgeShape = YomuBadgeShape.Clover,
-    tone: YomuBadgeTone = YomuBadgeTone.Secondary,
     compact: Boolean = false,
-    coverOutline: Boolean = false,
-    actions: (@Composable RowScope.() -> Unit)? = null,
+    actions: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val stack = YomuTheme.stack
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = YomuTheme.space.lg, vertical = if (compact) YomuTheme.space.lg else YomuTheme.space.xl),
+            .padding(horizontal = if (compact) 24.dp else 40.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (coverOutline) {
-            YomuCoverOutline(Modifier.size(width = if (compact) 48.dp else 56.dp, height = if (compact) 72.dp else 84.dp))
-        } else {
-            Icon(icon.thin(), contentDescription = null, tint = if (tone == YomuBadgeTone.Error) stack.danger else stack.faint, modifier = Modifier.size(if (compact) 40.dp else 48.dp))
-        }
         Text(
             text = title,
-            modifier = Modifier.padding(top = YomuTheme.space.md).semantics { heading() },
-            style = if (compact) StackType.SheetTitle else StackType.DialogTitle,
+            style = if (compact) StackType.Row else StackType.Section,
             color = stack.ink,
             textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
         )
         if (body != null) {
             Text(
                 text = body,
-                modifier = Modifier.padding(top = 6.dp).widthIn(max = 360.dp),
-                style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                style = StackType.Body,
                 color = stack.muted,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 320.dp).padding(top = 4.dp),
             )
         }
         if (actions != null) {
-            Row(
-                modifier = Modifier.padding(top = YomuTheme.space.lg),
-                horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.xs),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.padding(top = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 content = actions,
             )
         }
     }
-}
-
-/** An empty state's large symbol is drawn at weight 200 where a thin cut exists. */
-private fun ImageVector.thin(): ImageVector = when (this) {
-    StackIcons.AutoStories -> StackIcons.AutoStoriesThin
-    StackIcons.Book -> StackIcons.BookThin
-    StackIcons.Bookmarks -> StackIcons.BookmarksThin
-    StackIcons.BorderColor -> StackIcons.BorderColorThin
-    StackIcons.CloudOff -> StackIcons.CloudOffThin
-    StackIcons.CollectionsBookmark -> StackIcons.CollectionsBookmarkThin
-    StackIcons.EditOff -> StackIcons.EditOffThin
-    StackIcons.HourglassEmpty -> StackIcons.HourglassEmptyThin
-    StackIcons.MatchCase -> StackIcons.MatchCaseThin
-    StackIcons.NoPhotography -> StackIcons.NoPhotographyThin
-    StackIcons.SearchOff -> StackIcons.SearchOffThin
-    StackIcons.Toc -> StackIcons.TocThin
-    else -> this
-}
-
-/** A cover-shaped dashed outline: the "no book here" mark in empty states. */
-@Composable
-fun YomuCoverOutline(modifier: Modifier = Modifier) {
-    val color = YomuTheme.stack.faint.copy(alpha = 0.6f)
-    Box(
-        modifier.drawBehind {
-            val stroke = 1.5.dp.toPx()
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(stroke / 2, stroke / 2),
-                size = Size(size.width - stroke, size.height - stroke),
-                cornerRadius = CornerRadius(4.dp.toPx()),
-                style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
-            )
-        },
-    )
 }
 
 /**

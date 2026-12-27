@@ -126,7 +126,6 @@ fun EditBookScreen(
 
                 !state.available -> Box(Modifier.fillMaxSize().padding(bottom = 96.dp), contentAlignment = Alignment.Center) {
                     YomuEmptyState(
-                        icon = StackIcons.EditOff,
                         title = "Can't edit this book",
                         body = state.error ?: "It's still being added, or its file couldn't be read. Try again in a moment.",
                         actions = { YomuButton(text = "Go back", onClick = onBack) },

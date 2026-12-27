@@ -200,7 +200,7 @@ private fun style(size: Float, line: Float, weight: Int, tracking: TextUnit = 0.
  */
 object StackType {
     val Display = style(32f, 38f, 600, (-0.6 / 32).em)
-    val Figure = style(44f, 44f, 600, (-1.5 / 44).em, InstrumentSansCondensed)
+    val Figure = style(44f, 48f, 600, (-1f / 44f).em)
     val Title = style(26f, 28f, 600, (-0.6 / 26).em)
     val Heading = style(15f, 20f, 600)
     val Body = style(15f, 21f, 400)

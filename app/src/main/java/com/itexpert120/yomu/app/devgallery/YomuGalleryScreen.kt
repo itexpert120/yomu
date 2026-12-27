@@ -301,12 +301,11 @@ private fun FeedbackPage() {
     }
     GallerySection("Empty states · loading") {
         YomuEmptyState(
-            icon = StackIcons.SearchOff,
             title = "No matches",
             body = "Try a different word or check the spelling.",
             actions = { YomuButton("Clear search", onClick = {}, size = YomuButtonSize.Small) },
         )
-        YomuEmptyState(icon = StackIcons.Book, title = "Nothing on this shelf", body = "Books you finish land here.", coverOutline = true, compact = true)
+        YomuEmptyState(title = "Nothing on this shelf", body = "Books you finish land here.", compact = true)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(3) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

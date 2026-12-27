@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +72,8 @@ import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.core.designsystem.InstrumentSansCondensed
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuFloatingToolbar
+import com.itexpert120.yomu.core.designsystem.YomuMenu
+import com.itexpert120.yomu.core.designsystem.YomuMenuItem
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuToolbarAction
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -86,8 +89,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import me.saket.swipe.SwipeAction
 import me.saket.swipe.SwipeableActionsBox
 
-internal val TocRowMinHeight = 52.dp
-private val TocNumberWidth = 30.dp
+internal val TocRowMinHeight = 50.dp
 
 /** Deeper TOC levels share the last indent so long hierarchies keep a readable line length. */
 private const val TocMaxIndentLevels = 4
@@ -108,6 +110,7 @@ internal class TocActions(
     val onToggleVolume: (Int) -> Unit,
     val onCollapseAllVolumes: () -> Unit,
     val onExpandAllVolumes: () -> Unit,
+    val onStartSelection: () -> Unit,
 )
 
 /**
@@ -236,42 +239,41 @@ private fun ContentsHeader(
                 if (strength > 0f) drawEdgeFade(rule, top = size.height, height = fade, strength = strength)
             }
             .background(sheet)
-            .padding(start = gutter, end = gutter - 6.dp, top = 4.dp, bottom = 2.dp)
+            .padding(start = gutter, end = gutter - 12.dp, top = 14.dp)
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = "Contents", style = StackType.Heading, color = stack.ink, modifier = Modifier.weight(1f))
-        if (ready && toc.collapsibleCount > 0) {
-            // Anything collapsed → open everything; nothing collapsed → close every volume.
-            val anyCollapsed = toc.collapsedCount > 0
-            HeaderTextAction(
-                text = if (anyCollapsed) "Expand all" else "Collapse all",
-                onClick = if (anyCollapsed) actions.onExpandAllVolumes else actions.onCollapseAllVolumes,
-            )
-        }
-        if (ready) {
-            val next = if (toc.sort == TocSortMode.Ascending) TocSortMode.Descending else TocSortMode.Ascending
-            SheetIconButton(
-                icon = StackIcons.SwapVert,
-                contentDescription = "Sort ${next.label.lowercase()}",
-                onClick = { actions.onTocSortChange(next) },
-                iconSize = 20.dp,
-            )
-        }
+        Text(text = "Contents", style = StackType.Section, color = stack.ink, modifier = Modifier.weight(1f).semantics { heading() })
+        if (ready && !toc.selectionMode) ContentsMenu(toc, actions)
     }
 }
 
-/** A quiet text button in the contents header (48dp tall target). */
+/** What the contents can do as a whole: order, volumes and choosing chapters. */
 @Composable
-private fun HeaderTextAction(text: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .yomuPressable(onClick = onClick, shape = RoundedCornerShape(24.dp))
-            .padding(horizontal = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text = text, style = StackType.Label, color = YomuTheme.stack.body, maxLines = 1)
+private fun ContentsMenu(toc: TocUiState, actions: TocActions) {
+    var expanded by remember { mutableStateOf(false) }
+    fun pick(action: () -> Unit) {
+        expanded = false
+        action()
+    }
+    Box {
+        SheetIconButton(StackIcons.MoreHoriz, "Contents options", onClick = { expanded = true }, tint = YomuTheme.stack.muted)
+        YomuMenu(expanded = expanded, onDismiss = { expanded = false }) {
+            val next = if (toc.sort == TocSortMode.Ascending) TocSortMode.Descending else TocSortMode.Ascending
+            YomuMenuItem(
+                if (next == TocSortMode.Descending) "Last chapter first" else "First chapter first",
+                onClick = { pick { actions.onTocSortChange(next) } },
+            )
+            if (toc.collapsibleCount > 0) {
+                // Anything collapsed: open everything; nothing collapsed: close every volume.
+                if (toc.collapsedCount > 0) {
+                    YomuMenuItem("Expand all", onClick = { pick(actions.onExpandAllVolumes) })
+                } else {
+                    YomuMenuItem("Collapse all", onClick = { pick(actions.onCollapseAllVolumes) })
+                }
+            }
+            if (toc.selectableCount > 0) YomuMenuItem("Select chapters", onClick = { pick(actions.onStartSelection) })
+        }
     }
 }
 
@@ -295,7 +297,6 @@ private fun TocRow(
     val highlight = animateColorAsState(
         targetValue = when {
             entry.selected -> stack.raised
-            entry.current && !selectionMode -> stack.raised
             else -> stack.raised.copy(alpha = 0f)
         },
         animationSpec = colorSpec,
@@ -354,10 +355,9 @@ private fun TocRow(
 }
 
 /**
- * One contents row: number column, title, and a quiet trailing mark. The current chapter sits on a
- * raised inset; the others are divided by hairline rules. A volume (an entry with chapters under
- * it) adds its tally under the title and a chevron that opens or closes it. A plain [Row] so it
- * stays cheap in a list of thousands.
+ * One contents row: the title and how it stands. The chapter you are in is bold; chapters you have
+ * read recede. A volume (an entry with chapters under it) adds its tally under the title and a
+ * chevron that opens or closes it. A plain [Row] so it stays cheap in a list of thousands.
  */
 @Composable
 private fun TocListItem(
@@ -375,31 +375,20 @@ private fun TocListItem(
     val stack = YomuTheme.stack
     val progress = entry.percent?.coerceIn(0f, 1f) ?: 0f
     val volume = entry.children > 0
-    // The board's "you are here" card: a raised inset reaching 14dp past the gutter, so the
-    // number and title stay in the same column as every other row's.
-    val card = entry.current && !selectionMode
-    val highlightInset = if (card) 14.dp else 10.dp
+    val here = entry.current && !selectionMode
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .drawBehind {
                 drawRect(background)
-                val inset = (gutter - highlightInset).toPx()
                 val tint = highlight.value
                 if (tint.alpha > 0f) {
+                    val inset = (gutter - 12.dp).toPx()
                     drawRoundRect(
                         color = tint,
-                        topLeft = Offset(inset, 2.dp.toPx()),
-                        size = size.copy(width = size.width - inset * 2, height = size.height - 4.dp.toPx()),
+                        topLeft = Offset(inset, 1.dp.toPx()),
+                        size = size.copy(width = size.width - inset * 2, height = size.height - 2.dp.toPx()),
                         cornerRadius = CornerRadius(16.dp.toPx()),
-                    )
-                } else {
-                    val stroke = 1.dp.toPx()
-                    drawLine(
-                        stack.rule,
-                        start = Offset(gutter.toPx(), size.height - stroke / 2),
-                        end = Offset(size.width - gutter.toPx(), size.height - stroke / 2),
-                        strokeWidth = stroke,
                     )
                 }
             }
@@ -411,77 +400,48 @@ private fun TocListItem(
                 },
             )
             .heightIn(min = TocRowMinHeight)
-            .padding(
-                start = gutter,
-                end = if (volume) gutter - 12.dp else gutter,
-            ),
+            .padding(start = gutter, end = if (volume) gutter - 12.dp else gutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val indent = 16.dp * entry.depth.coerceIn(0, TocMaxIndentLevels)
-        val number = entry.numberLabel ?: entry.number?.toString()
-        if (number != null) {
-            Text(
-                text = number,
-                style = NumberStyle,
-                color = if (entry.current || entry.selected) stack.ink else stack.faint,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.widthIn(min = TocNumberWidth),
-            )
-        }
         Column(
             Modifier
                 .weight(1f)
-                .padding(start = indent + if (number != null) 14.dp else 0.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
+                .padding(start = 16.dp * entry.depth.coerceIn(0, TocMaxIndentLevels), top = 8.dp, bottom = 8.dp, end = 12.dp),
         ) {
             Text(
-                text = entry.title,
+                text = if (entry.readRun) "${entry.chapterCount} chapters read" else entry.title,
                 color = titleColor,
-                style = if (card || (volume && !entry.readRun)) StackType.Body.copy(fontWeight = FontWeight.SemiBold) else StackType.Body,
+                style = if (here || (volume && !entry.readRun)) StackType.Body.copy(fontWeight = FontWeight.SemiBold) else StackType.Body,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (volume && !entry.readRun && entry.chapterCount > 0) {
                 Text(
                     text = volumeTally(entry, expanded),
-                    style = StackType.Caption,
+                    style = StackType.Value,
                     color = stack.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 1.dp),
                 )
             }
         }
-        if (entry.jumpable) {
-            when {
-                selectionMode -> SelectionBox(selected = entry.selected)
+        when {
+            !entry.jumpable || volume -> if (selectionMode && entry.jumpable) SelectionBox(selected = entry.selected)
 
-                volume -> Unit
+            selectionMode -> SelectionBox(selected = entry.selected)
 
-                // The chapter being read shows how far into it you are, never a "read" tick.
-                entry.current -> if (progress > 0f) {
-                    Text(text = "${(progress * 100).toInt()}%", style = NumberStyle, color = stack.ink)
-                }
-
-                entry.read -> Icon(
-                    imageVector = StackIcons.Check,
-                    contentDescription = "Read",
-                    tint = stack.faint,
-                    modifier = Modifier.size(18.dp),
-                )
-
-                progress > 0f -> Text(
-                    text = "${(progress * 100).toInt()}%",
-                    style = NumberStyle,
-                    color = stack.body,
-                )
+            // The chapter being read shows how far into it you are, never "Read".
+            entry.current || (progress > 0f && !entry.read) -> if (progress > 0f) {
+                Text("${(progress * 100).toInt()}%", style = StackType.Value, color = if (here) stack.ink else stack.muted)
             }
+
+            entry.read -> Text("Read", style = StackType.Value, color = stack.muted)
         }
         if (volume) VolumeChevron(expanded = expanded, title = entry.title, onClick = onToggleVolume)
     }
 }
 
-/** "40 chapters · 12 read", and where the reading position is while the volume is closed. */
+/** "40 chapters, 12 read", and where the reading position is while the volume is closed. */
 private fun volumeTally(entry: TocEntryUi, expanded: Boolean): String {
     val chapters = "${entry.chapterCount} ${if (entry.chapterCount == 1) "chapter" else "chapters"}"
     val read = when (entry.chapterReadCount) {
@@ -490,7 +450,7 @@ private fun volumeTally(entry: TocEntryUi, expanded: Boolean): String {
         else -> "${entry.chapterReadCount} read"
     }
     val here = if (entry.holdsCurrent && !expanded) "you're here" else null
-    return listOfNotNull(chapters, read, here).joinToString(" · ")
+    return listOfNotNull(chapters, read, here).joinToString()
 }
 
 /** Opens or closes a volume; the chevron turns on the spatial spring, read in the draw phase. */
@@ -521,8 +481,6 @@ private fun VolumeChevron(expanded: Boolean, title: String, onClick: () -> Unit)
         )
     }
 }
-
-private val NumberStyle = StackType.Label.copy(fontFamily = InstrumentSansCondensed)
 
 /** Selection-mode checkbox: a rounded square that fills with ink and a check. */
 @Composable
@@ -587,7 +545,7 @@ private fun TocBuilding(gutter: Dp) {
             modifier = Modifier.padding(top = 12.dp).semantics { contentDescription = "Building contents" },
         )
         Text(
-            text = "Long books take a moment the first time. You can start reading now.",
+            text = "You can start reading now.",
             style = StackType.Label.copy(fontWeight = FontWeight.Normal, lineHeight = 18.sp),
             color = stack.muted,
             modifier = Modifier.padding(top = 4.dp),
@@ -597,23 +555,12 @@ private fun TocBuilding(gutter: Dp) {
 
 @Composable
 private fun TocEmpty(gutter: Dp) {
-    val stack = YomuTheme.stack
-    Column(
-        modifier = Modifier
-            .padding(horizontal = gutter, vertical = 12.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(stack.raised)
-            .padding(16.dp),
-    ) {
-        Text(text = "No table of contents", style = StackType.Body.copy(fontWeight = FontWeight.SemiBold), color = stack.ink)
-        Text(
-            text = "This book doesn't list its chapters. Read from the start, or search inside it from the reader.",
-            style = StackType.BodySmall.copy(fontSize = 14.sp),
-            color = stack.muted,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-    }
+    Text(
+        text = "This book doesn’t list its chapters.",
+        style = StackType.Body,
+        color = YomuTheme.stack.muted,
+        modifier = Modifier.padding(horizontal = gutter, vertical = 12.dp).fillMaxWidth(),
+    )
 }
 
 /** The floating ink toolbar that replaces Read while chapters are selected. */

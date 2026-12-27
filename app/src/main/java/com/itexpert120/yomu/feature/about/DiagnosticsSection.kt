@@ -22,6 +22,7 @@ import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.data.diagnostics.CrashLog
 import com.itexpert120.yomu.data.reader.ReaderEngineChoice
+import com.itexpert120.yomu.feature.settings.SettingsCard
 import com.itexpert120.yomu.feature.settings.SettingsInset
 import com.itexpert120.yomu.feature.settings.SettingsParagraph
 import com.itexpert120.yomu.feature.settings.SettingsRow
@@ -94,47 +95,20 @@ internal fun DiagnosticsScreen(
                 "Nothing is sent unless you share it with the developer.",
             modifier = Modifier.padding(top = 10.dp),
         )
-        SettingsInset(
-            icon = if (hasEntries) StackIcons.Description else StackIcons.CheckCircle,
-            modifier = Modifier.padding(top = 18.dp),
-        ) {
-            if (hasEntries) {
-                Text("Crash log has entries", style = StackType.Label.copy(fontSize = 14.sp), color = stack.ink)
-                Text(
-                    text = "Share it to help fix what went wrong.",
-                    style = StackType.Caption,
-                    color = stack.muted,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            } else {
-                Text("Nothing logged. No crashes so far.", style = StackType.BodySmall, color = stack.body)
-            }
+        SettingsCard(Modifier.padding(top = 18.dp)) {
+            SettingsRow(title = "Crash log", value = if (hasEntries) "Has entries" else "Empty")
+            SettingsRow(title = "Share crash log", enabled = hasEntries, onClick = onShare)
+            SettingsRow(title = "Clear crash log", enabled = hasEntries, destructive = hasEntries, onClick = onClear)
         }
-        SettingsRow(
-            title = "Share crash log",
-            icon = StackIcons.Share,
-            enabled = hasEntries,
-            onClick = onShare,
-            modifier = Modifier.padding(top = 14.dp),
-        )
-        SettingsRow(
-            title = "Clear crash log",
-            icon = StackIcons.Delete,
-            enabled = hasEntries,
-            destructive = hasEntries,
-            divider = false,
-            onClick = onClear,
-        )
-        SettingsSectionLabel("Reading engine", top = 22.dp)
-        // The current reading engine is still being built out; the old one stays one switch away.
-        SettingsSwitchRow(
-            title = "Use previous reading engine",
-            subtitle = "Switch back to Readium, the previous engine. Applies to the next book you open.",
-            icon = StackIcons.History,
-            checked = useReadium,
-            onCheckedChange = onUseReadiumChange,
-            divider = false,
-        )
+        // The old engine stays one switch away.
+        SettingsCard {
+            SettingsSwitchRow(
+                title = "Use previous reading engine",
+                subtitle = "From the next book you open",
+                checked = useReadium,
+                onCheckedChange = onUseReadiumChange,
+            )
+        }
     }
 }
 

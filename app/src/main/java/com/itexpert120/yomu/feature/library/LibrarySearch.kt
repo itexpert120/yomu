@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetBottomInset
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
+import com.itexpert120.yomu.core.designsystem.YomuEmptyState
 import com.itexpert120.yomu.core.designsystem.YomuIconButton
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
 import com.itexpert120.yomu.core.designsystem.YomuTextField
@@ -64,7 +65,7 @@ internal fun LibrarySearchSheet(
             when {
                 query.isEmpty() -> RecentSearches(state.recentSearches, onQueryChange, onForget)
 
-                state.results.isEmpty() -> LibraryMessage(
+                state.results.isEmpty() -> YomuEmptyState(
                     title = "No matches",
                     body = "Nothing in your library is called “$query”.",
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),

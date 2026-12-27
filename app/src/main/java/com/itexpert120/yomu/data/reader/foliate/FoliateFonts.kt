@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.data.reader.foliate
 
+import com.itexpert120.yomu.core.model.ReaderFont
 import com.itexpert120.yomu.core.model.ReaderSettings
 import java.io.File
 
@@ -37,14 +38,14 @@ internal data class FoliateFont(
                     userFiles = listOfNotNull(regular, italic).associateBy { it.name },
                 )
             }
-            val family = settings.font.cssFamily
+            val asset = settings.font.name
             return FoliateFont(
-                family = family,
+                family = settings.font.cssFamily,
                 faces = listOfNotNull(
-                    FoliateFontFace("/assets/fonts/$family-Regular.ttf"),
-                    FoliateFontFace("/assets/fonts/$family-Italic.ttf", style = "italic"),
+                    FoliateFontFace("/assets/fonts/$asset-Regular.ttf"),
+                    FoliateFontFace("/assets/fonts/$asset-Italic.ttf", style = "italic"),
                     // Cardo is the one bundled family with a real bold.
-                    if (family == "Cardo") FoliateFontFace("/assets/fonts/Cardo-Bold.ttf", weight = "bold") else null,
+                    if (settings.font == ReaderFont.Cardo) FoliateFontFace("/assets/fonts/Cardo-Bold.ttf", weight = "bold") else null,
                 ),
             )
         }

@@ -82,23 +82,14 @@ internal fun foldRemovedBooks(books: List<BookReadingTime>): List<BookTimeEntry>
     return rows
 }
 
-/**
- * Lifetime reading time for every book, longest first: its cover, its share of all reading as a
- * thin ink bar, and the time. Removed books share one row. The list starts with the top few and
- * expands in place.
- */
+/** Lifetime reading time for every book, longest first. The top few, then the rest in place. */
 @Composable
-internal fun BookTimeSection(
-    books: List<BookReadingTime>,
-    modifier: Modifier = Modifier,
-    thumbWidth: Dp = 32.dp,
-) {
+internal fun BookTimeSection(books: List<BookReadingTime>, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         val rows = remember(books) { foldRemovedBooks(books) }
-        val total = remember(books) { books.sumOf { it.seconds } }
-        SectionHeading(text = "Time by book", trailing = null)
+        SectionHeading("Time by book")
         if (books.isEmpty()) {
-            SectionEmpty("Time you spend in each book will add up here.")
+            SectionEmpty("The time you spend in each book will be here.")
             return@Column
         }
         var expanded by rememberSaveable { mutableStateOf(false) }
@@ -106,15 +97,15 @@ internal fun BookTimeSection(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = YomuTheme.space.xxs)
                 .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
         ) {
-            visible.forEachIndexed { index, book ->
-                BookTimeRow(
-                    book = book,
-                    share = book.seconds.toFloat() / total.coerceAtLeast(1L),
-                    thumbWidth = thumbWidth,
-                    last = index == visible.lastIndex,
+            visible.forEach { book ->
+                StatsBookRow(
+                    title = book.title,
+                    supporting = listOfNotNull(book.author, formatReadingTime(book.seconds)),
+                    coverImagePath = book.coverImagePath,
+                    removed = book.removedBooks > 0,
+                    spoken = "${book.title}, ${speakReadingTime(book.seconds)}",
                 )
             }
         }
@@ -122,71 +113,8 @@ internal fun BookTimeSection(
             SectionTextAction(
                 text = if (expanded) "Show fewer" else "Show ${rows.size - CollapsedBookCount} more",
                 onClick = { expanded = !expanded },
-                modifier = Modifier.padding(top = YomuTheme.space.xxs),
             )
         }
-    }
-}
-
-@Composable
-private fun BookTimeRow(
-    book: BookTimeEntry,
-    share: Float,
-    thumbWidth: Dp,
-    last: Boolean,
-) {
-    val stack = YomuTheme.stack
-    val time = formatReadingTime(book.seconds)
-    val percent = (share * 100).roundToInt()
-    // Bars grow in from zero the first time the row appears, a small cue that these are shares.
-    val animatedShare = remember { Animatable(if (yomuAnimationsEnabled()) 0f else share) }
-    val growSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-    LaunchedEffect(share) { animatedShare.animateTo(share, growSpec) }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .ruleBelow(show = !last)
-            .padding(vertical = 10.dp)
-            .semantics(mergeDescendants = true) {
-                contentDescription = "${book.title}, ${speakReadingTime(book.seconds)}, $percent percent of your reading"
-            },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        if (book.removedBooks > 0) {
-            RemovedBooksThumb(width = thumbWidth)
-        } else {
-            CoverThumb(path = book.coverImagePath, title = book.title, width = thumbWidth)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = book.title,
-                style = StackType.Body,
-                color = stack.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // Track and fill drawn in one pass; the animated share is read only while drawing.
-            Box(
-                Modifier
-                    .padding(top = 6.dp)
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .drawBehind {
-                        val radius = CornerRadius(size.height / 2f)
-                        drawRoundRect(stack.rule, cornerRadius = radius)
-                        val fill = size.width * animatedShare.value.coerceIn(0f, 1f)
-                        if (fill > 0f) drawRoundRect(stack.ink, size = Size(fill.coerceAtLeast(size.height), size.height), cornerRadius = radius)
-                    },
-            )
-        }
-        Text(
-            text = time,
-            style = StackType.BodySmall.copy(fontSize = 14.sp, fontFeatureSettings = "tnum"),
-            color = stack.muted,
-            maxLines = 1,
-        )
     }
 }
 
@@ -205,7 +133,7 @@ internal fun RemovedBooksThumb(width: Dp) {
     }
 }
 
-/** A section's quiet text action ("Show more"), its label on the content's leading edge. */
+/** A section's quiet text action ("Show more"), with its label on the content's leading edge. */
 @Composable
 internal fun SectionTextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
@@ -214,6 +142,6 @@ internal fun SectionTextAction(text: String, onClick: () -> Unit, modifier: Modi
             .yomuPressable(onClick = onClick, role = Role.Button, shape = RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(text = text, style = StackType.Heading, color = YomuTheme.stack.ink)
+        Text(text = text, style = StackType.Body, color = YomuTheme.stack.muted)
     }
 }

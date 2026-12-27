@@ -50,6 +50,7 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.feature.settings.SettingsCaptionStyle
+import com.itexpert120.yomu.feature.settings.SettingsCard
 import com.itexpert120.yomu.feature.settings.SettingsRow
 import com.itexpert120.yomu.feature.settings.SettingsSubpage
 import com.itexpert120.yomu.feature.settings.SettingsTopRow
@@ -100,96 +101,41 @@ internal fun AboutScreen(
     onSendFeedback: () -> Unit,
 ) {
     val stack = YomuTheme.stack
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(stack.desk)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        // The hero lies on the desk; the list is a sheet over it that runs to the bottom edge.
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(stack.desk)
-                .statusBarsPadding(),
-        ) {
-            if (onBack != null) SettingsTopRow(title = null, onBack = onBack) else Spacer(Modifier.height(8.dp))
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 30.dp, bottom = 32.dp)) {
-                Text(
-                    text = "Open Reader",
-                    style = MaterialTheme.typography.displayMedium,
-                    color = stack.ink,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = "A quiet place to read the books you own.",
-                    style = StackType.Body,
-                    color = stack.body,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                Box(
-                    modifier = Modifier
-                        .padding(top = 14.dp)
-                        .heightIn(min = 28.dp)
-                        .background(stack.sheet, CircleShape)
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Version ${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}",
-                        style = SettingsCaptionStyle.copy(fontWeight = FontWeight.SemiBold),
-                        color = stack.body,
-                    )
-                }
+    SettingsSubpage(title = "About", onBack = onBack) {
+        Text(
+            text = "Open Reader",
+            style = StackType.Display,
+            color = stack.ink,
+            modifier = Modifier.padding(top = 16.dp).semantics { heading() },
+        )
+        Text(
+            text = "A quiet place to read the books you own.",
+            style = StackType.Body,
+            color = stack.body,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(
+            text = "Version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}",
+            style = StackType.Value,
+            color = stack.muted,
+            modifier = Modifier.padding(top = 4.dp, bottom = 24.dp),
+        )
+        Column(Modifier.widthIn(max = 600.dp)) {
+            SettingsCard {
+                SettingsRow(title = "Privacy", onClick = { onOpen(AboutPage.Privacy) })
+                SettingsRow(title = "Terms", onClick = { onOpen(AboutPage.Terms) })
+                SettingsRow(title = "Acknowledgements", onClick = { onOpen(AboutPage.Acknowledgements) })
+            }
+            SettingsCard {
+                SettingsRow(title = "Diagnostics", onClick = { onOpen(AboutPage.Diagnostics) })
+                SettingsRow(title = "Send feedback", onClick = onSendFeedback)
             }
         }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(stack.desk)
-                .padding(horizontal = 24.dp)
-                .padding(top = 6.dp)
-                .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom))
-                .padding(bottom = 24.dp),
-        ) {
-            Column(Modifier.widthIn(max = YomuReadableMaxWidth)) {
-                SettingsRow(
-                    title = "Privacy",
-                    subtitle = "What stays on your phone, and what doesn't",
-                    icon = StackIcons.Lock,
-                    chevron = true,
-                    onClick = { onOpen(AboutPage.Privacy) },
-                )
-                SettingsRow(title = "Terms", icon = StackIcons.Gavel, chevron = true, onClick = { onOpen(AboutPage.Terms) })
-                SettingsRow(
-                    title = "Acknowledgements",
-                    subtitle = "Readium, fonts and open-source libraries",
-                    icon = StackIcons.Favorite,
-                    chevron = true,
-                    onClick = { onOpen(AboutPage.Acknowledgements) },
-                )
-                SettingsRow(
-                    title = "Diagnostics",
-                    subtitle = "Share a crash log when something breaks",
-                    icon = StackIcons.BugReport,
-                    chevron = true,
-                    onClick = { onOpen(AboutPage.Diagnostics) },
-                )
-                SettingsRow(
-                    title = "Send feedback",
-                    icon = StackIcons.ChatBubble,
-                    chevron = true,
-                    divider = false,
-                    onClick = onSendFeedback,
-                )
-                Text(
-                    text = "© 2026 IT Expert 120. Open Reader is an independent application.",
-                    style = StackType.Caption,
-                    color = stack.faint,
-                    modifier = Modifier.padding(top = 18.dp),
-                )
-            }
-        }
+        Text(
+            text = "© 2026 IT Expert 120. Open Reader is an independent application.",
+            style = StackType.Value,
+            color = stack.muted,
+        )
     }
 }
 
@@ -209,13 +155,13 @@ private fun ProsePage(
     note: String? = null,
 ) {
     val stack = YomuTheme.stack
-    SettingsSubpage(title = title, onBack = onBack, background = stack.desk, contentPadding = 16.dp) {
+    SettingsSubpage(title = title, onBack = onBack, contentPadding = 24.dp) {
         if (note != null) {
             Text(
                 text = note,
                 style = SettingsCaptionStyle,
                 color = stack.muted,
-                modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 6.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
             )
         }
         Column(
@@ -234,7 +180,7 @@ private fun ProseCard(section: ProseSection) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(stack.sheet, RoundedCornerShape(24.dp))
+            .background(stack.sheet, RoundedCornerShape(22.dp))
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         if (section.heading != null) {
@@ -249,7 +195,7 @@ private fun ProseCard(section: ProseSection) {
         }
         Text(
             text = section.body,
-            style = StackType.BodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            style = StackType.Body,
             color = stack.body,
         )
     }

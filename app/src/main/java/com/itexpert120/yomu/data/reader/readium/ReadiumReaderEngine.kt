@@ -28,6 +28,7 @@ import androidx.fragment.app.FragmentManager
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewStartUpConfig
 import com.itexpert120.yomu.core.model.CustomFontRef
+import com.itexpert120.yomu.core.model.ReaderFont
 import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderTextAlign
@@ -675,40 +676,18 @@ private class ReadiumReaderSession(
                 servedAssets += "fonts/.*"
 
                 // Variable fonts: one upright + one italic face, each spanning the full weight axis.
-                addFontFamilyDeclaration(FontFamily("Lora")) {
-                    addFontFace {
-                        addSource("fonts/Lora-Regular.ttf", preload = shouldPreloadBundledFont("Lora"))
-                        setFontStyle(FontStyle.NORMAL)
-                        setFontWeight(100..900)
-                    }
-                    addFontFace {
-                        addSource("fonts/Lora-Italic.ttf")
-                        setFontStyle(FontStyle.ITALIC)
-                        setFontWeight(100..900)
-                    }
-                }
-                addFontFamilyDeclaration(FontFamily("Karla")) {
-                    addFontFace {
-                        addSource("fonts/Karla-Regular.ttf", preload = shouldPreloadBundledFont("Karla"))
-                        setFontStyle(FontStyle.NORMAL)
-                        setFontWeight(100..900)
-                    }
-                    addFontFace {
-                        addSource("fonts/Karla-Italic.ttf")
-                        setFontStyle(FontStyle.ITALIC)
-                        setFontWeight(100..900)
-                    }
-                }
-                addFontFamilyDeclaration(FontFamily("Rubik")) {
-                    addFontFace {
-                        addSource("fonts/Rubik-Regular.ttf", preload = shouldPreloadBundledFont("Rubik"))
-                        setFontStyle(FontStyle.NORMAL)
-                        setFontWeight(100..900)
-                    }
-                    addFontFace {
-                        addSource("fonts/Rubik-Italic.ttf")
-                        setFontStyle(FontStyle.ITALIC)
-                        setFontWeight(100..900)
+                ReaderFont.entries.filter { it != ReaderFont.Cardo }.forEach { font ->
+                    addFontFamilyDeclaration(FontFamily(font.cssFamily)) {
+                        addFontFace {
+                            addSource("fonts/${font.name}-Regular.ttf", preload = shouldPreloadBundledFont(font.cssFamily))
+                            setFontStyle(FontStyle.NORMAL)
+                            setFontWeight(100..900)
+                        }
+                        addFontFace {
+                            addSource("fonts/${font.name}-Italic.ttf")
+                            setFontStyle(FontStyle.ITALIC)
+                            setFontWeight(100..900)
+                        }
                     }
                 }
                 // Cardo ships as static faces: a regular, a bold, and an italic.
@@ -727,18 +706,6 @@ private class ReadiumReaderSession(
                         addSource("fonts/Cardo-Italic.ttf")
                         setFontStyle(FontStyle.ITALIC)
                         setFontWeight(FontWeight.NORMAL)
-                    }
-                }
-                addFontFamilyDeclaration(FontFamily("Nunito")) {
-                    addFontFace {
-                        addSource("fonts/Nunito-Regular.ttf", preload = shouldPreloadBundledFont("Nunito"))
-                        setFontStyle(FontStyle.NORMAL)
-                        setFontWeight(100..900)
-                    }
-                    addFontFace {
-                        addSource("fonts/Nunito-Italic.ttf")
-                        setFontStyle(FontStyle.ITALIC)
-                        setFontWeight(100..900)
                     }
                 }
             },
@@ -1044,7 +1011,7 @@ private class ReadiumReaderSession(
         colorPalette != other.colorPalette ||
         font != other.font ||
         customFont != other.customFont ||
-        fontScale != other.fontScale ||
+        renderedFontScale != other.renderedFontScale ||
         lineHeight != other.lineHeight ||
         pageMargins != other.pageMargins ||
         paragraphSpacing != other.paragraphSpacing ||
@@ -1779,7 +1746,7 @@ private class ReadiumReaderSession(
     // Layout + size + theme colours (explicit bg/text so it matches the chrome) + the bundled font.
     private fun ReaderSettings.toPreferences(): EpubPreferences = EpubPreferences(
         scroll = layout == ReaderLayout.Scroll,
-        fontSize = fontScale.toDouble(),
+        fontSize = renderedFontScale.toDouble(),
         // The family name must match a registered declaration (bundled fonts) OR a custom @font-face
         // we inject inline (custom fonts) — see applyCustomFontInline().
         fontFamily = FontFamily(customFont?.family ?: font.cssFamily),

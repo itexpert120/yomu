@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,15 +33,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,9 +52,9 @@ import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 
 /*
- * Stack's settings list, shared by Settings, Sync, About and the reading-defaults pages: muted
- * 13/600 section labels, 56dp rows with a muted 24dp leading icon, 15 text, a 13 muted value and a
- * chevron, separated by hairline rules. Rows sit directly on a sheet (no cards, no containers).
+ * The settings list, shared by Settings, Sync, About and Diagnostics: cards of plain 15 text rows
+ * with a muted value at the end. Space separates the cards; nothing divides the rows, and a label
+ * has no icon beside it.
  */
 
 /** The value / supporting-line style of a settings row. */
@@ -63,7 +63,19 @@ internal val SettingsCaptionStyle: TextStyle = StackType.Caption.copy(fontSize =
 /** Title of a pushed settings page and of its sheets (17/600). */
 internal val SettingsPageTitleStyle: TextStyle = StackType.Heading.copy(fontSize = 17.sp, lineHeight = 22.sp)
 
-private val ValueStyle: TextStyle = StackType.Label.copy(fontWeight = FontWeight.Normal)
+/** A group of rows that belong together, on a card of its own. */
+@Composable
+internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = modifier
+            .padding(bottom = 18.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(YomuTheme.stack.sheet)
+            .padding(vertical = 4.dp),
+        content = content,
+    )
+}
 
 /** A group's name above its rows: 13/600 muted, sentence case. */
 @Composable
@@ -73,84 +85,48 @@ internal fun SettingsSectionLabel(text: String, modifier: Modifier = Modifier, t
         style = StackType.Label,
         color = YomuTheme.stack.muted,
         modifier = modifier
-            .padding(top = top, bottom = 2.dp)
+            .padding(top = top, bottom = 8.dp)
             .semantics { heading() },
     )
 }
 
 /**
- * One settings row. [onClick] makes the whole row a button; [value] and [chevron] point onward,
- * [trailing] holds a control. [divider] draws the rule under the row (off for a group's last row).
+ * One row of a [SettingsCard]. [onClick] makes the whole row a button; [value] says how it stands
+ * now, [trailing] holds a control.
  */
 @Composable
 internal fun SettingsRow(
     title: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
     subtitle: String? = null,
     value: String? = null,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     destructive: Boolean = false,
-    chevron: Boolean = false,
-    divider: Boolean = true,
     role: Role = Role.Button,
-    // Titles that should read stronger (e.g. the selected item in a tablet list).
-    emphasized: Boolean = false,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val stack = YomuTheme.stack
-    val ruleColor = stack.rule
-    val titleColor = when {
-        destructive -> stack.danger
-        else -> stack.ink
-    }
-    val iconColor = if (destructive) stack.danger else stack.muted
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .then(if (onClick != null) Modifier.yomuPressable(onClick = onClick, enabled = enabled, role = role) else Modifier)
-            .then(
-                if (divider) {
-                    Modifier.drawBehind {
-                        val y = size.height - 0.5.dp.toPx()
-                        drawLine(ruleColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
-                    }
-                } else {
-                    Modifier
-                },
-            )
-            .padding(vertical = 8.dp),
+            .heightIn(min = 54.dp)
+            .then(if (onClick != null) Modifier.yomuPressable(onClick = onClick, enabled = enabled, role = role, pressOutset = 0.dp) else Modifier)
+            .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val dim = if (enabled) Modifier else Modifier.alpha(DisabledAlpha)
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = iconColor, modifier = dim.size(24.dp))
-        }
-        Column(modifier = Modifier.weight(1f).then(dim)) {
-            Text(
-                text = title,
-                style = if (emphasized) StackType.Body.copy(fontWeight = FontWeight.SemiBold) else StackType.Body,
-                color = titleColor,
-            )
+        Column(modifier = Modifier.weight(1f).then(dim).padding(vertical = 8.dp)) {
+            Text(text = title, style = StackType.Body, color = if (destructive) stack.danger else stack.ink)
             if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = SettingsCaptionStyle,
-                    color = stack.muted,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+                Text(text = subtitle, style = StackType.Value, color = stack.muted)
             }
         }
         if (value != null) {
-            Text(text = value, style = ValueStyle, color = stack.muted, maxLines = 1, modifier = dim)
+            Text(text = value, style = StackType.Body, color = stack.muted, textAlign = TextAlign.End, modifier = dim)
         }
         trailing?.invoke(this)
-        if (chevron) {
-            Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = stack.faint, modifier = dim)
-        }
     }
 }
 
@@ -161,18 +137,14 @@ internal fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
     subtitle: String? = null,
     enabled: Boolean = true,
-    divider: Boolean = true,
 ) {
     SettingsRow(
         title = title,
         modifier = modifier,
-        icon = icon,
         subtitle = subtitle,
         enabled = enabled,
-        divider = divider,
         role = Role.Switch,
         onClick = { onCheckedChange(!checked) },
     ) {
@@ -202,7 +174,7 @@ internal fun SettingsInset(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(stack.raised, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+            .background(stack.raised, RoundedCornerShape(16.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -699,7 +699,7 @@ private class FoliateReaderSession(
                     .put("dark", !settings.isLightBackground),
             )
             .put("font", font)
-            .put("fontScale", settings.fontScale.toDouble())
+            .put("fontScale", settings.renderedFontScale.toDouble())
             .apply {
                 settings.lineHeight?.let { put("lineHeight", it.toDouble()) }
                 settings.paragraphSpacing?.let { put("paragraphSpacing", it.toDouble()) }

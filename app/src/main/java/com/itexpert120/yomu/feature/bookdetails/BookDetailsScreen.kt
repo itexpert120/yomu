@@ -80,6 +80,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
@@ -98,6 +99,8 @@ import com.itexpert120.yomu.core.designsystem.YomuDialog
 import com.itexpert120.yomu.core.designsystem.YomuEmptyState
 import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelMargin
 import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelWidth
+import com.itexpert120.yomu.core.designsystem.YomuMenu
+import com.itexpert120.yomu.core.designsystem.YomuMenuItem
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -219,7 +222,6 @@ fun BookDetailsScreen(
         onTimeline = { showTimeline = true },
         onRemove = { showRemoveConfirm = true },
         onCover = { if (book?.coverImagePath != null) showCover = true },
-        onStartSelection = onStartChapterSelection,
         onExitSelection = onExitChapterSelection,
         onSelectAll = onSelectAllChapters,
         onDeselectAll = onDeselectAllChapters,
@@ -236,6 +238,7 @@ fun BookDetailsScreen(
         onToggleVolume = onToggleVolume,
         onCollapseAllVolumes = onCollapseAllVolumes,
         onExpandAllVolumes = onExpandAllVolumes,
+        onStartSelection = onStartChapterSelection,
     )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -248,7 +251,7 @@ fun BookDetailsScreen(
                 onDismiss = onBack,
                 resume = resume,
             ) {
-                SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp, closeIcon = StackIcons.Close)
+                SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp)
             }
 
             libraryBeside -> {
@@ -264,7 +267,7 @@ fun BookDetailsScreen(
                         // The pane swallows taps so they never reach the close area beneath it.
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
                 ) {
-                    SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp, closeIcon = StackIcons.Close)
+                    SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp)
                 }
             }
 
@@ -331,7 +334,7 @@ fun BookDetailsScreen(
 
     OrganizeSheet(
         visible = showOrganize && book != null,
-        title = "Organize book",
+        title = "Add to collection",
         status = organize.status,
         collections = organize.collections,
         onSetStatus = onSetStatus,
@@ -356,7 +359,6 @@ private class SheetActions(
     val onTimeline: () -> Unit,
     val onRemove: () -> Unit,
     val onCover: () -> Unit,
-    val onStartSelection: () -> Unit,
     val onExitSelection: () -> Unit,
     val onSelectAll: () -> Unit,
     val onDeselectAll: () -> Unit,
@@ -387,6 +389,7 @@ private fun rememberListTocActions(actions: TocActions, listState: LazyListState
             onToggleVolume = actions.onToggleVolume,
             onCollapseAllVolumes = atHeader(actions.onCollapseAllVolumes),
             onExpandAllVolumes = atHeader(actions.onExpandAllVolumes),
+            onStartSelection = actions.onStartSelection,
         )
     }
 }
@@ -569,7 +572,6 @@ private fun SingleColumnBody(
     actions: SheetActions,
     contents: TocActions,
     gutter: Dp,
-    closeIcon: ImageVector,
 ) {
     val listState = rememberLazyListState()
     // Item 0 is the book's header; the contents header follows it.
@@ -589,19 +591,18 @@ private fun SingleColumnBody(
             toc = toc,
             hasTimeline = hasTimeline,
             titleVisible = titleVisible,
-            closeIcon = closeIcon,
             actions = actions,
-            horizontalPadding = gutter - 14.dp,
+            horizontalPadding = gutter - 12.dp,
         )
         StateCrossfade(contentState, Modifier.weight(1f)) { state ->
             when (state) {
-                BookDetailsContentState.Loading -> BookSheetSkeleton(gutter = gutter, coverWidth = 132.dp, modifier = Modifier.padding(top = 8.dp))
+                BookDetailsContentState.Loading -> BookSheetSkeleton(gutter = gutter, modifier = Modifier.padding(top = 8.dp))
 
                 BookDetailsContentState.Missing -> MissingBook(onBack = actions.onBack)
 
                 BookDetailsContentState.Ready -> if (book != null) {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val stacked = headerStacked(maxWidth - gutter * 2 - 152.dp)
+                        val stacked = headerStacked(maxWidth - gutter * 2 - BookCoverWidth - BookCoverGap)
                         LazyColumn(
                             state = listState,
                             modifier = Modifier
@@ -614,11 +615,9 @@ private fun SingleColumnBody(
                                     book = book,
                                     toc = toc,
                                     gutter = gutter,
-                                    coverWidth = if (stacked) 148.dp else 132.dp,
                                     stacked = stacked,
                                     onCoverClick = actions.onCover,
                                     onRead = actions.onRead,
-                                    onOrganize = actions.onOrganize,
                                     modifier = Modifier.padding(bottom = 6.dp),
                                 )
                             }
@@ -668,28 +667,25 @@ private fun WideBody(
             toc = toc,
             hasTimeline = hasTimeline,
             titleVisible = titleVisible,
-            closeIcon = StackIcons.KeyboardArrowDown,
             actions = actions,
-            horizontalPadding = gutter - 14.dp,
+            horizontalPadding = gutter - 12.dp,
         )
         StateCrossfade(contentState, Modifier.weight(1f)) { state ->
             when (state) {
-                BookDetailsContentState.Loading -> BookSheetSkeleton(gutter = gutter, coverWidth = 132.dp, modifier = Modifier.padding(top = 8.dp).width(leadingWidth + gutter))
+                BookDetailsContentState.Loading -> BookSheetSkeleton(gutter = gutter, modifier = Modifier.padding(top = 8.dp).width(leadingWidth + gutter))
 
                 BookDetailsContentState.Missing -> MissingBook(onBack = actions.onBack)
 
                 BookDetailsContentState.Ready -> if (book != null) {
                     Row(Modifier.fillMaxSize()) {
-                        val stacked = headerStacked(leadingWidth - gutter * 2 - 152.dp)
+                        val stacked = headerStacked(leadingWidth - gutter * 2 - BookCoverWidth - BookCoverGap)
                         BookSheetHeader(
                             book = book,
                             toc = toc,
                             gutter = gutter,
-                            coverWidth = if (stacked) 148.dp else 132.dp,
                             stacked = stacked,
                             onCoverClick = actions.onCover,
                             onRead = actions.onRead,
-                            onOrganize = actions.onOrganize,
                             modifier = Modifier
                                 .width(leadingWidth)
                                 .fillMaxHeight()
@@ -737,8 +733,8 @@ private fun StateCrossfade(
 }
 
 /**
- * The sheet's bar: close on the start, Edit and options on the end; the book's title appears in
- * the middle once its own title has scrolled away. While choosing chapters it becomes the
+ * The sheet's bar: the menu and close at the end; the book's title appears at the start once its
+ * own title has scrolled away. While choosing chapters it becomes the
  * selection bar (exit, count, select all).
  */
 @Composable
@@ -747,7 +743,6 @@ private fun SheetBar(
     toc: TocUiState,
     hasTimeline: Boolean,
     titleVisible: Boolean,
-    closeIcon: ImageVector,
     actions: SheetActions,
     horizontalPadding: Dp,
 ) {
@@ -787,8 +782,7 @@ private fun SheetBar(
                     onClick = if (all) actions.onDeselectAll else actions.onSelectAll,
                 )
             } else {
-                SheetIconButton(closeIcon, "Close book", actions.onBack)
-                Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Box(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = titleVisible && book != null,
                         enter = if (animate) fadeIn(motion.fastEffectsSpec()) else EnterTransition.None,
@@ -796,87 +790,55 @@ private fun SheetBar(
                     ) {
                         Text(
                             text = book?.title.orEmpty(),
-                            style = StackType.Heading,
+                            style = StackType.Row.copy(fontWeight = FontWeight.SemiBold),
                             color = YomuTheme.stack.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                if (book != null) {
-                    SheetIconButton(StackIcons.Edit, "Edit book", actions.onEdit)
-                    BookOptions(hasTimeline = hasTimeline, canSelect = toc.selectableCount > 0, actions = actions)
-                }
+                if (book != null) BookOptions(hasTimeline = hasTimeline, actions = actions)
+                SheetIconButton(StackIcons.Close, "Close book", actions.onBack)
             }
         }
     }
 }
 
-/** Book options: the everyday actions, then Remove set apart in the danger colour. */
+/** The book's menu. Taking highlights in and out opens in its place. */
 @Composable
-private fun BookOptions(hasTimeline: Boolean, canSelect: Boolean, actions: SheetActions) {
+private fun BookOptions(hasTimeline: Boolean, actions: SheetActions) {
     var expanded by remember { mutableStateOf(false) }
-    val stack = YomuTheme.stack
+    var highlights by remember { mutableStateOf(false) }
+    fun pick(action: () -> Unit) {
+        expanded = false
+        action()
+    }
     Box {
         SheetIconButton(
             icon = StackIcons.MoreHoriz,
             contentDescription = "Book options",
             onClick = {
+                highlights = false
                 expanded = true
                 actions.onAnnotationAction(AnnotationTransferAction.MenuOpened)
             },
-            background = if (expanded) stack.raised else Color.Transparent,
         )
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            offset = DpOffset(0.dp, 4.dp),
-            shape = RoundedCornerShape(16.dp),
-            containerColor = stack.menu,
-            tonalElevation = 0.dp,
-            shadowElevation = 8.dp,
-            // In the dark a shadow doesn't show: a hairline marks the menu's edge.
-            border = if (stack.isDark) BorderStroke(1.dp, stack.rule) else null,
-            modifier = Modifier.width(264.dp),
-        ) {
-            OptionItem(StackIcons.LibraryAdd, "Organize") {
-                expanded = false
-                actions.onOrganize()
-            }
-            if (hasTimeline) {
-                OptionItem(StackIcons.History, "Reading timeline") {
-                    expanded = false
-                    actions.onTimeline()
-                }
-            }
-            if (canSelect) {
-                OptionItem(StackIcons.PlaylistAddCheck, "Select chapters") {
-                    expanded = false
-                    actions.onStartSelection()
-                }
-            }
-            AnnotationTransferMenuItems(
-                calibreAvailable = actions.calibreHighlights,
-                onAction = actions.onAnnotationAction,
-                closeMenu = { expanded = false },
-            )
-            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = stack.rule)
-            OptionItem(StackIcons.Delete, "Remove book", color = stack.danger) {
-                expanded = false
-                actions.onRemove()
+        YomuMenu(expanded = expanded, onDismiss = { expanded = false }, offset = DpOffset(0.dp, 4.dp)) {
+            if (highlights) {
+                AnnotationTransferMenuItems(
+                    calibreAvailable = actions.calibreHighlights,
+                    onAction = actions.onAnnotationAction,
+                    closeMenu = { expanded = false },
+                )
+            } else {
+                YomuMenuItem("Edit details", onClick = { pick(actions.onEdit) })
+                YomuMenuItem("Add to collection", onClick = { pick(actions.onOrganize) })
+                if (hasTimeline) YomuMenuItem("Reading dates", onClick = { pick(actions.onTimeline) })
+                YomuMenuItem("Highlights", onClick = { highlights = true }, icon = StackIcons.KeyboardArrowRight)
+                YomuMenuItem("Remove", onClick = { pick(actions.onRemove) }, danger = true)
             }
         }
     }
-}
-
-@Composable
-private fun OptionItem(icon: ImageVector, text: String, color: Color = YomuTheme.stack.ink, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(text, style = StackType.Body, color = color) },
-        leadingIcon = { Icon(icon, contentDescription = null, tint = color) },
-        onClick = onClick,
-        modifier = Modifier.heightIn(min = 48.dp),
-    )
 }
 
 @Composable
@@ -889,7 +851,7 @@ private fun TextAction(text: String, onClick: () -> Unit) {
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = StackType.Body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = YomuTheme.stack.ink)
+        Text(text, style = StackType.Body.copy(fontWeight = FontWeight.SemiBold), color = YomuTheme.stack.ink)
     }
 }
 
@@ -898,7 +860,6 @@ private fun TextAction(text: String, onClick: () -> Unit) {
 private fun MissingBook(onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(bottom = 96.dp), contentAlignment = Alignment.Center) {
         YomuEmptyState(
-            icon = StackIcons.Book,
             title = "No longer in your library",
             body = "This book was removed, maybe from another of your devices.",
             actions = { YomuButton(text = "Back to library", onClick = onBack) },
@@ -906,44 +867,31 @@ private fun MissingBook(onBack: () -> Unit) {
     }
 }
 
-/** Reading timeline, stacked on the book as its own sheet; dates not reached yet say so. */
+/** When the book was added, started, last read and finished, and the time it has had. */
 @Composable
 private fun ReadingTimeline(book: BookDetailsUi, onClose: () -> Unit) {
     val stack = YomuTheme.stack
-    val rows = listOf(
-        Triple(StackIcons.Add, "Added", book.addedDate),
-        Triple(StackIcons.AutoStories, "Started", book.startedDate),
-        Triple(StackIcons.Schedule, "Last read", book.lastReadDate),
-        Triple(StackIcons.DoneAll, "Finished", book.finishedDate),
-    ).filter { (_, label, value) -> value != null || label != "Added" }
     Column {
-        YomuSheetHeader(title = "Reading timeline", onClose = onClose)
-        rows.forEachIndexed { index, (icon, label, value) ->
+        YomuSheetHeader(title = "Reading dates", onClose = onClose)
+        listOf(
+            "Added" to book.addedDate,
+            "Started" to book.startedDate,
+            "Last read" to book.lastReadDate,
+            "Finished" to book.finishedDate,
+            "Time read" to book.readingTime,
+        ).forEach { (label, value) ->
+            if (value == null) return@forEach
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 60.dp)
+                    .heightIn(min = 54.dp)
                     .semantics(mergeDescendants = true) {},
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Icon(icon, contentDescription = null, tint = stack.muted)
                 Text(label, style = StackType.Body, color = stack.ink, modifier = Modifier.weight(1f))
-                Text(
-                    text = value ?: "Not yet",
-                    style = if (value != null) StackType.Body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else StackType.Body,
-                    color = if (value != null) stack.ink else stack.muted,
-                )
+                Text(value, style = StackType.Body, color = stack.muted)
             }
-            if (index < rows.lastIndex) HorizontalDivider(color = stack.rule)
-        }
-        book.readingTime?.let {
-            Text(
-                text = "$it of reading so far.",
-                style = StackType.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
-                color = stack.muted,
-                modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
-            )
         }
     }
 }

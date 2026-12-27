@@ -26,6 +26,7 @@ import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
 import com.itexpert120.yomu.core.designsystem.YomuDialog
 import com.itexpert120.yomu.core.designsystem.YomuDialogCard
 import com.itexpert120.yomu.core.designsystem.YomuLoadingLine
+import com.itexpert120.yomu.core.designsystem.YomuMenuItem
 import com.itexpert120.yomu.core.designsystem.YomuSettingList
 import com.itexpert120.yomu.core.designsystem.YomuSettingRow
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
@@ -63,31 +64,13 @@ fun ColumnScope.AnnotationTransferMenuItems(
     onAction: (AnnotationTransferAction) -> Unit,
     closeMenu: () -> Unit,
 ) {
-    AnnotationMenuItem(StackIcons.Share, "Export highlights & notes") {
+    fun pick(action: AnnotationTransferAction) {
         closeMenu()
-        onAction(AnnotationTransferAction.Export)
+        onAction(action)
     }
-    AnnotationMenuItem(StackIcons.Download, "Import highlights…") {
-        closeMenu()
-        onAction(AnnotationTransferAction.PickFile)
-    }
-    if (calibreAvailable) {
-        AnnotationMenuItem(StackIcons.LibraryBooks, "Import Calibre highlights") {
-            closeMenu()
-            onAction(AnnotationTransferAction.ImportCalibre)
-        }
-    }
-}
-
-@Composable
-private fun AnnotationMenuItem(icon: ImageVector, text: String, onClick: () -> Unit) {
-    val ink = YomuTheme.stack.ink
-    DropdownMenuItem(
-        text = { Text(text, style = StackType.Body, color = ink) },
-        leadingIcon = { Icon(icon, contentDescription = null, tint = ink) },
-        onClick = onClick,
-        modifier = Modifier.heightIn(min = 48.dp),
-    )
+    YomuMenuItem("Export highlights", onClick = { pick(AnnotationTransferAction.Export) })
+    YomuMenuItem("Import highlights", onClick = { pick(AnnotationTransferAction.PickFile) })
+    if (calibreAvailable) YomuMenuItem("Import from Calibre", onClick = { pick(AnnotationTransferAction.ImportCalibre) })
 }
 
 /**

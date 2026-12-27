@@ -92,6 +92,7 @@ import com.itexpert120.yomu.data.sync.SyncStatus
 import com.itexpert120.yomu.data.sync.SyncStatus.Phase
 import com.itexpert120.yomu.data.sync.crypto.SyncPhrase
 import com.itexpert120.yomu.feature.settings.SettingsCaptionStyle
+import com.itexpert120.yomu.feature.settings.SettingsCard
 import com.itexpert120.yomu.feature.settings.SettingsInset
 import com.itexpert120.yomu.feature.settings.SettingsPageTitleStyle
 import com.itexpert120.yomu.feature.settings.SettingsParagraph
@@ -223,43 +224,16 @@ private fun lastSyncedText(at: Long?): String {
     return "Synced ${DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS)}."
 }
 
-/** The sync status at the top of Settings: an ink badge, what sync is doing, and a way in. */
-@Composable
-internal fun SyncStatusCard(state: SyncUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val stack = YomuTheme.stack
-    val summary = syncSummary(state)
-    val title = if (state.mode == SyncMode.On) "Sync is on" else summary.title
-    // When on, the card's second line is the live status ("Up to date", "Offline", …).
-    val detail = if (state.mode == SyncMode.On) summary.title else summary.detail
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(stack.sheet)
-            .yomuPressable(onClick = onClick, shape = RoundedCornerShape(24.dp))
-            .semantics(mergeDescendants = true) {}
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(stack.ink, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(StackIcons.Sync, contentDescription = null, tint = stack.onInk, modifier = Modifier.size(20.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(text = title, style = StackType.Heading, color = stack.ink)
-            Text(
-                text = detail,
-                style = StackType.Label.copy(fontWeight = FontWeight.Normal),
-                color = stack.muted,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = stack.faint)
+/** Sync in a word, for its row in Settings. */
+internal fun shortStatus(state: SyncUiState): String = if (state.mode != SyncMode.On) {
+    "Off"
+} else {
+    when (state.status.phase) {
+        Phase.Offline -> "Offline"
+        Phase.UpdateRequired -> "Update needed"
+        Phase.ServerOutdated -> "Unavailable"
+        Phase.GroupDeleted -> "Turned off"
+        else -> "On"
     }
 }
 
@@ -355,33 +329,20 @@ private fun SyncOn(
                 )
             }
         }
-        SettingsSectionLabel("This device", top = 22.dp)
-        SettingsRow(
-            title = "Show sync words",
-            subtitle = "To add another device",
-            icon = StackIcons.Key,
-            chevron = true,
-            enabled = !state.busy,
-            onClick = onShowWords,
-        )
-        SettingsSectionLabel("Stop syncing", top = 22.dp)
-        // These two act behind a confirmation rather than navigate, so no chevron.
-        SettingsRow(
-            title = "Turn off sync on this device",
-            subtitle = "Your books stay here",
-            icon = StackIcons.SyncDisabled,
-            enabled = !state.busy,
-            onClick = onTurnOff,
-        )
-        SettingsRow(
-            title = "Delete synced data",
-            subtitle = "Removes it from the server for every device",
-            icon = StackIcons.DeleteForever,
-            destructive = true,
-            divider = false,
-            enabled = !state.busy,
-            onClick = onDelete,
-        )
+        SettingsCard(Modifier.padding(top = 18.dp)) {
+            SettingsRow(title = "Show sync words", subtitle = "To add another device", enabled = !state.busy, onClick = onShowWords)
+        }
+        // Both ask first.
+        SettingsCard {
+            SettingsRow(title = "Turn off here", subtitle = "Your books stay on this device", enabled = !state.busy, onClick = onTurnOff)
+            SettingsRow(
+                title = "Delete synced data",
+                subtitle = "From the server, for every device",
+                destructive = true,
+                enabled = !state.busy,
+                onClick = onDelete,
+            )
+        }
     }
 }
 

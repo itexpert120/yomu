@@ -142,7 +142,6 @@ fun FontLibraryScreen(
         }
         if (results.isEmpty()) {
             YomuEmptyState(
-                icon = StackIcons.MatchCase,
                 title = "No fonts match “$trimmed”",
                 body = "Check the spelling, or try a shorter name.",
                 modifier = Modifier.padding(top = 48.dp),

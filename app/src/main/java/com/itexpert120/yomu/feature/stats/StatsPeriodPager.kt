@@ -33,9 +33,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itexpert120.yomu.core.designsystem.StackType
@@ -79,8 +76,8 @@ internal fun rememberStatsPeriodPager(trend: StatsTrend, period: StatsPeriod): S
 }
 
 /**
- * The period's title with arrows to the previous and next period, then the one figure and its
- * chart. Title, figure and chart page together with the finger; the arrows stay put. Switching
+ * The one figure and its chart, paging together with the finger, with arrows to the previous and
+ * next period beside the figure that stay put. Switching
  * Week / Month cross-fades. [gutter] is the screen's side margin: pages span the full width and
  * slide out past it, so a page is never cut off at the margin.
  */
@@ -123,36 +120,22 @@ internal fun PeriodOverview(
     }
 }
 
-private val PeriodTitleHeight = 48.dp
-
 @Composable
 private fun PeriodPage(page: StatsPage, period: StatsPeriod, wide: Boolean) {
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.height(PeriodTitleHeight), contentAlignment = Alignment.CenterStart) {
-            Text(
-                text = page.title,
-                style = StackType.Label,
-                color = YomuTheme.stack.body,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                // Room for the arrows, which sit over the end of this line.
-                modifier = Modifier
-                    .padding(end = 104.dp)
-                    .semantics { heading() },
-            )
-        }
-        HeroFigure(summary = page.summary, wide = wide, modifier = Modifier.padding(top = if (wide) 4.dp else 0.dp))
+        // Room for the arrows, which sit beside the figure.
+        HeroFigure(page = page, modifier = Modifier.padding(end = 96.dp))
         TrendChart(
             bars = page.bars,
             heading = page.chartHeading,
             dense = period == StatsPeriod.Month,
             wide = wide,
-            modifier = Modifier.padding(top = if (wide) 28.dp else 20.dp),
+            modifier = Modifier.padding(top = 24.dp),
         )
     }
 }
 
-/** Back to the previous period, on to the next; each fades out at its end of the range. */
+/** Back to the previous period, on to the next; each fades where it leads nowhere. */
 @Composable
 private fun PeriodArrows(pager: StatsPeriodPager, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
@@ -167,7 +150,7 @@ private fun PeriodArrows(pager: StatsPeriodPager, modifier: Modifier = Modifier)
             if (animate) state.animateScrollToPage(page, animationSpec = spec) else state.scrollToPage(page)
         }
     }
-    Row(modifier.height(PeriodTitleHeight), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         PeriodArrow(
             enabled = canGoBack,
             onClick = { go(state.currentPage - 1) },
@@ -190,7 +173,7 @@ private fun PeriodArrow(enabled: Boolean, onClick: () -> Unit, description: Stri
         Icon(
             imageVector = if (next) StackIcons.KeyboardArrowRight else StackIcons.KeyboardArrowLeft,
             contentDescription = description,
-            tint = if (enabled) stack.ink else stack.faint,
+            tint = if (enabled) stack.muted else stack.track,
             modifier = Modifier.size(24.dp),
         )
     }

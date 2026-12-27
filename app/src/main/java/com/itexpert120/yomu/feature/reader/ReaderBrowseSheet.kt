@@ -244,7 +244,6 @@ private fun ContentsPage(
 
         outline.chapterCount == 0 -> {
             YomuEmptyState(
-                icon = StackIcons.Toc,
                 title = "No table of contents",
                 body = "This book doesn't list its chapters.",
                 compact = true,
@@ -535,7 +534,6 @@ private fun BookmarksPage(
 ) {
     if (bookmarks.isEmpty()) {
         YomuEmptyState(
-            icon = StackIcons.Bookmarks,
             title = "No bookmarks yet",
             body = "Tap the bookmark at the top of a page to keep your place.",
             compact = true,
@@ -569,7 +567,6 @@ private fun HighlightsPage(
         Column(Modifier.fillMaxSize()) {
             actions()
             YomuEmptyState(
-                icon = StackIcons.BorderColor,
                 title = "No highlights yet",
                 body = "Select text and tap Highlight.",
                 compact = true,

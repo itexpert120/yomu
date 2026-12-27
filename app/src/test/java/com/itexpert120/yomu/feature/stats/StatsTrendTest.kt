@@ -67,7 +67,6 @@ class StatsTrendTest {
         val week = trend.weeks.last()
         assertEquals("1 h 30 min", week.summary.figure)
         assertEquals("30 min a day", week.summary.caption)
-        assertEquals("This week · 1 h 30 min", week.summary.compact)
     }
 
     @Test
@@ -75,7 +74,7 @@ class StatsTrendTest {
         val trend = buildStatsTrend(days(10) { if (it.dayOfMonth == 17) 70 * 60L else 0L }, Locale.UK)
         val lastWeek = trend.weeks.first { it.title == "Last week" }
         assertEquals("10 min a day", lastWeek.summary.caption)
-        assertEquals("Nothing read", trend.weeks.last().summary.caption)
+        assertEquals("nothing read", trend.weeks.last().summary.caption)
         assertEquals("Nothing read this week", trend.weeks.last().summary.spoken)
     }
 

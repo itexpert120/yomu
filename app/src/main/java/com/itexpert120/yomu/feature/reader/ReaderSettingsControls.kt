@@ -455,16 +455,6 @@ private fun ReaderCustomiseButton(modifier: Modifier = Modifier, onClick: () -> 
 
 // region Theme
 
-/** Stack's names for the page themes; the stored enum keeps its original names. */
-internal val ReaderThemeMode.displayName: String
-    get() = when (this) {
-        ReaderThemeMode.Light -> "Paper"
-        ReaderThemeMode.Sepia -> "Sepia"
-        ReaderThemeMode.Dark -> "Night"
-        ReaderThemeMode.Black -> "Black"
-        ReaderThemeMode.Custom -> "Custom"
-    }
-
 /** Page themes in the order Stack presents them: light to dark, then Custom. */
 internal val ReaderThemeOrder = listOf(
     ReaderThemeMode.Light,
