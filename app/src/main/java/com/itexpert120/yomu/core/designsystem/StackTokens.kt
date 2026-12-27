@@ -225,7 +225,7 @@ private fun style(size: Float, line: Float, weight: Int, tracking: TextUnit = 0.
  */
 object StackType {
     val Display = style(34f, 42f, 700, (-0.5 / 34).em, LiterataDisplay)
-    val Figure = style(44f, 48f, 600, (-1f / 44f).em)
+    val Figure = style(46f, 54f, 700, (-0.8f / 46f).em, LiterataDisplay)
     val Title = style(26f, 32f, 700, (-0.3 / 26).em, LiterataDisplay)
     val Heading = style(15f, 20f, 600)
     val Body = style(15f, 21f, 400)

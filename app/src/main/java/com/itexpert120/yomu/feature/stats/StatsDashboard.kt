@@ -36,8 +36,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -63,8 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.itexpert120.yomu.core.designsystem.InstrumentSans
+import com.itexpert120.yomu.core.designsystem.CoverTone
 import com.itexpert120.yomu.core.designsystem.InstrumentSansCondensed
+import com.itexpert120.yomu.core.designsystem.StackColors
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -186,8 +191,8 @@ internal fun HeroFigure(page: StatsPage, modifier: Modifier = Modifier) {
 }
 
 /**
- * Minutes per day as grey bars, today's in ink; a sliver for days without reading, nothing yet
- * for days still to come. Bars grow to their height on the
+ * Minutes per day, each bar made of the books read that day in their covers' colours; a sliver for
+ * days without reading, nothing yet for days still to come. Bars grow to their height on the
  * spatial spring, read in the draw phase. A [dense] chart (a month) labels one bar a week.
  */
 @Composable
@@ -220,14 +225,9 @@ internal fun TrendChart(
                 // Bars grow up from the baseline when the chart first shows, then follow new data.
                 val fraction = remember { Animatable(if (animate) 0f else target) }
                 LaunchedEffect(target) { fraction.animateTo(target, growSpec) }
-                val color = if (bar.seconds == 0L) {
-                    stack.rule
-                } else if (bar.isCurrent) {
-                    stack.accentInk
-                } else {
-                    stack.accentInk.copy(alpha = 0.45f)
-                }
-                val radius = if (dense) 3.dp else 6.dp
+                val fills = remember(bar.parts, bar.seconds, stack) { barFills(bar, stack) }
+                val radius = if (dense) 3.dp else 7.dp
+                val outline = remember { Path() }
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -238,12 +238,20 @@ internal fun TrendChart(
                             val shown = if (bar.seconds == 0L) minHeight else (size.height * fraction.value).coerceAtLeast(minHeight)
                             val width = size.width.coerceAtMost(MaxBarWidth.toPx())
                             val r = radius.toPx().coerceAtMost(shown / 2f).coerceAtLeast(2.dp.toPx())
-                            drawRoundRect(
-                                color = color,
-                                topLeft = Offset((size.width - width) / 2f, size.height - shown),
-                                size = Size(width, shown),
-                                cornerRadius = CornerRadius(r, r),
-                            )
+                            val left = (size.width - width) / 2f
+                            val top = size.height - shown
+                            outline.reset()
+                            outline.addRoundRect(RoundRect(Rect(Offset(left, top), Size(width, shown)), CornerRadius(r, r)))
+                            clipPath(outline) {
+                                // The day's main book stands at the bottom; a hair of page parts it from the next.
+                                var bottom = size.height
+                                fills.forEachIndexed { index, (color, share) ->
+                                    val height = shown * share
+                                    val gap = if (index == fills.lastIndex) 0f else 1.5.dp.toPx()
+                                    drawRect(color, Offset(left, bottom - height + gap), Size(width, height - gap))
+                                    bottom -= height
+                                }
+                            }
                         },
                 )
             }
@@ -252,7 +260,20 @@ internal fun TrendChart(
     }
 }
 
-private val MaxBarWidth = 26.dp
+private val MaxBarWidth = 30.dp
+
+/** A bar's colours from the bottom up, each with its share of the bar. Time no book accounts for is neutral. */
+private fun barFills(bar: TrendBar, stack: StackColors): List<Pair<Color, Float>> {
+    if (bar.seconds == 0L) return listOf(stack.rule to 1f)
+    val known = bar.parts.sumOf { it.seconds }
+    if (known == 0L) return listOf(stack.accentInk to 1f)
+    val whole = maxOf(bar.seconds, known).toFloat()
+    val fills = bar.parts.map { part ->
+        (part.tone?.let { CoverTone.mark(Color(it), stack.isDark) } ?: stack.track) to part.seconds / whole
+    }
+    val rest = 1f - fills.sumOf { it.second.toDouble() }.toFloat()
+    return if (rest > 0.01f) fills + (stack.track to rest) else fills
+}
 
 /** The time the chart's top stands for: a round figure over the longest day, never under half an hour. */
 internal fun chartCeiling(longest: Long): Long {
@@ -367,8 +388,8 @@ private fun chartDescription(bars: List<TrendBar>, heading: String, dense: Boole
 @Composable
 private fun StatFact(value: String, label: String, modifier: Modifier = Modifier) {
     Column(modifier.semantics(mergeDescendants = true) {}) {
-        Text(text = value, style = StackType.Section.copy(fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold), color = YomuTheme.stack.ink)
-        Text(text = label, style = StackType.Value, color = YomuTheme.stack.muted)
+        Text(text = value, style = StackType.Title, color = YomuTheme.stack.ink, maxLines = 1)
+        Text(text = label, style = StackType.Value, color = YomuTheme.stack.muted, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -377,7 +398,7 @@ private fun StatFact(value: String, label: String, modifier: Modifier = Modifier
 internal fun FactsRow(stats: ReadingStats, bestDaySeconds: Long, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         StatFact(formatDays(stats.currentStreakDays), "in a row", Modifier.weight(1f))
-        StatFact(stats.booksFinishedThisYear.toString(), "finished this year", Modifier.weight(1f))
+        StatFact(stats.booksFinishedThisYear.toString(), "finished", Modifier.weight(1f))
         StatFact(formatReadingTime(bestDaySeconds, zero = "0 min"), "best day", Modifier.weight(1f))
     }
 }
@@ -398,21 +419,38 @@ internal fun StatsBookRow(
     removed: Boolean,
     spoken: String,
     modifier: Modifier = Modifier,
+    // At the row's end.
+    value: String? = null,
+    // How this book compares with the one read most (0..1), as a bar in its cover's colour.
+    share: Float? = null,
+    tone: Int? = null,
 ) {
     val stack = YomuTheme.stack
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 96.dp)
+            .heightIn(min = 104.dp)
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (removed) RemovedBooksThumb(width = 52.dp) else CoverThumb(path = coverImagePath, title = title, width = 52.dp)
+        if (removed) RemovedBooksThumb(width = 56.dp) else CoverThumb(path = coverImagePath, title = title, width = 56.dp)
         Column(Modifier.weight(1f)) {
-            Text(text = title, style = StackType.Row, color = stack.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = StackType.Row, color = stack.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (value != null) Text(text = value, style = StackType.Body, color = stack.muted, maxLines = 1)
+            }
             supporting.forEach { line ->
                 Text(text = line, style = StackType.Value, color = stack.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (share != null) {
+                val color = tone?.let { CoverTone.mark(Color(it), stack.isDark) } ?: stack.track
+                Box(
+                    Modifier.padding(top = 8.dp).fillMaxWidth().height(8.dp).drawBehind {
+                        drawRoundRect(stack.raised, cornerRadius = CornerRadius(size.height / 2))
+                        drawRoundRect(color, size = Size((size.width * share).coerceAtLeast(size.height), size.height), cornerRadius = CornerRadius(size.height / 2))
+                    },
+                )
             }
         }
     }

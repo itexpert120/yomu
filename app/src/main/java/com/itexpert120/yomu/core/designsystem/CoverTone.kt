@@ -78,6 +78,9 @@ object CoverTone {
         return Color(argb(lightness, c * cos(hue), c * sin(hue)))
     }
 
+    /** [seed] as a mark on the page itself: a bar in a chart, a book's share of the time. */
+    fun mark(seed: Color, dark: Boolean): Color = surface(seed, dark, lift = if (dark) 0.29f else 0.10f)
+
     private const val TWO_PI = (2 * Math.PI).toFloat()
 
     private fun Color.toArgbInt(): Int = ((255) shl 24) or ((red * 255 + 0.5f).toInt() shl 16) or ((green * 255 + 0.5f).toInt() shl 8) or (blue * 255 + 0.5f).toInt()

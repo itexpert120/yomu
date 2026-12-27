@@ -23,6 +23,10 @@ enum class ReaderThemeMode(val displayName: String) {
     Custom("Custom"),
 }
 
+/** How a page turns: like paper, sliding across, or at once. */
+@Serializable
+enum class ReaderPageTurn(val label: String) { Curl("Curl"), Slide("Slide"), None("None") }
+
 /** Text alignment. [Default] leaves it to the engine; the rest force a concrete alignment. */
 @Serializable
 enum class ReaderTextAlign(val label: String) { Default("Auto"), Left("Left"), Justify("Justify") }
@@ -131,14 +135,16 @@ data class ReaderSettings(
     // Paged turns as a paper page curling under the finger (true) or a slide (false). Null is the
     // default: the curl. It needs Android 13 ([PAGE_CURL_MIN_SDK]); below that pages slide.
     val pageCurl: Boolean? = null,
+    // How a page turns, once chosen by name; null goes by [pageCurl], the switch it replaced.
+    val pageTurn: ReaderPageTurn? = null,
     // Layout "Auto": scroll on a phone held upright, paged everywhere else (a phone on its side, a
     // tablet, an open foldable). Picking Scroll or Paged turns it off and [layout] is used as is.
     val layoutFollowsScreen: Boolean = false,
     // On a dark theme, line art published black on white (ornaments, scene breaks) is drawn light.
     val adaptPictures: Boolean = true,
 ) {
-    /** Whether paged turns curl: on by default on every screen. */
-    fun curlsPages(@Suppress("UNUSED_PARAMETER") largeScreen: Boolean): Boolean = pageCurl ?: true
+    /** How paged turns move: a curl unless something else was chosen. */
+    val turn: ReaderPageTurn get() = pageTurn ?: if (pageCurl == false) ReaderPageTurn.Slide else ReaderPageTurn.Curl
 
     /** These settings with [layout] resolved for the screen when it follows the screen. */
     fun forScreen(phonePortrait: Boolean): ReaderSettings = if (layoutFollowsScreen) {

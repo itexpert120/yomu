@@ -52,9 +52,9 @@ import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 
 /*
- * The settings list, shared by Settings, Sync, About and Diagnostics: cards of plain 15 text rows
- * with a muted value at the end. Space separates the cards; nothing divides the rows, and a label
- * has no icon beside it.
+ * The settings list, shared by Settings, Sync, About and Diagnostics: 17sp rows under a serif heading,
+ * what each is set to written under its name. A row that opens a place of its own leads with its icon,
+ * so a long list can be scanned; rows that only flip something don't.
  */
 
 /** The value / supporting-line style of a settings row. */
@@ -68,15 +68,15 @@ internal val SettingsPageTitleStyle: TextStyle = StackType.PageBar
 internal fun SettingsCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
-            .padding(bottom = 26.dp)
+            .padding(bottom = 28.dp)
             .fillMaxWidth(),
     ) {
         if (title != null) {
             Text(
                 text = title,
-                style = StackType.Label,
-                color = YomuTheme.stack.muted,
-                modifier = Modifier.padding(top = 6.dp, bottom = 6.dp).semantics { heading() },
+                style = StackType.Section,
+                color = YomuTheme.stack.ink,
+                modifier = Modifier.padding(bottom = 6.dp).semantics { heading() },
             )
         }
         content()
@@ -105,6 +105,7 @@ internal fun SettingsRow(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    icon: ImageVector? = null,
     value: String? = null,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
@@ -116,14 +117,15 @@ internal fun SettingsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
+            .heightIn(min = 60.dp)
             .then(if (onClick != null) Modifier.yomuPressable(onClick = onClick, enabled = enabled, role = role, pressOutset = 12.dp, pressedScale = 1f, shape = RoundedCornerShape(12.dp)) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         val dim = if (enabled) Modifier else Modifier.alpha(DisabledAlpha)
+        if (icon != null) Icon(icon, contentDescription = null, tint = stack.ink, modifier = Modifier.size(24.dp).then(dim))
         Column(modifier = Modifier.weight(1f).then(dim).padding(vertical = 8.dp)) {
-            Text(text = title, style = StackType.Body, color = if (destructive) stack.danger else stack.ink)
+            Text(text = title, style = StackType.Row, color = if (destructive) stack.danger else stack.ink)
             if (subtitle != null) {
                 Text(text = subtitle, style = StackType.Value, color = stack.muted)
             }

@@ -84,7 +84,7 @@ internal fun foldRemovedBooks(books: List<BookReadingTime>): List<BookTimeEntry>
 
 /** Lifetime reading time for every book, longest first. The top few, then the rest in place. */
 @Composable
-internal fun BookTimeSection(books: List<BookReadingTime>, modifier: Modifier = Modifier) {
+internal fun BookTimeSection(books: List<BookReadingTime>, tones: Map<String, Int>, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         val rows = remember(books) { foldRemovedBooks(books) }
         SectionHeading("Time by book")
@@ -102,7 +102,10 @@ internal fun BookTimeSection(books: List<BookReadingTime>, modifier: Modifier = 
             visible.forEach { book ->
                 StatsBookRow(
                     title = book.title,
-                    supporting = listOfNotNull(book.author, formatReadingTime(book.seconds)),
+                    supporting = listOfNotNull(book.author),
+                    value = formatReadingTime(book.seconds),
+                    share = book.seconds / rows.first().seconds.coerceAtLeast(1L).toFloat(),
+                    tone = book.coverImagePath?.let(tones::get),
                     coverImagePath = book.coverImagePath,
                     removed = book.removedBooks > 0,
                     spoken = "${book.title}, ${speakReadingTime(book.seconds)}",

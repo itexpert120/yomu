@@ -16,7 +16,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class CoverTones @Inject constructor(@ApplicationContext context: Context) {
-    private val prefs by lazy { context.getSharedPreferences("cover_tones", Context.MODE_PRIVATE) }
+    private val prefs by lazy { context.getSharedPreferences("cover_tones_2", Context.MODE_PRIVATE) }
     private val known = ConcurrentHashMap<String, Int>()
 
     /** The cover's colour (ARGB), or null when it can't be read. */

@@ -19,6 +19,7 @@ import androidx.fragment.app.FragmentManager
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewStartUpConfig
 import com.itexpert120.yomu.core.model.ReaderLayout
+import com.itexpert120.yomu.core.model.ReaderPageTurn
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderTextAlign
 import com.itexpert120.yomu.core.reader.ReaderEngine
@@ -719,10 +720,10 @@ private class FoliateReaderSession(
             .put("tapTurns", settings.tapNavigation)
             .put("showScrollbar", settings.showScrollbar)
             .put("spread", settings.twoPageSpread)
-            // A tablet or foldable curls by default, a phone slides (see ReaderSettings.pageCurl).
-            .put("pageTurn", if (PageCurlSupport.supported && settings.curlsPages(android.content.res.Resources.getSystem().configuration.smallestScreenWidthDp >= 600)) "curl" else "slide")
+            // The curl is a shader; without it a page slides.
+            .put("pageTurn", if (settings.turn == ReaderPageTurn.Curl && PageCurlSupport.supported) "curl" else "slide")
             .put("adaptPictures", settings.adaptPictures)
-            .put("animated", ValueAnimator.areAnimatorsEnabled())
+            .put("animated", settings.turn != ReaderPageTurn.None && ValueAnimator.areAnimatorsEnabled())
     }
 
     private fun css(argb: Long): String = "#%06X".format(argb and 0xFFFFFF)

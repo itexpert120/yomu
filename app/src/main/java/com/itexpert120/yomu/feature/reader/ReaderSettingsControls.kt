@@ -93,12 +93,14 @@ import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuConnectedChoiceGroup
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuTogglePill
+import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.core.model.CustomReaderTheme
 import com.itexpert120.yomu.core.model.ReaderFont
 import com.itexpert120.yomu.core.model.ReaderLayout
+import com.itexpert120.yomu.core.model.ReaderPageTurn
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderTextAlign
 import com.itexpert120.yomu.core.model.ReaderThemeMode
@@ -168,14 +170,14 @@ internal fun ReaderDisplayMenu(
                 ReaderCustomiseButton(Modifier.padding(top = 20.dp)) { onOpenPage(ReaderDisplayPage.Customise) }
             }
 
-            ReaderDisplayPage.Customise -> Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            ReaderDisplayPage.Customise -> Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 ReaderFontList(settings, onUpdateSettings, customFonts, onGetFonts)
-                ReaderTextGroup(settings, onUpdateSettings)
-                ReaderPagesGroup(settings, onUpdateSettings)
-                ReaderScreenGroup(settings, onUpdateSettings, extraDim)
-                if (onReset != null) {
-                    ReaderGroup { row { ReaderActionRow("Reset this book to the defaults", onClick = onReset) } }
+                ReaderTextGroup(settings, onUpdateSettings) {
+                    // The editor works on the Custom theme's colours.
+                    if (settings.theme != ReaderThemeMode.Custom) onUpdateSettings(settings.copy(theme = ReaderThemeMode.Custom))
+                    onOpenCustomTheme()
                 }
+                ReaderPagesGroup(settings, onUpdateSettings, extraDim, onReset)
             }
         }
     }
@@ -359,36 +361,36 @@ internal fun ReaderRoundButton(
     }
 }
 
-/** Layout as offered: Auto (scroll on an upright phone, paged elsewhere), or a fixed one. */
-private enum class LayoutChoice(val label: String, val icon: ImageVector) {
-    Auto("Automatic", StackIcons.Devices),
-    Paged("Pages", StackIcons.ImportContacts),
-    Scroll("Scroll", StackIcons.Description),
+/** How the text moves on: the three page turns, or one long scroll. */
+private enum class PageChoice(val label: String, val icon: ImageVector, val turn: ReaderPageTurn?) {
+    Curl("Curl", StackIcons.ImportContacts, ReaderPageTurn.Curl),
+    Slide("Slide", StackIcons.ImportContacts, ReaderPageTurn.Slide),
+    None("No animation", StackIcons.ImportContacts, ReaderPageTurn.None),
+    Scroll("Scroll", StackIcons.Description, null),
     ;
 
-    fun applyTo(settings: ReaderSettings): ReaderSettings = when (this) {
-        Auto -> settings.copy(layoutFollowsScreen = true)
-        Paged -> settings.copy(layoutFollowsScreen = false, layout = ReaderLayout.Paged)
-        Scroll -> settings.copy(layoutFollowsScreen = false, layout = ReaderLayout.Scroll)
+    fun applyTo(settings: ReaderSettings): ReaderSettings = if (turn == null) {
+        settings.copy(layoutFollowsScreen = false, layout = ReaderLayout.Scroll)
+    } else {
+        settings.copy(layoutFollowsScreen = false, layout = ReaderLayout.Paged, pageTurn = turn)
     }
 
     companion object {
-        fun of(settings: ReaderSettings): LayoutChoice = when {
-            settings.layoutFollowsScreen -> Auto
-            settings.layout == ReaderLayout.Scroll -> Scroll
-            else -> Paged
-        }
+        fun of(settings: ReaderSettings): PageChoice = if (settings.layout == ReaderLayout.Scroll) Scroll else entries.first { it.turn == settings.turn }
+
+        /** The curl needs Android 13. */
+        val offered: List<PageChoice> = entries.filter { it != Curl || Build.VERSION.SDK_INT >= ReaderSettings.PAGE_CURL_MIN_SDK }
     }
 }
 
-/** Pages or scroll: the button wears the icon of the one on screen and opens the three to choose from. */
+/** How pages turn: the button opens the four to choose from. */
 @Composable
 private fun ReaderLayoutButton(settings: ReaderSettings, onUpdateSettings: (ReaderSettings) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val current = LayoutChoice.of(settings)
+    val current = PageChoice.of(settings)
     Box {
-        ReaderRoundButton((if (settings.layout == ReaderLayout.Scroll) LayoutChoice.Scroll else LayoutChoice.Paged).icon, "Page layout", onClick = { open = true }, state = current.label)
-        ReaderChoiceMenu(open, { open = false }, LayoutChoice.entries, current, { it.label }, { it.icon }) { onUpdateSettings(it.applyTo(settings)) }
+        ReaderRoundButton(current.icon, "Page turn", onClick = { open = true }, state = current.label)
+        ReaderChoiceMenu(open, { open = false }, PageChoice.offered, current, { it.label }, null) { onUpdateSettings(it.applyTo(settings)) }
     }
 }
 
@@ -458,7 +460,9 @@ private fun ReaderCustomiseButton(modifier: Modifier = Modifier, onClick: () -> 
 /** Page themes in the order Stack presents them: light to dark, then Custom. */
 internal val ReaderThemeOrder = listOf(
     ReaderThemeMode.Light,
+    ReaderThemeMode.Mist,
     ReaderThemeMode.Sepia,
+    ReaderThemeMode.Dusk,
     ReaderThemeMode.Dark,
     ReaderThemeMode.Black,
     ReaderThemeMode.Custom,
@@ -467,7 +471,7 @@ internal val ReaderThemeOrder = listOf(
 private const val ThemeColumns = 3
 private val ThemeGap = 12.dp
 private val ThemeCardHeight = 84.dp
-private val ThemeCardCorner = 16.dp
+private val ThemeCardCorner = 18.dp
 
 /**
  * The page themes as small pages, three to a row, each in its own colours and the reading font. Saved
@@ -488,7 +492,8 @@ internal fun ReaderThemeGrid(
     val saved = customThemes.firstOrNull { custom && it.background == settings.customBackground && it.text == settings.customText }
     val cards = buildList<@Composable (Modifier) -> Unit> {
         ReaderThemeOrder.forEach { mode ->
-            if (mode == ReaderThemeMode.Custom && customThemes.isNotEmpty() && (saved != null || !custom)) return@forEach
+            // Custom stands only for colours in use that no saved theme has.
+            if (mode == ReaderThemeMode.Custom && (saved != null || !custom)) return@forEach
             val palette = settings.copy(theme = mode)
             add { slot ->
                 ReaderThemeCard(
@@ -515,11 +520,14 @@ internal fun ReaderThemeGrid(
                 )
             }
         }
-        add { slot ->
-            ReaderNewThemeCard(editing = custom, modifier = slot) {
-                // The editor works on the Custom theme's colours.
-                if (!custom) onUpdateSettings(settings.copy(theme = ReaderThemeMode.Custom))
-                onOpenCustomTheme()
+        // New themes are made under Customise; here the card only edits the one in use.
+        if (custom) {
+            add { slot ->
+                ReaderNewThemeCard(editing = custom, modifier = slot) {
+                    // The editor works on the Custom theme's colours.
+                    if (!custom) onUpdateSettings(settings.copy(theme = ReaderThemeMode.Custom))
+                    onOpenCustomTheme()
+                }
             }
         }
     }
@@ -554,7 +562,7 @@ private fun ReaderThemeCard(
             // The ring stands clear of the card, so choosing one never resizes it.
             .drawBehind {
                 val width = 2.dp.toPx()
-                val out = 2.dp.toPx() + width / 2
+                val out = 3.dp.toPx() + width / 2
                 drawRoundRect(
                     color = ink,
                     topLeft = Offset(-out, -out),
@@ -608,11 +616,10 @@ private fun ReaderNewThemeCard(editing: Boolean, modifier: Modifier = Modifier, 
 
 // region Groups
 
-private val GroupShape = RoundedCornerShape(16.dp)
-private val GroupInset = 16.dp
-private val RowHeight = 52.dp
+private val GroupInset = 0.dp
+private val RowHeight = 56.dp
 
-/** Collects a group's rows so a hairline can go between neighbours and nowhere else. */
+/** Collects a group's rows. */
 private class ReaderGroupScope {
     val rows = mutableListOf<@Composable () -> Unit>()
 
@@ -621,7 +628,7 @@ private class ReaderGroupScope {
     }
 }
 
-/** Rows that belong together on one raised card, under an optional name. */
+/** Rows that belong together, under an optional name; space parts them, not lines or cards. */
 @Composable
 private fun ReaderGroup(title: String? = null, build: ReaderGroupScope.() -> Unit) {
     val stack = YomuTheme.stack
@@ -631,16 +638,11 @@ private fun ReaderGroup(title: String? = null, build: ReaderGroupScope.() -> Uni
             Text(
                 text = title,
                 color = stack.ink,
-                style = StackType.Heading,
-                modifier = Modifier.padding(start = GroupInset, bottom = 8.dp).semantics { heading() },
+                style = StackType.Section,
+                modifier = Modifier.padding(bottom = 6.dp).semantics { heading() },
             )
         }
-        Column(Modifier.fillMaxWidth().clip(GroupShape).background(stack.raised)) {
-            rows.forEachIndexed { index, row ->
-                if (index > 0) ReaderRule(Modifier.padding(start = GroupInset), color = stack.track.copy(alpha = 0.7f))
-                row()
-            }
-        }
+        rows.forEach { row -> row() }
     }
 }
 
@@ -654,14 +656,14 @@ private fun ReaderGroupRow(modifier: Modifier = Modifier, content: @Composable R
     )
 }
 
-private fun Modifier.groupRowPress(onClick: () -> Unit, role: Role = Role.Button): Modifier = yomuPressable(onClick = onClick, role = role, pressedScale = 1f, shape = RectangleShape, pressOutset = 0.dp)
+private fun Modifier.groupRowPress(onClick: () -> Unit, role: Role = Role.Button): Modifier = yomuPressable(onClick = onClick, role = role, pressedScale = 1f, shape = RoundedCornerShape(12.dp), pressOutset = 10.dp)
 
 /** A row that does something at once. */
 @Composable
 private fun ReaderActionRow(title: String, icon: ImageVector? = null, onClick: () -> Unit) {
     val stack = YomuTheme.stack
     ReaderGroupRow(Modifier.groupRowPress(onClick)) {
-        Text(title, color = stack.ink, style = StackType.Body, modifier = Modifier.weight(1f))
+        Text(title, color = stack.ink, style = StackType.Row, modifier = Modifier.weight(1f))
         if (icon != null) Icon(icon, contentDescription = null, tint = stack.muted, modifier = Modifier.size(22.dp))
     }
 }
@@ -680,28 +682,11 @@ private fun ReaderSwitchRow(title: String, checked: Boolean, unavailable: String
             onChange(it)
         },
     ) {
-        Text(title, color = if (unavailable == null) stack.ink else stack.faint, style = StackType.Body, modifier = Modifier.weight(1f))
+        Text(title, color = if (unavailable == null) stack.ink else stack.faint, style = StackType.Row, modifier = Modifier.weight(1f))
         if (unavailable == null) {
             YomuTogglePill(checked = checked, onCheckedChange = onChange, modifier = Modifier.clearAndSetSemantics { })
         } else {
             Text(unavailable, color = stack.faint, style = StackType.Value)
-        }
-    }
-}
-
-/** A row whose value opens a popup of [options]. */
-@Composable
-private fun <T> ReaderChoiceRow(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
-    val stack = YomuTheme.stack
-    var open by remember { mutableStateOf(false) }
-    ReaderGroupRow(Modifier.groupRowPress({ open = true })) {
-        Text(title, color = stack.ink, style = StackType.Body, modifier = Modifier.weight(1f))
-        Box {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(label(selected), color = stack.muted, style = StackType.Body)
-                Icon(StackIcons.KeyboardArrowDown, contentDescription = null, tint = stack.muted, modifier = Modifier.size(20.dp))
-            }
-            ReaderChoiceMenu(open, { open = false }, options, selected, label, null, onSelect)
         }
     }
 }
@@ -725,7 +710,7 @@ internal fun ReaderSliderRow(
     // The slider's touch height reaches up under its label, so the two read as one.
     Column(Modifier.fillMaxWidth().padding(horizontal = GroupInset).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy((-10).dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = stack.ink, style = StackType.Body, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+            Text(label, color = stack.ink, style = StackType.Row, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
             Box(
                 modifier = Modifier
                     .then(
@@ -761,11 +746,9 @@ internal fun ReaderSliderRow(
 
 // region Customise
 
-private const val FontsBeforeFolding = 8
-
 /**
- * The reading fonts as a list, each name in its own face, the chosen one checked; then the way to get
- * more. A long list folds after the first few, always keeping the chosen one in sight.
+ * The reading fonts as tiles, each an "Ag" in its own face, the chosen one ringed and described; then
+ * the installed ones in the same way, and the way to get more.
  */
 @Composable
 private fun ReaderFontList(
@@ -774,45 +757,57 @@ private fun ReaderFontList(
     customFonts: List<CustomFontRef>,
     onGetFonts: () -> Unit,
 ) {
+    val stack = YomuTheme.stack
     val assets = LocalContext.current.assets
     val chosen = settings.customFont?.family
-    var unfolded by rememberSaveable { mutableStateOf(false) }
-    val room = if (unfolded || ReaderFont.entries.size + customFonts.size <= FontsBeforeFolding) Int.MAX_VALUE else FontsBeforeFolding - ReaderFont.entries.size
-    val listed = customFonts.filterIndexed { index, font -> index < room || font.family == chosen }
     ReaderGroup("Font") {
-        ReaderFont.entries.forEach { font ->
-            row {
-                val family = remember(font) { ComposeFontFamily(Font(path = "fonts/${font.name}-Regular.ttf", assetManager = assets)) }
-                ReaderFontRow(font.displayName, family, selected = chosen == null && settings.font == font) {
-                    onUpdateSettings(settings.copy(font = font, customFont = null))
+        row {
+            LazyRow(
+                modifier = Modifier.bleedHorizontally(FontTileBleed).selectableGroup(),
+                contentPadding = PaddingValues(horizontal = FontTileBleed, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(ReaderFont.choices(settings.font)) { font ->
+                    val family = remember(font) { ComposeFontFamily(Font(path = "fonts/${font.name}-Regular.ttf", assetManager = assets)) }
+                    ReaderFontTile(font.displayName, family, selected = chosen == null && settings.font == font) {
+                        onUpdateSettings(settings.copy(font = font, customFont = null))
+                    }
+                }
+                items(customFonts) { custom ->
+                    val family = remember(custom.regularPath) { runCatching { ComposeFontFamily(Font(file = File(custom.regularPath))) }.getOrNull() }
+                    ReaderFontTile(custom.family, family, selected = chosen == custom.family) { onUpdateSettings(settings.copy(customFont = custom)) }
                 }
             }
         }
-        listed.forEach { custom ->
-            row {
-                val family = remember(custom.regularPath) { runCatching { ComposeFontFamily(Font(file = File(custom.regularPath))) }.getOrNull() }
-                ReaderFontRow(custom.family, family, selected = chosen == custom.family) { onUpdateSettings(settings.copy(customFont = custom)) }
-            }
+        row {
+            val line = chosen ?: listOfNotNull(settings.font.displayName, settings.font.purpose?.replaceFirstChar(Char::lowercase)).joinToString(", ")
+            Text(line, color = stack.muted, style = StackType.Value, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
         }
-        val folded = customFonts.size - listed.size
-        if (folded > 0) row { ReaderActionRow("Show $folded more", StackIcons.KeyboardArrowDown) { unfolded = true } }
-        row { ReaderActionRow("Get more fonts", StackIcons.Add, onGetFonts) }
+        row { ReaderActionRow("Get more fonts", StackIcons.KeyboardArrowRight, onGetFonts) }
     }
 }
 
+private val FontTileBleed = 24.dp
+private val FontTileSize = 78.dp
+
 @Composable
-private fun ReaderFontRow(name: String, family: ComposeFontFamily?, selected: Boolean, onClick: () -> Unit) {
+private fun ReaderFontTile(name: String, family: ComposeFontFamily?, selected: Boolean, onClick: () -> Unit) {
     val stack = YomuTheme.stack
-    ReaderGroupRow(Modifier.groupRowPress(onClick, Role.RadioButton).semantics(mergeDescendants = true) { this.selected = selected }) {
-        Text(
-            text = name,
-            color = stack.ink,
-            style = StackType.Body.copy(fontFamily = family ?: StackType.Body.fontFamily, fontSize = 18.sp, lineHeight = 24.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (selected) Icon(StackIcons.Check, contentDescription = null, tint = stack.ink, modifier = Modifier.size(22.dp))
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = Modifier
+            .size(FontTileSize)
+            .yomuPressable(onClick = onClick, role = Role.RadioButton, shape = shape, pressOutset = 0.dp)
+            .clip(shape)
+            .background(stack.raised)
+            .then(if (selected) Modifier.border(2.5.dp, stack.ink, shape) else Modifier)
+            .semantics(mergeDescendants = true) {
+                contentDescription = name
+                this.selected = selected
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Ag", color = stack.ink, style = StackType.Body.copy(fontFamily = family ?: StackType.Body.fontFamily, fontSize = 30.sp, lineHeight = 36.sp), modifier = Modifier.clearAndSetSemantics { })
     }
 }
 
@@ -868,42 +863,59 @@ internal fun formatSpacing(value: Float): String = String.format(Locale.US, "%.2
 /** The setting a slider [fraction] of the way from [min] to [max] stands for, on the [step] grid. */
 internal fun steppedValue(fraction: Float, min: Float, max: Float, step: Float): Float = (round((min + fraction * (max - min)) / step) * step).coerceIn(min, max)
 
-/**
- * Alignment and spacing. Spacing is the book's own until "Custom spacing" is on; turning it off gives
- * all three back.
- */
+/** Ready spacings; Custom opens the three sliders. Normal leaves it to the book. */
+internal enum class SpacingPreset(val label: String, val lines: Float?, val margins: Float?, val paragraphs: Float?) {
+    Tight("Tight", 1.3f, 0.75f, 0.25f),
+    Normal("Normal", null, null, null),
+    Open("Open", 1.8f, 1.5f, 0.75f),
+    Custom("Custom", 1.5f, 1f, 0.5f),
+    ;
+
+    fun applyTo(settings: ReaderSettings) = settings.copy(lineHeight = lines, pageMargins = margins, paragraphSpacing = paragraphs)
+
+    companion object {
+        fun of(settings: ReaderSettings): SpacingPreset = entries.firstOrNull {
+            it != Custom && it.lines == settings.lineHeight && it.margins == settings.pageMargins && it.paragraphs == settings.paragraphSpacing
+        } ?: Custom
+    }
+}
+
+/** Spacing, alignment, and a page theme of your own. */
 @Composable
-private fun ReaderTextGroup(settings: ReaderSettings, onUpdateSettings: (ReaderSettings) -> Unit) {
-    val customised = ReaderSpacing.entries.any { it.get(settings) != null }
-    var open by rememberSaveable { mutableStateOf(false) }
-    val spacingShown = customised || open
+private fun ReaderTextGroup(settings: ReaderSettings, onUpdateSettings: (ReaderSettings) -> Unit, onNewTheme: () -> Unit) {
+    val preset = SpacingPreset.of(settings)
+    // Custom starts from the spacing in use, so it stays open while that still equals a preset.
+    var custom by rememberSaveable { mutableStateOf(false) }
+    val sliders = custom || preset == SpacingPreset.Custom
     ReaderGroup("Text") {
         row {
-            ReaderChoiceRow("Alignment", ReaderTextAlign.entries, settings.textAlign, { it.label }) { onUpdateSettings(settings.copy(textAlign = it)) }
-        }
-        row {
-            Column {
-                ReaderSwitchRow("Custom spacing", spacingShown) { on ->
-                    open = on
-                    if (!on && customised) onUpdateSettings(ReaderSpacing.entries.fold(settings) { s, spacing -> spacing.set(s, null) })
-                }
-                AnimatedVisibility(
-                    visible = spacingShown,
-                    enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                    exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                ) {
-                    Column(Modifier.padding(bottom = 6.dp)) {
-                        ReaderSpacing.entries.forEach {
-                            ReaderSpacingRow(it, settings) { next ->
-                                // Resetting the last one keeps the sliders in view.
-                                open = true
-                                onUpdateSettings(next)
-                            }
-                        }
-                    }
-                }
+            ReaderSegments("Spacing", SpacingPreset.entries, if (sliders) SpacingPreset.Custom else preset, { it.label }) { next ->
+                custom = next == SpacingPreset.Custom
+                if (next != SpacingPreset.Custom) onUpdateSettings(next.applyTo(settings))
             }
         }
+        row {
+            AnimatedVisibility(
+                visible = sliders,
+                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            ) {
+                Column(Modifier.padding(top = 8.dp)) { ReaderSpacing.entries.forEach { ReaderSpacingRow(it, settings, onUpdateSettings) } }
+            }
+        }
+        row {
+            ReaderSegments("Align", ReaderTextAlign.entries, settings.textAlign, { it.label }) { onUpdateSettings(settings.copy(textAlign = it)) }
+        }
+        row { ReaderActionRow("New theme", StackIcons.KeyboardArrowRight, onClick = onNewTheme) }
+    }
+}
+
+/** A name over a segmented choice. */
+@Composable
+private fun <T> ReaderSegments(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(title, color = YomuTheme.stack.ink, style = StackType.Row, modifier = Modifier.padding(bottom = 8.dp))
+        YomuConnectedChoiceGroup(options = options, selected = selected, label = label, onSelect = onSelect, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -935,36 +947,26 @@ private fun ReaderSpacingRow(spacing: ReaderSpacing, settings: ReaderSettings, o
     )
 }
 
-/** How pages turn, or scroll. */
+/** What pages and the screen do while reading; at the end, the way back to the defaults. */
 @Composable
-private fun ReaderPagesGroup(settings: ReaderSettings, onUpdateSettings: (ReaderSettings) -> Unit) {
-    // Automatic is scrolled or paged by how the device is held, so both kinds of setting count there.
-    val paged = if (settings.layoutFollowsScreen || settings.layout == ReaderLayout.Paged) null else "Pages only"
-    val scrolled = if (settings.layoutFollowsScreen || settings.layout == ReaderLayout.Scroll) null else "Scroll only"
-    val curl = if (Build.VERSION.SDK_INT < ReaderSettings.PAGE_CURL_MIN_SDK) "Needs Android 13" else paged
-    val large = largeScreen()
-    ReaderGroup("Pages") {
-        row { ReaderSwitchRow("Tap the edges to turn", settings.tapNavigation, paged) { onUpdateSettings(settings.copy(tapNavigation = it)) } }
-        row { ReaderSwitchRow("Curl pages like paper", settings.curlsPages(large), curl) { onUpdateSettings(settings.copy(pageCurl = it)) } }
-        row { ReaderSwitchRow("Two pages in landscape", settings.twoPageSpread, paged) { onUpdateSettings(settings.copy(twoPageSpread = it)) } }
-        row { ReaderSwitchRow("Scrollbar", settings.showScrollbar, scrolled) { onUpdateSettings(settings.copy(showScrollbar = it)) } }
-    }
-}
-
-/** What the screen does while reading. */
-@Composable
-private fun ReaderScreenGroup(settings: ReaderSettings, onUpdateSettings: (ReaderSettings) -> Unit, extraDim: (@Composable () -> Unit)?) {
-    // Light line art (ornaments, scene breaks) drawn light on a dark page.
+private fun ReaderPagesGroup(
+    settings: ReaderSettings,
+    onUpdateSettings: (ReaderSettings) -> Unit,
+    extraDim: (@Composable () -> Unit)?,
+    onReset: (() -> Unit)?,
+) {
+    val paged = if (settings.layout == ReaderLayout.Paged) null else "Pages only"
+    // Line art (ornaments, scene breaks) drawn light on a dark page.
     val dark = if (settings.isLightBackground) "Dark only" else null
-    ReaderGroup("Screen") {
-        row { ReaderSwitchRow("Keep the screen on", settings.keepScreenOn) { onUpdateSettings(settings.copy(keepScreenOn = it)) } }
+    ReaderGroup("Pages and screen") {
+        row { ReaderSwitchRow("Tap the edges to turn", settings.tapNavigation, paged) { onUpdateSettings(settings.copy(tapNavigation = it)) } }
+        row { ReaderSwitchRow("Two pages in landscape", settings.twoPageSpread, paged) { onUpdateSettings(settings.copy(twoPageSpread = it)) } }
+        if (paged != null) row { ReaderSwitchRow("Scrollbar", settings.showScrollbar) { onUpdateSettings(settings.copy(showScrollbar = it)) } }
         row { ReaderSwitchRow("Adapt pictures to dark pages", settings.adaptPictures, dark) { onUpdateSettings(settings.copy(adaptPictures = it)) } }
+        row { ReaderSwitchRow("Keep the screen on", settings.keepScreenOn) { onUpdateSettings(settings.copy(keepScreenOn = it)) } }
         if (extraDim != null) row { extraDim() }
+        if (onReset != null) row { ReaderActionRow("Reset this book to the defaults", onClick = onReset) }
     }
 }
 
 // endregion
-
-/** A tablet or foldable (smallest width ≥ 600dp): where Auto settings take their larger-screen side. */
-@Composable
-private fun largeScreen(): Boolean = LocalConfiguration.current.smallestScreenWidthDp >= 600

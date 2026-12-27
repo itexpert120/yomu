@@ -212,11 +212,11 @@ private fun StatsContent(
                 bestDaySeconds = state.trend.bestDaySeconds,
                 modifier = Modifier.padding(horizontal = gutter).padding(top = if (wide) 32.dp else 28.dp),
             )
-            BookTimeSection(state.bookTimes, Modifier.padding(horizontal = gutter).padding(top = 22.dp))
+            BookTimeSection(state.bookTimes, state.tones, Modifier.padding(horizontal = gutter).padding(top = 30.dp))
             HistorySection(
                 history = state.history,
                 historicalDetailIncomplete = state.stats.historicalSessionDetailIncomplete,
-                modifier = Modifier.padding(horizontal = gutter).padding(top = 12.dp),
+                modifier = Modifier.padding(horizontal = gutter).padding(top = 24.dp),
             )
         }
         StackCompactHeader(

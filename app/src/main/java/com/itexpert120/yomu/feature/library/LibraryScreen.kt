@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,11 +20,15 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -49,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -70,10 +76,12 @@ import com.itexpert120.yomu.core.designsystem.YomuIconButton
 import com.itexpert120.yomu.core.designsystem.YomuMenu
 import com.itexpert120.yomu.core.designsystem.YomuMenuItem
 import com.itexpert120.yomu.core.designsystem.YomuPageStack
+import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuFadeThroughEnter
 import com.itexpert120.yomu.core.designsystem.yomuFadeThroughExit
 import com.itexpert120.yomu.core.designsystem.yomuPinnedHeaderRule
@@ -469,12 +477,6 @@ private fun PageHeader(
 
 @Composable
 private fun CollectionsEntry(onClick: () -> Unit) {
-    CollectionRow(label = "Collections", count = null, onClick = onClick)
-}
-
-/** A collection by name, with how many books it holds. */
-@Composable
-private fun CollectionRow(label: String, count: Int?, onClick: () -> Unit) {
     val stack = YomuTheme.stack
     Row(
         modifier = Modifier
@@ -482,11 +484,53 @@ private fun CollectionRow(label: String, count: Int?, onClick: () -> Unit) {
             .heightIn(min = 56.dp)
             .yomuPressable(onClick = onClick, role = Role.Button, shape = RoundedCornerShape(16.dp), pressOutset = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, style = StackType.Row, color = stack.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (count != null) Text("$count", style = StackType.Body, color = stack.muted)
+        Text("Collections", style = StackType.Row, color = stack.ink, modifier = Modifier.weight(1f))
         Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = stack.muted, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** A collection: its newest books fanned out, its name, and how many it holds. */
+@Composable
+private fun CollectionRow(label: String, count: Int, books: List<LibraryBook>, onClick: () -> Unit) {
+    val stack = YomuTheme.stack
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 112.dp)
+            .yomuPressable(onClick = onClick, role = Role.Button, shape = RoundedCornerShape(20.dp), pressOutset = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        CoverFan(books)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = StackType.Section, color = stack.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(if (count == 1) "1 book" else "$count books", style = StackType.Value, color = stack.muted, modifier = Modifier.padding(top = 2.dp))
+        }
+        Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = stack.faint, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Up to three covers, each behind and beside the one before it. An empty collection shows a blank one. */
+@Composable
+private fun CoverFan(books: List<LibraryBook>) {
+    val stack = YomuTheme.stack
+    Box(Modifier.width(116.dp).height(90.dp).clearAndSetSemantics { }) {
+        if (books.isEmpty()) {
+            Box(Modifier.width(60.dp).height(90.dp).background(stack.raised, YomuShapeTokens.cover))
+        }
+        books.take(3).asReversed().forEachIndexed { index, book ->
+            val back = books.take(3).lastIndex - index
+            BookCoverImage(
+                book,
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = 30.dp * back)
+                    .width(60.dp - 7.dp * back)
+                    .stackCoverShadow(),
+                described = false,
+            )
+        }
     }
 }
 
@@ -505,14 +549,13 @@ private fun CollectionsPage(
             YomuButton(text = "Edit", onClick = onEdit, emphasis = YomuButtonEmphasis.Ghost)
         }
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = gutter).padding(bottom = 24.dp)) {
-            state.tabs.forEach { tab -> CollectionRow(tab.label, tab.count) { onOpen(tab.key) } }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .yomuPressable(onClick = onNew, role = Role.Button, shape = RoundedCornerShape(16.dp), pressOutset = 8.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) { Text("New collection", style = StackType.Row, color = YomuTheme.stack.muted) }
+            state.tabs.forEach { tab -> CollectionRow(tab.label, tab.count, state.page(tab.key)) { onOpen(tab.key) } }
+            YomuButton(
+                text = "New collection",
+                onClick = onNew,
+                emphasis = YomuButtonEmphasis.Secondary,
+                modifier = Modifier.padding(top = 20.dp).widthIn(max = 420.dp).fillMaxWidth(),
+            )
         }
     }
 }

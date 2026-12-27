@@ -54,6 +54,7 @@ internal object ReaderSettingsSync {
             "paragraphSpacing",
             "twoPageSpread",
             "pageCurl",
+            "pageTurn",
             "layoutFollowsScreen",
         ),
     )

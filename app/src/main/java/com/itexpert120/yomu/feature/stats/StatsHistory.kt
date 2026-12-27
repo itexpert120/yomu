@@ -102,7 +102,8 @@ private fun HistoryRow(session: ReadingSessionItem) {
     val title = if (removed) "Removed book" else session.bookTitle
     StatsBookRow(
         title = title,
-        supporting = listOf(formatMinutesRead(session.seconds), range),
+        supporting = listOf(range),
+        value = formatMinutesRead(session.seconds),
         coverImagePath = session.coverImagePath,
         removed = removed,
         spoken = "$title, ${speakReadingTime(session.seconds)}, ${formatClock(session.startedAt)}",
