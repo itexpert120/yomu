@@ -13,6 +13,7 @@ import com.itexpert120.yomu.core.model.SortMode
 import com.itexpert120.yomu.core.model.shelfStatus
 import com.itexpert120.yomu.core.reader.ReaderTocItem
 import com.itexpert120.yomu.data.books.BookRepository
+import com.itexpert120.yomu.data.books.CoverTones
 import com.itexpert120.yomu.data.books.PublicationIndex
 import com.itexpert120.yomu.data.collections.Catalog
 import com.itexpert120.yomu.data.collections.LibraryCatalog
@@ -100,6 +101,7 @@ class LibraryViewModel @Inject constructor(
     private val readerPreloader: ReaderPreloader,
     private val recentSearches: RecentLibrarySearches,
     private val publicationIndex: PublicationIndex,
+    private val coverTones: CoverTones,
     stats: StatsRepository,
 ) : ViewModel() {
 
@@ -149,11 +151,21 @@ class LibraryViewModel @Inject constructor(
             val built = buildState(d, prefs, i, recent)
             built.copy(
                 chapters = chapters,
-                currentTimeLeft = built.current?.let { timeLeftLabel(it.progress, seconds[it.id] ?: 0L) },
+                timeLeft = (listOfNotNull(built.current) + built.reading).mapNotNull { book ->
+                    timeLeftLabel(book.progress, seconds[book.id] ?: 0L)?.let { book.id to it }
+                }.toMap(),
             )
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
+
+    init {
+        // Every cover's colour is read once, ahead of the first time its book is opened.
+        viewModelScope.launch(Dispatchers.Default) {
+            delay(PRELOAD_DELAY_MS)
+            catalog.observe().map { it.entries.mapNotNull { entry -> entry.book.coverImagePath } }.distinctUntilChanged().collect(coverTones::warm)
+        }
+    }
 
     private var preloadJob: Job? = null
 
@@ -376,7 +388,7 @@ class LibraryViewModel @Inject constructor(
     private fun project(books: List<Book>): IdentityHashMap<Book, LibraryBook> {
         val previous = projections
         val next = IdentityHashMap<Book, LibraryBook>(books.size)
-        books.forEach { book -> next[book] = previous[book] ?: book.toLibraryBook() }
+        books.forEach { book -> next[book] = previous[book] ?: book.toLibraryBook(tone = if (book.shelfStatus == ShelfStatus.Reading) coverTones.of(book.coverImagePath) else null) }
         projections = next
         return next
     }

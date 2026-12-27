@@ -114,7 +114,7 @@ internal fun SettingsScreen(
 @Composable
 private fun SettingsCards(state: SettingsUiState, actions: SettingsActions) {
     Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
-        SettingsCard {
+        SettingsCard(title = "Appearance") {
             SettingsRow(title = "Theme") {
                 YomuConnectedChoiceGroup(
                     options = ThemeOrder,
@@ -133,14 +133,12 @@ private fun SettingsCards(state: SettingsUiState, actions: SettingsActions) {
                 onCheckedChange = actions.onToggleOled,
             )
         }
-        SettingsCard {
+        SettingsCard(title = "Reading") {
             SettingsRow(title = "Reading defaults", value = state.readerSettings.defaultsSummary(), onClick = actions.onOpenReadingDefaults)
             SettingsRow(title = "Fonts", value = state.installedFontCount.toString(), onClick = actions.onOpenFonts)
-        }
-        SettingsCard {
             SettingsRow(title = "Sync", value = shortStatus(state.sync), onClick = actions.onOpenSync)
         }
-        SettingsCard {
+        SettingsCard(title = "Help") {
             SettingsRow(title = "Send feedback", onClick = actions.onSendFeedback)
             SettingsRow(title = "About", onClick = actions.onOpenAbout)
         }

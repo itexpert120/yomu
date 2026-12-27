@@ -2,14 +2,20 @@
 
 package com.itexpert120.yomu.feature.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -33,12 +40,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,8 +62,10 @@ import com.itexpert120.yomu.core.designsystem.YomuAppSurface
 import com.itexpert120.yomu.core.designsystem.YomuButton
 import com.itexpert120.yomu.core.designsystem.YomuButtonEmphasis
 import com.itexpert120.yomu.core.designsystem.YomuButtonSize
+import com.itexpert120.yomu.core.designsystem.YomuCoverTheme
 import com.itexpert120.yomu.core.designsystem.YomuEmptyState
 import com.itexpert120.yomu.core.designsystem.YomuIconButton
+import com.itexpert120.yomu.core.designsystem.YomuProgressBar
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
@@ -64,7 +75,7 @@ import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
 
-/** Home: the book you are in, then the others you have started, then what is next. */
+/** Home: the books you are in, each on a card in its own colour, then what is next. */
 @Composable
 fun HomeScreen(
     state: LibraryUiState,
@@ -81,10 +92,7 @@ fun HomeScreen(
     YomuAppSurface {
         val fullExtra = with(LocalDensity.current) { LocalYomuWidthMove.current.fullExtra().toDp() }
         val wide = YomuWidthClass.fromWidth(maxWidth + fullExtra).isWide
-        // Beside a book pane the two rows stack again.
-        val sideBySide = wide && maxWidth >= 640.dp
         val gutter = if (wide) 40.dp else 24.dp
-        val coverWidth = if (wide) 126.dp else 108.dp
         val navBottom = if (LocalYomuNavigationBarShown.current) {
             0.dp
         } else {
@@ -112,16 +120,16 @@ fun HomeScreen(
             ) {
                 StackTitleRow("Home", gutter = gutter, endPadding = gutter - 12.dp) { gear() }
                 Spacer(Modifier.height(16.dp))
-                val current = state.current
-                if (current != null) {
-                    CurrentBook(
-                        book = current,
-                        chapter = state.chapters[current.id],
-                        timeLeft = state.currentTimeLeft,
-                        coverWidth = if (wide) 200.dp else 148.dp,
-                        onContinue = { onOpenReader(current.id) },
-                        onOpenDetails = { onOpenDetails(current.id) },
-                        modifier = Modifier.padding(horizontal = gutter).widthIn(max = 560.dp),
+                val inProgress = listOfNotNull(state.current) + state.reading
+                if (inProgress.isNotEmpty()) {
+                    ContinueCards(
+                        books = inProgress,
+                        state = state,
+                        gutter = gutter,
+                        coverWidth = if (wide) 148.dp else 124.dp,
+                        onContinue = onOpenReader,
+                        onOpenDetails = onOpenDetails,
+                        onOpenShelf = { onOpenShelf(LibraryTabKeys.READING) },
                     )
                 } else if (!state.isLoading) {
                     YomuEmptyState(
@@ -137,24 +145,17 @@ fun HomeScreen(
                         },
                     )
                 }
-                Spacer(Modifier.height(20.dp))
-                val rows = listOf(
-                    Triple("Reading", LibraryTabKeys.READING, state.reading),
-                    Triple("To read", LibraryTabKeys.TO_READ, state.toRead),
-                ).filter { (_, key, books) -> books.isNotEmpty() || (state.small && key == LibraryTabKeys.TO_READ) }
-                val import = onImport.takeIf { state.small }
-                if (sideBySide && rows.size == 2) {
-                    Row(Modifier.fillMaxWidth()) {
-                        rows.forEach { (label, key, books) ->
-                            BookRow(label, books, coverWidth, gutter, { onOpenShelf(key) }, onOpenDetails, import.takeIf { key == LibraryTabKeys.TO_READ }, Modifier.weight(1f))
-                        }
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        rows.forEach { (label, key, books) ->
-                            BookRow(label, books, coverWidth, gutter, { onOpenShelf(key) }, onOpenDetails, import.takeIf { key == LibraryTabKeys.TO_READ })
-                        }
-                    }
+                Spacer(Modifier.height(28.dp))
+                if (state.toRead.isNotEmpty() || state.small) {
+                    BookRow(
+                        label = "To read",
+                        books = state.toRead,
+                        coverWidth = if (wide) 164.dp else 148.dp,
+                        gutter = gutter,
+                        onOpenShelf = { onOpenShelf(LibraryTabKeys.TO_READ) },
+                        onOpenDetails = onOpenDetails,
+                        onImport = onImport.takeIf { state.small },
+                    )
                 }
             }
             val fade = with(LocalDensity.current) { StackHeaderFadeDistance.toPx() }
@@ -178,9 +179,50 @@ fun HomeScreen(
     }
 }
 
-/** The book being read: its cover, where you are in it, and the way back in. */
+/** The books in progress, each on a card in its cover's colour, the last one read first. */
 @Composable
-private fun CurrentBook(
+private fun ContinueCards(
+    books: List<LibraryBook>,
+    state: LibraryUiState,
+    gutter: Dp,
+    coverWidth: Dp,
+    onContinue: (String) -> Unit,
+    onOpenDetails: (String) -> Unit,
+    onOpenShelf: () -> Unit,
+) {
+    RowHeading("Continue", gutter, onOpenShelf)
+    val row = rememberLazyListState()
+    // The book just read comes back at the front.
+    LaunchedEffect(books.first().id) { row.scrollToItem(0) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // The next card shows at the edge when there is one.
+        val card = (maxWidth - gutter * 2 - if (books.size > 1) 8.dp else 0.dp).coerceAtMost(440.dp)
+        LazyRow(
+            state = row,
+            flingBehavior = rememberSnapFlingBehavior(row, SnapPosition.Start),
+            contentPadding = PaddingValues(start = gutter, end = gutter, top = 6.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(books, key = { it.id }) { book ->
+                ContinueCard(
+                    book = book,
+                    chapter = state.chapters[book.id],
+                    timeLeft = state.timeLeft[book.id],
+                    coverWidth = coverWidth,
+                    onContinue = { onContinue(book.id) },
+                    onOpenDetails = { onOpenDetails(book.id) },
+                    modifier = Modifier.width(card),
+                )
+            }
+        }
+    }
+}
+
+private val ContinueCardShape = RoundedCornerShape(24.dp)
+
+/** A book in progress: its cover, where you are in it, and the way back in. The card opens the book's page. */
+@Composable
+private fun ContinueCard(
     book: LibraryBook,
     chapter: String?,
     timeLeft: String?,
@@ -188,52 +230,77 @@ private fun CurrentBook(
     onContinue: () -> Unit,
     onOpenDetails: () -> Unit,
     modifier: Modifier = Modifier,
-) {
+) = YomuCoverTheme(book.tone) {
     val stack = YomuTheme.stack
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
-        BookCoverImage(
-            book = book,
-            modifier = Modifier
-                .width(coverWidth)
-                .yomuPressable(onClick = onOpenDetails, shape = YomuShapeTokens.cover)
-                .stackCoverShadow(),
-        )
-        Column(Modifier.weight(1f)) {
+    Row(
+        modifier
+            .clip(ContinueCardShape)
+            .background(stack.sheet)
+            .yomuPressable(onClick = onOpenDetails, shape = ContinueCardShape)
+            .padding(16.dp)
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        BookCoverImage(book, Modifier.align(Alignment.CenterVertically).width(coverWidth).stackCoverShadow(), described = false)
+        // The words start at the cover's top and the button ends at its bottom.
+        Column(Modifier.weight(1f).fillMaxHeight()) {
             Text(
-                text = book.title,
+                text = book.shortTitle,
                 style = StackType.Section,
                 color = stack.ink,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
                 text = book.author,
-                style = StackType.Body,
+                style = StackType.Value,
                 color = stack.muted,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
+                modifier = Modifier.padding(top = 2.dp),
             )
-            if (chapter != null) {
-                Text(text = chapter, style = StackType.Body, color = stack.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+            Spacer(Modifier.height(10.dp).weight(1f))
             Text(
-                text = listOfNotNull(book.statusLabel, timeLeft).joinToString(", "),
-                style = StackType.Body,
+                text = chapter ?: timeLeft ?: "",
+                style = StackType.Value.copy(fontWeight = FontWeight.Medium),
+                color = stack.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            YomuProgressBar(book.progress, Modifier.padding(vertical = 7.dp).clearAndSetSemantics { })
+            Text(
+                text = listOfNotNull(book.statusLabel, timeLeft.takeIf { chapter != null }).joinToString(", "),
+                style = StackType.Value,
                 color = stack.muted,
-                modifier = Modifier.padding(bottom = 16.dp),
+                maxLines = 1,
+                modifier = Modifier.padding(bottom = 12.dp),
             )
             YomuButton(
                 text = "Continue",
                 onClick = onContinue,
-                size = YomuButtonSize.InRow,
+                size = YomuButtonSize.Small,
                 modifier = Modifier
-                    .widthIn(max = 200.dp)
                     .fillMaxWidth()
                     .semantics { contentDescription = "Continue ${book.title}" },
             )
         }
+    }
+}
+
+/** A heading over a row, which opens the whole collection. */
+@Composable
+private fun RowHeading(label: String, gutter: Dp, onClick: () -> Unit) {
+    val stack = YomuTheme.stack
+    Row(
+        modifier = Modifier
+            .padding(horizontal = gutter)
+            .heightIn(min = 48.dp)
+            .yomuPressable(onClick = onClick, role = Role.Button, shape = CircleShape, pressOutset = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = StackType.Section, color = stack.ink, modifier = Modifier.semantics { heading() })
+        Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = stack.muted)
     }
 }
 
@@ -250,26 +317,16 @@ private fun BookRow(
     onImport: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val stack = YomuTheme.stack
     Column(modifier) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = gutter)
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .yomuPressable(onClick = onOpenShelf, role = Role.Button, shape = RoundedCornerShape(16.dp), pressOutset = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, style = StackType.Section, color = stack.ink, modifier = Modifier.weight(1f).semantics { heading() })
-            Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = stack.muted)
-        }
+        RowHeading(label, gutter, onOpenShelf)
         // A book arriving at the front (opened, imported) shows; the row would otherwise hold its place.
         val row = rememberLazyListState()
         LaunchedEffect(books.firstOrNull()?.id) { row.scrollToItem(0) }
         LazyRow(
             state = row,
-            contentPadding = PaddingValues(horizontal = gutter),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            // Room at the bottom for the covers' shadow and captions.
+            contentPadding = PaddingValues(start = gutter, end = gutter, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             items(books, key = { it.id }) { book ->
                 Column(
@@ -281,7 +338,7 @@ private fun BookRow(
                         .clearAndSetSemantics { contentDescription = "${book.title}, ${book.statusLabel}" },
                 ) {
                     BookCoverImage(book, Modifier.fillMaxWidth().stackCoverShadow(), described = false)
-                    Text(book.statusLabel, style = StackType.Value, color = stack.muted, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+                    BookCaption(book)
                 }
             }
             if (onImport != null) item(key = "import") { ImportCell(onImport, Modifier.width(coverWidth).padding(top = 6.dp)) }

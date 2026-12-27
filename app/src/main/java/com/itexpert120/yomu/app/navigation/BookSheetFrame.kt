@@ -112,6 +112,7 @@ internal class BookPaneSpace {
 internal fun AnimatedContentScope.BookSheetFrame(
     motion: BackMotion,
     pane: BookPaneSpace,
+    entrance: ReaderEntranceSpace,
     resuming: () -> Boolean,
     content: @Composable (libraryBeside: Boolean, resume: BookSheetResume?) -> Unit,
 ) {
@@ -163,7 +164,7 @@ internal fun AnimatedContentScope.BookSheetFrame(
     ) { state -> if (resumingNow && state == EnterExitState.PostExit) 1f else 0f }
     val resume = remember(rise, square, away) { BookSheetResume(rise, square, away) }
     val slide = remember { BackSlide() }
-    val hold = remember { BookSheetHold() }
+    val hold = remember { BookSheetHold(onSurface = { entrance.bookSurface = it }) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     // Which move is running is decided by navigation in the same pass, so it is read while

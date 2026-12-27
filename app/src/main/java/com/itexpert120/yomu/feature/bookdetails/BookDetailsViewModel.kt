@@ -17,6 +17,7 @@ import com.itexpert120.yomu.data.bookmarks.BookmarkRepository
 import com.itexpert120.yomu.data.books.BookRepository
 import com.itexpert120.yomu.data.books.ChapterReadState
 import com.itexpert120.yomu.data.books.ChapterReading
+import com.itexpert120.yomu.data.books.CoverTones
 import com.itexpert120.yomu.data.books.PublicationIndex
 import com.itexpert120.yomu.data.books.TocLoad
 import com.itexpert120.yomu.data.collections.Catalog
@@ -71,6 +72,8 @@ data class BookDetailsUi(
     val finishedDate: String?,
     val coverImagePath: String?,
     val coverColors: List<Color>,
+    // The cover's own colour, which the whole sheet takes on.
+    val tone: Color = coverColors.firstOrNull() ?: Color(0xFF5A625E),
     val shelfStatus: ShelfStatus,
     val currentChapterId: String? = null,
     val resumeLocatorJson: String? = null,
@@ -171,6 +174,7 @@ class BookDetailsViewModel @Inject constructor(
     publications: PublicationIndex,
     private val readerPreloader: ReaderPreloader,
     annotationPort: BookAnnotationsTransferPort,
+    private val coverTones: CoverTones,
 ) : ViewModel() {
 
     // "bookId" is the property name from the type-safe BookDetails route.
@@ -197,7 +201,7 @@ class BookDetailsViewModel @Inject constructor(
         val entry = catalog.entry(BookId(bookId))
         return BookDetailsState(
             loading = false,
-            book = entry?.book?.toUi(readingSeconds)?.copy(
+            book = entry?.book?.let { it.toUi(readingSeconds, coverTones.of(it.coverImagePath)) }?.copy(
                 collectionNames = catalog.collections.filter { it.id in entry.collectionIds }.map { it.name },
             ),
             organize = catalog.organize(listOf(BookId(bookId))),
@@ -543,7 +547,7 @@ class BookDetailsViewModel @Inject constructor(
 }
 
 /** Current reading position projected for the TOC: which resource and how far through it. */
-private fun Book.toUi(readingSeconds: Long): BookDetailsUi = BookDetailsUi(
+private fun Book.toUi(readingSeconds: Long, tone: Int?): BookDetailsUi = BookDetailsUi(
     id = id.value,
     title = title,
     author = author,
@@ -561,7 +565,7 @@ private fun Book.toUi(readingSeconds: Long): BookDetailsUi = BookDetailsUi(
     shelfStatus = shelfStatus,
     currentChapterId = currentChapterId,
     resumeLocatorJson = locatorJson,
-)
+).let { if (tone == null) it else it.copy(tone = Color(tone)) }
 
 /** "3h 24m" / "12m" / "<1m" for any positive duration; null when nothing has been read. */
 private fun formatReadingDuration(seconds: Long): String? {

@@ -97,7 +97,7 @@ fun YomuButton(
 ) {
     val stack = YomuTheme.stack
     val (container, content) = when (emphasis) {
-        YomuButtonEmphasis.Primary -> stack.ink to stack.onInk
+        YomuButtonEmphasis.Primary -> stack.accent to stack.onAccent
         YomuButtonEmphasis.Secondary -> stack.raised to stack.ink
         YomuButtonEmphasis.Ghost -> Color.Transparent to stack.ink
         YomuButtonEmphasis.Danger -> Color.Transparent to stack.danger
@@ -136,12 +136,15 @@ enum class YomuButtonEmphasis { Primary, Secondary, Ghost, Danger, DangerFilled 
 
 /** Button heights: 56 on their own, 52 inside rows, 44 in dialogs and dense spots. */
 enum class YomuButtonSize(internal val height: Dp, internal val padding: Dp) {
-    Regular(56.dp, 24.dp),
-    InRow(52.dp, 22.dp),
-    Small(44.dp, 18.dp),
+    Regular(52.dp, 24.dp),
+    InRow(48.dp, 20.dp),
+    Small(40.dp, 16.dp),
 }
 
-/** The pill every Stack button is built on: subtle press, full-radius clip, optional 1.5dp border. */
+/** The one button corner. */
+internal val YomuButtonShape = RoundedCornerShape(percent = 50)
+
+/** What every button is built on: subtle press, [YomuButtonShape] clip, optional 1.5dp border. */
 @Composable
 internal fun YomuPill(
     onClick: () -> Unit,
@@ -157,10 +160,10 @@ internal fun YomuPill(
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.4f)
-            .clip(CircleShape)
-            .yomuPressable(onClick = onClick, enabled = enabled, role = Role.Button, shape = CircleShape, pressColor = pressColor)
+            .clip(YomuButtonShape)
+            .yomuPressable(onClick = onClick, enabled = enabled, role = Role.Button, shape = YomuButtonShape, pressColor = pressColor)
             .background(container)
-            .then(if (border != null) Modifier.border(1.5.dp, border, CircleShape) else Modifier)
+            .then(if (border != null) Modifier.border(1.5.dp, border, YomuButtonShape) else Modifier)
             .defaultMinSize(minWidth = height, minHeight = height)
             .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -349,7 +352,7 @@ fun <T> YomuConnectedChoiceGroup(
                 val w = (size.width - pad * 2) / count
                 val h = size.height - pad * 2
                 val x = pad + w * position.value
-                val r = CornerRadius(minOf(h, w) / 2f)
+                val r = CornerRadius(h / 2)
                 drawRoundRect(shadow, topLeft = Offset(x, pad + 1.dp.toPx()), size = Size(w, h), cornerRadius = r)
                 drawRoundRect(chip, topLeft = Offset(x, pad), size = Size(w, h), cornerRadius = r)
             }
@@ -493,9 +496,9 @@ fun YomuSelectableChip(
     )
     val stack = YomuTheme.stack
     val raised = stack.raised
-    val ink = stack.ink
+    val ink = stack.accent
     val restContent = stack.body
-    val selectedContent = stack.onInk
+    val selectedContent = stack.onAccent
     val contentColor = ColorProducer { lerp(restContent, selectedContent, fill.value.coerceIn(0f, 1f)) }
     val optionPainter = rememberVectorPainter(icon)
     val checkPainter = rememberVectorPainter(StackIcons.Check)

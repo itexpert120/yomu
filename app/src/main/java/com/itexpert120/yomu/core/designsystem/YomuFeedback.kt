@@ -154,7 +154,7 @@ fun YomuProgressBar(
         drawRoundRect(stack.track, cornerRadius = radius)
         val fraction = progress().coerceIn(0f, 1f)
         if (fraction > 0f) {
-            drawRoundRect(stack.ink, size = Size(size.width * fraction, size.height), cornerRadius = radius)
+            drawRoundRect(stack.accentInk, size = Size(size.width * fraction, size.height), cornerRadius = radius)
         }
     }
 }

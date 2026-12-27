@@ -173,7 +173,7 @@ private fun StatsTitle(
     StackTitleRow(
         title = "Statistics",
         gutter = gutter,
-        endPadding = gutter - 12.dp,
+        endPadding = gutter,
         collapse = collapse,
         actions = period?.let { { PeriodPicker(selected = it, onSelect = onPeriodChange) } },
     )
@@ -223,7 +223,7 @@ private fun StatsContent(
             title = "Statistics",
             progress = headerProgress,
             gutter = gutter,
-            endPadding = gutter - 12.dp,
+            endPadding = gutter,
             actions = { PeriodPicker(selected = period, onSelect = onPeriodChange, compact = true) },
         )
     }

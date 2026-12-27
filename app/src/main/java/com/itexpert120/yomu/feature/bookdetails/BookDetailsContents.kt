@@ -491,10 +491,10 @@ private fun SelectionBox(selected: Boolean) {
         modifier = Modifier
             .size(22.dp)
             .clip(shape)
-            .then(if (selected) Modifier.background(stack.ink) else Modifier.border(1.5.dp, stack.faint, shape)),
+            .then(if (selected) Modifier.background(stack.accent) else Modifier.border(1.5.dp, stack.faint, shape)),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) Icon(StackIcons.Check, contentDescription = null, tint = stack.onInk, modifier = Modifier.size(18.dp))
+        if (selected) Icon(StackIcons.Check, contentDescription = null, tint = stack.onAccent, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -644,13 +644,17 @@ internal fun SheetIconButton(
     iconSize: Dp = 24.dp,
     tint: Color = YomuTheme.stack.ink,
     background: Color = Color.Transparent,
+    // On a 40dp disc, a step lighter than the surface.
+    disc: Boolean = false,
 ) {
+    val discColor = YomuTheme.stack.raised
     Box(
         modifier = modifier
             .size(48.dp)
             .yomuPressable(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(24.dp))
             .clip(RoundedCornerShape(24.dp))
             .background(background)
+            .then(if (disc) Modifier.drawBehind { drawCircle(discColor, radius = 20.dp.toPx()) } else Modifier)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {

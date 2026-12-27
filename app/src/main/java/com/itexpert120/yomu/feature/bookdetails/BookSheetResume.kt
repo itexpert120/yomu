@@ -10,6 +10,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
@@ -63,7 +64,10 @@ class BookSheetResume(
  * through [LocalBookSheetHold]; the sheet writes it once, as it hands itself over.
  */
 @Stable
-class BookSheetHold {
+class BookSheetHold(
+    /** Told the sheet's colour, which the reader rises on. */
+    val onSurface: (Color) -> Unit = {},
+) {
     var offsetPx by mutableFloatStateOf(0f)
 }
 

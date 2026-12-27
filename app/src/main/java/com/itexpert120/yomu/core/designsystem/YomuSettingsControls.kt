@@ -60,8 +60,8 @@ fun YomuTogglePill(
         enabled = enabled,
         // Stack: on is an ink track with a white thumb, off the grey track; no thumb icons.
         colors = SwitchDefaults.colors(
-            checkedTrackColor = stack.ink,
-            checkedThumbColor = stack.onInk,
+            checkedTrackColor = stack.accent,
+            checkedThumbColor = stack.onAccent,
             checkedBorderColor = Color.Transparent,
             uncheckedTrackColor = stack.track,
             uncheckedThumbColor = Color.White,

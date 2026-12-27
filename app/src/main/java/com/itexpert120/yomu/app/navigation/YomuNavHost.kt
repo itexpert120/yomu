@@ -263,6 +263,7 @@ fun YomuNavHost(
                     BookSheetFrame(
                         motion = backMotion,
                         pane = bookPane,
+                        entrance = readerEntrance,
                         // Read while the page leaves: the reader it is leaving for is already on top.
                         resuming = {
                             val top = navController.currentBackStackEntry?.destination

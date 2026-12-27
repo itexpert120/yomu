@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -66,119 +69,90 @@ import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBookCoverAspectRatio
 import com.itexpert120.yomu.core.designsystem.YomuButton
 import com.itexpert120.yomu.core.designsystem.YomuButtonSize
+import com.itexpert120.yomu.core.designsystem.YomuProgressBar
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
+import com.itexpert120.yomu.core.designsystem.coverSpine
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.ShelfStatus
-import com.itexpert120.yomu.feature.library.chapterLabel
 import java.io.File
 
 /** Collapsed description lines before "More". */
 private const val DescriptionLines = 4
 
-/** The cover's width on the sheet, beside the text and over it. */
-internal val BookCoverWidth = 124.dp
-internal val BookCoverWidthStacked = 148.dp
-internal val BookCoverGap = 22.dp
+/** The cover's width on the sheet: the largest thing on it. */
+internal val BookCoverWidth = 188.dp
 
 /**
- * The book at the top of its sheet, as Home shows it: the cover beside the title, author, where you
- * are in it and the way back in; then what it is about. [stacked] puts the cover above the text,
- * for narrow panes and large text.
+ * The book at the top of its sheet: its cover, large and centred, on the cover's own colour
+ * ([YomuCoverTheme]); the title and author; where you are in it and the way back in; then what it
+ * is about.
  */
 @Composable
 internal fun BookSheetHeader(
     book: BookDetailsUi,
     toc: TocUiState,
     gutter: Dp,
-    stacked: Boolean,
     onCoverClick: () -> Unit,
     onRead: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = gutter)) {
-        if (stacked) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                DetailCover(book, onClick = onCoverClick, modifier = Modifier.width(BookCoverWidthStacked))
-                Spacer(Modifier.height(20.dp))
-                BookSummary(book, toc, centered = true, onRead = onRead)
+    val stack = YomuTheme.stack
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = gutter), horizontalAlignment = Alignment.CenterHorizontally) {
+        DetailCover(book, onClick = onCoverClick, modifier = Modifier.width(BookCoverWidth))
+        Text(
+            text = book.title,
+            style = StackType.Title,
+            color = stack.ink,
+            textAlign = TextAlign.Center,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 26.dp).widthIn(max = 420.dp).semantics { heading() },
+        )
+        listOfNotNull(book.author.takeIf { it.isNotBlank() }, book.series).forEach { line ->
+            Text(
+                text = line,
+                style = StackType.Body,
+                color = stack.muted,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Column(Modifier.padding(top = 20.dp).widthIn(max = 360.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            val chapter = toc.currentTitle?.takeIf { book.canResume }
+            if (book.progress > 0f && book.progress < 1f) {
+                YomuProgressBar(book.progress, Modifier.padding(bottom = 10.dp).clearAndSetSemantics { })
             }
-        } else {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                DetailCover(book, onClick = onCoverClick, modifier = Modifier.width(BookCoverWidth))
-                Column(Modifier.weight(1f).padding(start = BookCoverGap)) {
-                    BookSummary(book, toc, centered = false, onRead = onRead)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (chapter != null) Arrangement.spacedBy(16.dp) else Arrangement.Center) {
+                if (chapter != null) {
+                    Text(chapter, Modifier.weight(1f), color = stack.ink, style = StackType.Value, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                Text(text = whereYouAre(book), style = StackType.Value, color = stack.muted)
             }
+            YomuButton(
+                text = readLabel(book),
+                onClick = onRead,
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .fillMaxWidth()
+                    .semantics { testTagsAsResourceId = true }
+                    .testTag("book-details-read"),
+            )
         }
         book.description?.takeIf { it.isNotBlank() }?.let { description ->
-            BookDescription(description, modifier = Modifier.padding(top = 20.dp))
+            BookDescription(description, modifier = Modifier.padding(top = 24.dp))
         }
     }
-}
-
-@Composable
-private fun ColumnScope.BookSummary(book: BookDetailsUi, toc: TocUiState, centered: Boolean, onRead: () -> Unit) {
-    val stack = YomuTheme.stack
-    val align = if (centered) TextAlign.Center else TextAlign.Start
-    Text(
-        text = book.title,
-        style = StackType.Section,
-        color = stack.ink,
-        textAlign = align,
-        maxLines = 4,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.semantics { heading() },
-    )
-    listOfNotNull(book.author.takeIf { it.isNotBlank() }, book.series).forEach { line ->
-        Text(
-            text = line,
-            style = StackType.Body,
-            color = stack.muted,
-            textAlign = align,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-    }
-    val chapter = toc.currentTitle?.takeIf { book.canResume }
-    if (chapter != null) {
-        Text(
-            text = chapterLabel(chapter),
-            style = StackType.Body,
-            color = stack.ink,
-            textAlign = align,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-    }
-    Text(
-        text = whereYouAre(book),
-        style = StackType.Body,
-        color = stack.muted,
-        textAlign = align,
-        modifier = Modifier.padding(top = if (chapter == null) 12.dp else 0.dp),
-    )
-    YomuButton(
-        text = readLabel(book),
-        onClick = onRead,
-        size = YomuButtonSize.InRow,
-        modifier = Modifier
-            .padding(top = 16.dp)
-            .widthIn(max = 220.dp)
-            .fillMaxWidth()
-            .semantics { testTagsAsResourceId = true }
-            .testTag("book-details-read"),
-    )
 }
 
 /** "34%, 7 h left"; a shelf status set by hand says so instead of leaving a paused book as is. */
 private fun whereYouAre(book: BookDetailsUi): String {
-    val percent = "${(book.progress.coerceIn(0f, 1f) * 100).toInt()}%"
+    val percent = "${(book.progress * 100).toInt().coerceIn(if (book.progress > 0f) 1 else 0, 100)}%"
     return when {
         book.shelfStatus == ShelfStatus.OnHold || book.shelfStatus == ShelfStatus.Dropped -> "${book.shelfStatus.label}, $percent"
         book.progress >= 1f || book.shelfStatus == ShelfStatus.Finished -> "Finished"
@@ -272,6 +246,7 @@ internal fun DetailCover(
             .stackCoverShadow(YomuShapeTokens.cover)
             .clip(YomuShapeTokens.cover)
             .background(YomuTheme.stack.raised)
+            .coverSpine()
             .then(if (clickable) Modifier.semantics { contentDescription = "View cover" } else Modifier),
     ) {
         if (book.coverImagePath != null) {
@@ -322,14 +297,12 @@ private fun GeneratedCover(book: BookDetailsUi) {
 /** Skeleton of the header while the book loads (usually skipped: the page opens from memory). */
 @Composable
 internal fun BookSheetSkeleton(gutter: Dp, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth().padding(horizontal = gutter), verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier.fillMaxWidth().padding(horizontal = gutter), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
         SkeletonBlock(Modifier.width(BookCoverWidth).aspectRatio(YomuBookCoverAspectRatio), RoundedCornerShape(4.dp))
-        Column(Modifier.padding(start = BookCoverGap), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SkeletonBlock(Modifier.width(170.dp).height(20.dp))
-            SkeletonBlock(Modifier.width(110.dp).height(14.dp))
-            Spacer(Modifier.height(12.dp))
-            SkeletonBlock(Modifier.width(180.dp).height(52.dp), CircleShape)
-        }
+        Spacer(Modifier.height(6.dp))
+        SkeletonBlock(Modifier.width(220.dp).height(24.dp))
+        SkeletonBlock(Modifier.width(130.dp).height(15.dp))
+        SkeletonBlock(Modifier.padding(top = 24.dp).widthIn(max = 360.dp).fillMaxWidth().height(52.dp), CircleShape)
     }
 }
 
@@ -337,7 +310,3 @@ internal fun BookSheetSkeleton(gutter: Dp, modifier: Modifier = Modifier) {
 private fun SkeletonBlock(modifier: Modifier, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(6.dp)) {
     Box(modifier.clip(shape).background(YomuTheme.stack.raised))
 }
-
-/** True when the cover and title should stack: [textWidth] (beside the cover) is too narrow, or text is large. */
-@Composable
-internal fun headerStacked(textWidth: Dp): Boolean = textWidth < 150.dp || LocalDensity.current.fontScale > 1.3f

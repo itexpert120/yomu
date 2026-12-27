@@ -177,7 +177,7 @@ internal fun AnimatedContentScope.ReaderEntranceFrame(
     }
     val cornerPx = with(density) { rememberBookSheetCorner().toPx() }
     val libraryRisePx = with(density) { LibraryEntranceRise.toPx() }
-    val sheetColor = YomuTheme.stack.elevated
+    val sheetColor = space.bookSurface ?: YomuTheme.stack.elevated
 
     // Navigation keeps the page underneath until this page's move has settled.
     fun settled(): Boolean = transition.currentState == EnterExitState.Visible
@@ -239,6 +239,9 @@ internal class ReaderEntranceSpace {
     var libraryUnder by mutableStateOf(false)
         private set
     private var owner: Any? = null
+
+    /** The colour of the last book sheet, which the reader's page fades in on. */
+    var bookSurface by mutableStateOf<Color?>(null)
 
     fun libraryUnder(by: Any, under: Boolean) {
         if (under) {

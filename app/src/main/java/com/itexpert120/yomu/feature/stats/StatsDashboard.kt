@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,14 +43,18 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -58,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.itexpert120.yomu.core.designsystem.InstrumentSans
 import com.itexpert120.yomu.core.designsystem.InstrumentSansCondensed
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuTheme
@@ -99,7 +105,7 @@ internal fun PeriodPicker(
     val shadow = Color.Black.copy(alpha = if (stack.isDark) 0.24f else 0.08f)
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
+            .clip(CircleShape)
             .background(stack.raised)
             .padding(4.dp)
             .drawBehind {
@@ -109,7 +115,7 @@ internal fun PeriodPicker(
                 val left = starts[from] + (starts[to] - starts[from]) * t
                 val width = widths[from] + (widths[to] - widths[from]) * t
                 if (width <= 0f) return@drawBehind
-                val radius = CornerRadius(size.height / 2f)
+                val radius = CornerRadius(9.dp.toPx())
                 drawRoundRect(shadow, topLeft = Offset(left, 1.dp.toPx()), size = Size(width, size.height), cornerRadius = radius)
                 drawRoundRect(chip, topLeft = Offset(left, 0f), size = Size(width, size.height), cornerRadius = radius)
             }
@@ -124,7 +130,7 @@ internal fun PeriodPicker(
                         widths[index] = it.size.width.toFloat()
                     }
                     .heightIn(min = if (compact) 36.dp else 40.dp)
-                    .clip(RoundedCornerShape(50))
+                    .clip(CircleShape)
                     .selectable(
                         selected = isSelected,
                         role = Role.RadioButton,
@@ -193,7 +199,8 @@ internal fun TrendChart(
     modifier: Modifier = Modifier,
 ) {
     val stack = YomuTheme.stack
-    val max = bars.maxOfOrNull { it.seconds }?.coerceAtLeast(1L) ?: 1L
+    val max = chartCeiling(bars.maxOfOrNull { it.seconds } ?: 0L)
+    val scale = rememberChartScale(max)
     val chartHeight = if (wide) 220.dp else 150.dp
     val gap = if (dense) 4.dp else 14.dp
     val description = remember(bars, heading, dense) { chartDescription(bars, heading, dense) }
@@ -203,7 +210,8 @@ internal fun TrendChart(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(chartHeight),
+                .height(chartHeight)
+                .chartScale(scale),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalAlignment = Alignment.Bottom,
         ) {
@@ -212,7 +220,13 @@ internal fun TrendChart(
                 // Bars grow up from the baseline when the chart first shows, then follow new data.
                 val fraction = remember { Animatable(if (animate) 0f else target) }
                 LaunchedEffect(target) { fraction.animateTo(target, growSpec) }
-                val color = if (bar.isCurrent && bar.seconds > 0) stack.ink else stack.track
+                val color = if (bar.seconds == 0L) {
+                    stack.rule
+                } else if (bar.isCurrent) {
+                    stack.accentInk
+                } else {
+                    stack.accentInk.copy(alpha = 0.45f)
+                }
                 val radius = if (dense) 3.dp else 6.dp
                 Box(
                     modifier = Modifier
@@ -222,20 +236,53 @@ internal fun TrendChart(
                             if (bar.isFuture) return@drawBehind
                             val minHeight = 4.dp.toPx()
                             val shown = if (bar.seconds == 0L) minHeight else (size.height * fraction.value).coerceAtLeast(minHeight)
+                            val width = size.width.coerceAtMost(MaxBarWidth.toPx())
                             val r = radius.toPx().coerceAtMost(shown / 2f).coerceAtLeast(2.dp.toPx())
                             drawRoundRect(
                                 color = color,
-                                topLeft = Offset(0f, size.height - shown),
-                                size = Size(size.width, shown),
+                                topLeft = Offset((size.width - width) / 2f, size.height - shown),
+                                size = Size(width, shown),
                                 cornerRadius = CornerRadius(r, r),
                             )
                         },
                 )
             }
         }
-        TrendLabels(bars = bars, wide = wide, dense = dense, gap = gap)
+        Box(Modifier.padding(end = scale.room)) { TrendLabels(bars = bars, wide = wide, dense = dense, gap = gap) }
     }
 }
+
+private val MaxBarWidth = 26.dp
+
+/** The time the chart's top stands for: a round figure over the longest day, never under half an hour. */
+internal fun chartCeiling(longest: Long): Long {
+    val steps = longArrayOf(30, 60, 120, 180, 240, 360, 480, 720, 1440)
+    return steps.map { it * 60 }.firstOrNull { it >= longest } ?: (24 * 3600L)
+}
+
+/** Three quiet lines (the ceiling, half of it, none), the upper two named at the end, in [room]. */
+private class ChartScale(val top: TextLayoutResult, val middle: TextLayoutResult, val room: Dp, val line: Color)
+
+@Composable
+private fun rememberChartScale(max: Long): ChartScale {
+    val stack = YomuTheme.stack
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(measurer, max, stack, density) {
+        val style = StackType.Caption.copy(color = stack.muted)
+        val top = measurer.measure(formatReadingTime(max), style)
+        val middle = measurer.measure(formatReadingTime(max / 2), style)
+        ChartScale(top, middle, with(density) { maxOf(top.size.width, middle.size.width).toDp() } + 10.dp, stack.rule)
+    }
+}
+
+private fun Modifier.chartScale(scale: ChartScale): Modifier = drawBehind {
+    val end = size.width - scale.room.toPx() + 4.dp.toPx()
+    listOf(0f to scale.top, size.height / 2f to scale.middle, size.height to null).forEach { (y, label) ->
+        drawLine(scale.line, Offset(0f, y), Offset(end, y), 1.dp.toPx())
+        if (label != null) drawText(label, topLeft = Offset(size.width - label.size.width, y - label.size.height / 2f))
+    }
+}.padding(end = scale.room)
 
 @Composable
 private fun TrendLabels(bars: List<TrendBar>, wide: Boolean, dense: Boolean, gap: Dp) {
@@ -320,7 +367,7 @@ private fun chartDescription(bars: List<TrendBar>, heading: String, dense: Boole
 @Composable
 private fun StatFact(value: String, label: String, modifier: Modifier = Modifier) {
     Column(modifier.semantics(mergeDescendants = true) {}) {
-        Text(text = value, style = StackType.Section, color = YomuTheme.stack.ink)
+        Text(text = value, style = StackType.Section.copy(fontFamily = InstrumentSans, fontWeight = FontWeight.SemiBold), color = YomuTheme.stack.ink)
         Text(text = label, style = StackType.Value, color = YomuTheme.stack.muted)
     }
 }

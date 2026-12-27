@@ -275,7 +275,7 @@ fun StackCompactHeader(
                 ) {
                     Text(
                         text = title,
-                        style = StackType.SheetTitle,
+                        style = StackType.PageBar,
                         color = stack.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

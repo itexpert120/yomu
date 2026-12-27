@@ -123,7 +123,7 @@ fun YomuSheetTabsHeader(
         label = "sheetTabLine",
     )
     val at: () -> Float = position ?: { glide.value }
-    val line = stack.ink
+    val line = stack.accentInk
     val ink = stack.ink
     val faint = stack.faint
     val rule = stack.rule

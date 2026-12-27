@@ -31,12 +31,14 @@ data class LibraryBook(
     val series: String?,
     // The one shelf the book sits on (manual On hold / Dropped win over progress).
     val shelf: ShelfStatus = ShelfStatus.of(progress, null),
+    // The cover's own colour, for the card a book in progress sits on.
+    val tone: Color = coverColors.firstOrNull() ?: Color(0xFF5A625E),
 )
 
-fun Book.toLibraryBook(): LibraryBook = LibraryBook(
+fun Book.toLibraryBook(tone: Int? = null): LibraryBook = LibraryBook(
     id = id.value,
     title = title,
-    shortTitle = title,
+    shortTitle = titleWithoutSubtitle(title),
     author = author,
     authorLastName = author.lastNameKey(),
     progress = progress,
@@ -45,7 +47,7 @@ fun Book.toLibraryBook(): LibraryBook = LibraryBook(
     lastOpenedAt = lastOpenedAt,
     series = series,
     shelf = shelfStatus,
-)
+).let { if (tone == null) it else it.copy(tone = Color(tone)) }
 
 private fun String.lastNameKey(): String = authorSurname(this).uppercase()
 
@@ -83,8 +85,8 @@ data class LibraryUiState(
     val totalCount: Int = 0,
     // Home: the book being read, the others in progress, and what hasn't been opened yet.
     val current: LibraryBook? = null,
-    // "7 h left", once there is enough reading in the book to tell.
-    val currentTimeLeft: String? = null,
+    // "7 h left" by book id, for books with enough reading behind them to tell.
+    val timeLeft: Map<String, String> = emptyMap(),
     val reading: List<LibraryBook> = emptyList(),
     val toRead: List<LibraryBook> = emptyList(),
     // Where each book in progress is, by book id ("Chapter VII"), when its contents are already indexed.
@@ -182,3 +184,9 @@ private inline fun List<CatalogEntry>.sortedByCollated(text: (CatalogEntry) -> S
 }
 
 // endregion
+
+/** A title as it goes under a cover: "Moby Dick; Or, The Whale" → "Moby Dick". */
+internal fun titleWithoutSubtitle(title: String): String {
+    val cut = title.indices.firstOrNull { it >= 3 && (title[it] == ';' || (title[it] == ':' && title.getOrNull(it + 1) == ' ')) }
+    return if (cut == null) title else title.substring(0, cut).trim()
+}

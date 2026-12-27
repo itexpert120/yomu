@@ -138,7 +138,7 @@ private fun StatusChips(status: StatusChoice, onSetStatus: (ManualStatus?) -> Un
             val stack = YomuTheme.stack
             val animate = yomuAnimationsEnabled()
             val container by animateColorAsState(
-                targetValue = if (checked) stack.ink else stack.raised,
+                targetValue = if (checked) stack.accent else stack.raised,
                 animationSpec = if (animate) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
                 label = "statusChip",
             )
@@ -168,7 +168,7 @@ private fun StatusChips(status: StatusChoice, onSetStatus: (ManualStatus?) -> Un
                     Text(
                         text = if (choice == StatusChoice.Auto) "Automatic" else choice.label,
                         style = StackType.Label.copy(fontSize = 14.sp),
-                        color = if (checked) stack.onInk else stack.ink,
+                        color = if (checked) stack.onAccent else stack.ink,
                     )
                 }
             }
@@ -223,7 +223,7 @@ private fun StackCheckbox(membership: Membership) {
     val on = membership != Membership.None
     val animate = yomuAnimationsEnabled()
     val fill by animateColorAsState(
-        targetValue = if (on) stack.ink else Color.Transparent,
+        targetValue = if (on) stack.accent else Color.Transparent,
         animationSpec = if (animate) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
         label = "checkFill",
     )
@@ -233,12 +233,12 @@ private fun StackCheckbox(membership: Membership) {
             .size(22.dp)
             .clip(shape)
             .drawBehind { drawRect(fill) }
-            .border(1.5.dp, if (on) stack.ink else stack.faint, shape),
+            .border(1.5.dp, if (on) stack.accent else stack.faint, shape),
         contentAlignment = Alignment.Center,
     ) {
         when (membership) {
-            Membership.All -> Icon(StackIcons.Check, contentDescription = null, tint = stack.onInk, modifier = Modifier.size(18.dp))
-            Membership.Some -> Icon(StackIcons.Remove, contentDescription = null, tint = stack.onInk, modifier = Modifier.size(18.dp))
+            Membership.All -> Icon(StackIcons.Check, contentDescription = null, tint = stack.onAccent, modifier = Modifier.size(18.dp))
+            Membership.Some -> Icon(StackIcons.Remove, contentDescription = null, tint = stack.onAccent, modifier = Modifier.size(18.dp))
             Membership.None -> Unit
         }
     }

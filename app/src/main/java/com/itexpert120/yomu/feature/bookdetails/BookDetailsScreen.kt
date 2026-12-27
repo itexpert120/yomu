@@ -50,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -94,6 +95,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
 import com.itexpert120.yomu.core.designsystem.YomuButton
+import com.itexpert120.yomu.core.designsystem.YomuCoverTheme
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
 import com.itexpert120.yomu.core.designsystem.YomuDialog
 import com.itexpert120.yomu.core.designsystem.YomuEmptyState
@@ -138,6 +140,9 @@ private val ExpandedMinWindowWidth = 840.dp
 
 /** Room kept clear at the end of a list for the selection toolbar. */
 private val FloatingActionClearance = 96.dp
+
+/** How far the header scrolls before its title has gone, and the bar takes it over. */
+private val TitleReveal = 340.dp
 
 /** A drag-down past this (or a downward fling) closes the phone sheet. */
 private val DismissDistance = 140.dp
@@ -241,70 +246,73 @@ fun BookDetailsScreen(
         onStartSelection = onStartChapterSelection,
     )
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val statusTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
-        val windowWidth = maxWidth
-        val wide = bookPaneBesideLibrary(windowWidth, maxHeight)
-        when {
-            !wide -> PhoneSheet(
-                top = bookSheetTop(statusTop),
-                onDismiss = onBack,
-                resume = resume,
-            ) {
-                SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp)
-            }
-
-            libraryBeside -> {
-                // List-detail: the library beside the pane is live (navigation narrows it); this
-                // page draws only the pane, so touches outside it reach the library.
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .yomuFloatingPanelInsets()
-                        .width(bookPaneWidth(windowWidth))
-                        .fillMaxHeight()
-                        .yomuFloatingPanel(YomuTheme.stack)
-                        // The pane swallows taps so they never reach the close area beneath it.
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
+    // The whole sheet is in the cover's colour; what opens over it (dialogs, sheets) is the app's own.
+    BookSurface(book?.tone) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val statusTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
+            val windowWidth = maxWidth
+            val wide = bookPaneBesideLibrary(windowWidth, maxHeight)
+            when {
+                !wide -> PhoneSheet(
+                    top = bookSheetTop(statusTop),
+                    onDismiss = onBack,
+                    resume = resume,
                 ) {
                     SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp)
                 }
+
+                libraryBeside -> {
+                    // List-detail: the library beside the pane is live (navigation narrows it); this
+                    // page draws only the pane, so touches outside it reach the library.
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .yomuFloatingPanelInsets()
+                            .width(bookPaneWidth(windowWidth))
+                            .fillMaxHeight()
+                            .yomuFloatingPanel(YomuTheme.stack)
+                            // The pane swallows taps so they never reach the close area beneath it.
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
+                    ) {
+                        SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp)
+                    }
+                }
+
+                else -> Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = statusTop + WideSheetTopGap)
+                        .clip(RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner))
+                        .background(MaterialTheme.colorScheme.surface),
+                ) {
+                    WideBody(
+                        contentState = contentState,
+                        book = book,
+                        toc = toc,
+                        hasTimeline = hasTimeline,
+                        actions = actions,
+                        contents = contents,
+                        leadingWidth = bookPaneWidth(windowWidth),
+                    )
+                }
             }
 
-            else -> Column(
+            AnimatedVisibility(
+                visible = toc.selectionMode,
+                enter = yomuChromeEnter(),
+                exit = yomuChromeExit(),
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = statusTop + WideSheetTopGap)
-                    .clip(RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner))
-                    .background(MaterialTheme.colorScheme.surface),
+                    .align(Alignment.BottomEnd)
+                    .then(if (wide && libraryBeside) Modifier.yomuFloatingPanelInsets().width(bookPaneWidth(maxWidth)) else Modifier.fillMaxWidth()),
             ) {
-                WideBody(
-                    contentState = contentState,
-                    book = book,
-                    toc = toc,
-                    hasTimeline = hasTimeline,
-                    actions = actions,
-                    contents = contents,
-                    leadingWidth = bookPaneWidth(windowWidth),
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = toc.selectionMode,
-            enter = yomuChromeEnter(),
-            exit = yomuChromeExit(),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .then(if (wide && libraryBeside) Modifier.yomuFloatingPanelInsets().width(bookPaneWidth(maxWidth)) else Modifier.fillMaxWidth()),
-        ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                ChapterSelectionToolbar(
-                    selectedCount = toc.selectedCount,
-                    onMarkRead = { onMarkSelectedChapters(true) },
-                    onMarkUnread = { onMarkSelectedChapters(false) },
-                    onMarkPrevious = onMarkPreviousRead,
-                )
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                    ChapterSelectionToolbar(
+                        selectedCount = toc.selectedCount,
+                        onMarkRead = { onMarkSelectedChapters(true) },
+                        onMarkUnread = { onMarkSelectedChapters(false) },
+                        onMarkPrevious = onMarkPreviousRead,
+                    )
+                }
             }
         }
     }
@@ -348,6 +356,11 @@ fun BookDetailsScreen(
             ReadingTimeline(book = book, onClose = dismiss)
         }
     }
+}
+
+@Composable
+private fun BookSurface(tone: Color?, content: @Composable () -> Unit) {
+    if (tone == null) content() else YomuCoverTheme(tone, content)
 }
 
 /** The screen-level actions the sheet's bar, header and menu raise. */
@@ -427,6 +440,7 @@ private fun PhoneSheet(
     drag.onDismiss = onDismiss
     drag.hold = hold
     val surface = MaterialTheme.colorScheme.surface
+    SideEffect { hold?.onSurface?.invoke(surface) }
     val topPx = with(density) { top.toPx() }
     val cornerPx = with(density) { rememberBookSheetCorner().toPx() }
     val scrollPx = with(density) { BookSheetResumeScroll.toPx() }
@@ -580,7 +594,7 @@ private fun SingleColumnBody(
     val edge = remember(listState) { ContentsEdge(listState, headerIndex = 1) }
     val sheet = MaterialTheme.colorScheme.surface
     val density = LocalDensity.current
-    val revealPx = with(density) { 180.dp.toPx() }
+    val revealPx = with(density) { TitleReveal.toPx() }
     val titleVisible by remember(listState) {
         derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > revealPx }
     }
@@ -602,7 +616,6 @@ private fun SingleColumnBody(
 
                 BookDetailsContentState.Ready -> if (book != null) {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val stacked = headerStacked(maxWidth - gutter * 2 - BookCoverWidth - BookCoverGap)
                         LazyColumn(
                             state = listState,
                             modifier = Modifier
@@ -615,7 +628,6 @@ private fun SingleColumnBody(
                                     book = book,
                                     toc = toc,
                                     gutter = gutter,
-                                    stacked = stacked,
                                     onCoverClick = actions.onCover,
                                     onRead = actions.onRead,
                                     modifier = Modifier.padding(bottom = 6.dp),
@@ -658,7 +670,7 @@ private fun WideBody(
     val volumeMotion = rememberTocVolumeMotion(toc, listState)
     val edge = remember(listState) { ContentsEdge(listState, headerIndex = 0) }
     val detailsScroll: ScrollState = rememberScrollState()
-    val revealPx = with(LocalDensity.current) { 180.dp.toPx() }
+    val revealPx = with(LocalDensity.current) { TitleReveal.toPx() }
     val titleVisible by remember(detailsScroll) { derivedStateOf { detailsScroll.value > revealPx } }
     val navBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
     Column(Modifier.fillMaxSize()) {
@@ -678,12 +690,10 @@ private fun WideBody(
 
                 BookDetailsContentState.Ready -> if (book != null) {
                     Row(Modifier.fillMaxSize()) {
-                        val stacked = headerStacked(leadingWidth - gutter * 2 - BookCoverWidth - BookCoverGap)
                         BookSheetHeader(
                             book = book,
                             toc = toc,
                             gutter = gutter,
-                            stacked = stacked,
                             onCoverClick = actions.onCover,
                             onRead = actions.onRead,
                             modifier = Modifier
@@ -790,7 +800,7 @@ private fun SheetBar(
                     ) {
                         Text(
                             text = book?.title.orEmpty(),
-                            style = StackType.Row.copy(fontWeight = FontWeight.SemiBold),
+                            style = StackType.PageBar,
                             color = YomuTheme.stack.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -798,7 +808,7 @@ private fun SheetBar(
                     }
                 }
                 if (book != null) BookOptions(hasTimeline = hasTimeline, actions = actions)
-                SheetIconButton(StackIcons.Close, "Close book", actions.onBack)
+                SheetIconButton(StackIcons.Close, "Close book", actions.onBack, disc = true)
             }
         }
     }
@@ -817,6 +827,7 @@ private fun BookOptions(hasTimeline: Boolean, actions: SheetActions) {
         SheetIconButton(
             icon = StackIcons.MoreHoriz,
             contentDescription = "Book options",
+            disc = true,
             onClick = {
                 highlights = false
                 expanded = true

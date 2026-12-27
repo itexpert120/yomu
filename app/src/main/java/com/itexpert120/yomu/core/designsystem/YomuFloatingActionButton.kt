@@ -55,13 +55,13 @@ fun YomuExtendedFloatingActionButton(
             .clip(CircleShape)
             .yomuPressable(onClick = onClick, role = Role.Button, shape = CircleShape)
             .semantics { this.contentDescription = contentDescription }
-            .background(stack.ink)
+            .background(stack.accent)
             .defaultMinSize(minWidth = 56.dp, minHeight = 56.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = stack.onInk, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = null, tint = stack.onAccent, modifier = Modifier.size(24.dp))
         AnimatedVisibility(
             visible = expanded,
             enter = if (motion) expandHorizontally(spatial, Alignment.Start) + fadeIn(effects) else fadeIn(effects),
@@ -69,7 +69,7 @@ fun YomuExtendedFloatingActionButton(
         ) {
             Row {
                 Spacer(Modifier.width(8.dp))
-                Text(label, style = StackType.Button, color = stack.onInk, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
+                Text(label, style = StackType.Button, color = stack.onAccent, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
             }
         }
     }

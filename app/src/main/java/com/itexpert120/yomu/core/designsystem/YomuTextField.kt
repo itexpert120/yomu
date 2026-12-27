@@ -93,7 +93,7 @@ fun YomuTextField(
     }
     val ring = when {
         isError -> stack.danger
-        focused -> stack.ink
+        focused -> stack.accentInk
         else -> null
     }
     val effectivePlaceholder = placeholder.ifEmpty { if (showLabel) "" else label }
@@ -122,7 +122,7 @@ fun YomuTextField(
             minLines = minLines,
             keyboardOptions = keyboardOptions ?: KeyboardOptions(capitalization = capitalization, imeAction = imeAction),
             keyboardActions = keyboardActions ?: KeyboardActions(onAny = { (onImeAction ?: defaultAction)() }),
-            cursorBrush = SolidColor(stack.ink),
+            cursorBrush = SolidColor(stack.accentInk),
             interactionSource = interaction,
             decorationBox = { inner ->
                 Row(

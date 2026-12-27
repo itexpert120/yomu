@@ -61,20 +61,26 @@ import com.itexpert120.yomu.core.designsystem.yomuPressable
 internal val SettingsCaptionStyle: TextStyle = StackType.Caption.copy(fontSize = 12.5.sp, lineHeight = 17.sp)
 
 /** Title of a pushed settings page and of its sheets (17/600). */
-internal val SettingsPageTitleStyle: TextStyle = StackType.Heading.copy(fontSize = 17.sp, lineHeight = 22.sp)
+internal val SettingsPageTitleStyle: TextStyle = StackType.PageBar
 
-/** A group of rows that belong together, on a card of its own. */
+/** Rows that belong together, straight on the page under their name. */
 @Composable
-internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
-            .padding(bottom = 18.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(YomuTheme.stack.sheet)
-            .padding(vertical = 4.dp),
-        content = content,
-    )
+            .padding(bottom = 26.dp)
+            .fillMaxWidth(),
+    ) {
+        if (title != null) {
+            Text(
+                text = title,
+                style = StackType.Label,
+                color = YomuTheme.stack.muted,
+                modifier = Modifier.padding(top = 6.dp, bottom = 6.dp).semantics { heading() },
+            )
+        }
+        content()
+    }
 }
 
 /** A group's name above its rows: 13/600 muted, sentence case. */
@@ -111,8 +117,7 @@ internal fun SettingsRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 54.dp)
-            .then(if (onClick != null) Modifier.yomuPressable(onClick = onClick, enabled = enabled, role = role, pressOutset = 0.dp) else Modifier)
-            .padding(horizontal = 18.dp),
+            .then(if (onClick != null) Modifier.yomuPressable(onClick = onClick, enabled = enabled, role = role, pressOutset = 12.dp, pressedScale = 1f, shape = RoundedCornerShape(12.dp)) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -127,6 +132,9 @@ internal fun SettingsRow(
             Text(text = value, style = StackType.Body, color = stack.muted, textAlign = TextAlign.End, modifier = dim)
         }
         trailing?.invoke(this)
+        if (onClick != null && trailing == null && !destructive) {
+            Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = stack.faint, modifier = Modifier.size(20.dp).then(dim))
+        }
     }
 }
 

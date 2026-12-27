@@ -52,6 +52,14 @@ data class StackColors(
     /** Control tracks, "off" states and secondary borders. */
     val track: Color,
     val danger: Color,
+    /**
+     * The app's one colour. It fills the primary action and marks what is on: a switch, a chosen item,
+     * how far through a book you are. Never decoration, never a surface.
+     */
+    val accent: Color,
+    val onAccent: Color,
+    /** [accent] as a mark or word on the page: lighter in the dark, so it reads. */
+    val accentInk: Color,
     val isDark: Boolean,
     /**
      * Surfaces that float over the page: bottom and side sheets, dialogs, the book panel. White on
@@ -76,17 +84,20 @@ data class StackColors(
 
     companion object {
         val Light = StackColors(
-            desk = Color(0xFFFFFFFF),
-            sheet = Color(0xFFF4F6F7),
-            raised = Color(0xFFEEF1F3),
-            ink = Color(0xFF1F2326),
+            desk = Color(0xFFFCFCFB),
+            sheet = Color(0xFFF2F5F3),
+            raised = Color(0xFFEAEEEB),
+            ink = Color(0xFF191D1B),
             onInk = Color(0xFFFFFFFF),
-            body = Color(0xFF363C41),
-            muted = Color(0xFF59626A),
-            faint = Color(0xFF636C74),
-            rule = Color(0xFFE7EBED),
-            track = Color(0xFFD3D9DD),
+            body = Color(0xFF353B38),
+            muted = Color(0xFF59625D),
+            faint = Color(0xFF616A65),
+            rule = Color(0xFFE4E9E6),
+            track = Color(0xFFCDD4D0),
             danger = Color(0xFFB3261E),
+            accent = Color(0xFF1F6A50),
+            onAccent = Color(0xFFFFFFFF),
+            accentInk = Color(0xFF1F6A50),
             isDark = false,
             elevated = Color(0xFFFFFFFF),
             lifted = Color(0xFFFFFFFF),
@@ -95,30 +106,33 @@ data class StackColors(
         // Dark: elevation is lightness, as shadows don't show. A card or a floating sheet sits a step
         // above the page, controls (raised) above both, and a chosen chip (lifted) above its track.
         val Dark = StackColors(
-            desk = Color(0xFF121517),
-            sheet = Color(0xFF1D2225),
-            raised = Color(0xFF2D3338),
-            ink = Color(0xFFE2E5E7),
-            onInk = Color(0xFF15181B),
-            body = Color(0xFFCBD0D4),
-            muted = Color(0xFFA3ABB2),
-            faint = Color(0xFF949DA4),
-            rule = Color(0xFF2A3034),
-            track = Color(0xFF454C53),
+            desk = Color(0xFF111412),
+            sheet = Color(0xFF1B201D),
+            raised = Color(0xFF292F2B),
+            ink = Color(0xFFECEFED),
+            onInk = Color(0xFF141816),
+            body = Color(0xFFD0D6D2),
+            muted = Color(0xFFA2ABA6),
+            faint = Color(0xFF949D98),
+            rule = Color(0xFF262C29),
+            track = Color(0xFF444C47),
             danger = Color(0xFFFF9F92),
+            accent = Color(0xFF2C7A5E),
+            onAccent = Color(0xFFFFFFFF),
+            accentInk = Color(0xFF62BA97),
             isDark = true,
-            elevated = Color(0xFF22272B),
-            lifted = Color(0xFF4A5259),
+            elevated = Color(0xFF202623),
+            lifted = Color(0xFF49524D),
         )
 
         // Pure black: the page is #000 so an OLED panel is off there; everything else keeps Dark's steps.
         val Black = Dark.copy(
             desk = Color(0xFF000000),
-            sheet = Color(0xFF121415),
-            raised = Color(0xFF262A2E),
+            sheet = Color(0xFF121513),
+            raised = Color(0xFF252A27),
             onInk = Color(0xFF000000),
-            rule = Color(0xFF24292C),
-            elevated = Color(0xFF16191B),
+            rule = Color(0xFF232826),
+            elevated = Color(0xFF161A18),
         )
 
         internal fun forMode(mode: YomuThemeMode): StackColors = when (mode) {
@@ -185,6 +199,17 @@ val InstrumentSans = FontFamily(instrument(400), instrument(500), instrument(600
 /** Instrument Sans at 80% width, for big figures. */
 val InstrumentSansCondensed = FontFamily(instrument(600, width = 80f), instrument(700, width = 80f))
 
+/**
+ * Literata, a face drawn for books: the names of pages, sections and books. Everything you operate
+ * stays in [InstrumentSans]. A cut-down copy (Latin, Greek, Cyrillic); other scripts fall back.
+ */
+@OptIn(ExperimentalTextApi::class)
+val LiterataDisplay = FontFamily(
+    listOf(500, 600, 700).map {
+        Font(resId = R.font.literata_display, weight = FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
+    },
+)
+
 private fun style(size: Float, line: Float, weight: Int, tracking: TextUnit = 0.sp, family: FontFamily = InstrumentSans) = TextStyle(
     fontFamily = family,
     fontSize = size.sp,
@@ -199,9 +224,9 @@ private fun style(size: Float, line: Float, weight: Int, tracking: TextUnit = 0.
  * body → bodyLarge, bodySmall → bodyMedium, label → labelLarge, caption → bodySmall/labelSmall.
  */
 object StackType {
-    val Display = style(32f, 38f, 600, (-0.6 / 32).em)
+    val Display = style(34f, 42f, 700, (-0.5 / 34).em, LiterataDisplay)
     val Figure = style(44f, 48f, 600, (-1f / 44f).em)
-    val Title = style(26f, 28f, 600, (-0.6 / 26).em)
+    val Title = style(26f, 32f, 700, (-0.3 / 26).em, LiterataDisplay)
     val Heading = style(15f, 20f, 600)
     val Body = style(15f, 21f, 400)
 
@@ -209,7 +234,10 @@ object StackType {
     val Row = style(17f, 24f, 500)
 
     /** A heading over part of a page, and a book's title beside its cover. */
-    val Section = style(20f, 26f, 600, (-0.3 / 20).em)
+    val Section = style(21f, 27f, 700, (-0.2 / 21).em, LiterataDisplay)
+
+    /** A page's name once it has shrunk into the bar at the top. */
+    val PageBar = style(18f, 24f, 700, (-0.1 / 18).em, LiterataDisplay)
     val BodySmall = style(14.5f, 21f, 400)
     val Label = style(13f, 17f, 600)
     val Caption = style(12f, 16f, 400)
@@ -238,11 +266,13 @@ object StackType {
 }
 
 /**
- * The one cover shadow: a hairline that keeps a pale cover off a white page, and a short soft drop.
+ * The one cover shadow: a hairline that keeps a pale cover off a white page, a tight contact shadow
+ * and a soft drop, so a cover stands on the page like a book.
  * Apply before the cover's clip. Nothing animates elevation.
  */
 fun Modifier.stackCoverShadow(shape: Shape = RoundedCornerShape(4.dp)): Modifier = this
-    .dropShadow(shape, Shadow(radius = 14.dp, spread = (-5).dp, offset = DpOffset(0.dp, 6.dp), color = Color.Black.copy(alpha = 0.32f)))
+    .dropShadow(shape, Shadow(radius = 18.dp, spread = (-6).dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = 0.34f)))
+    .dropShadow(shape, Shadow(radius = 4.dp, spread = (-1).dp, offset = DpOffset(0.dp, 2.dp), color = Color.Black.copy(alpha = 0.20f)))
     .dropShadow(shape, Shadow(radius = 1.dp, spread = 0.5.dp, offset = DpOffset.Zero, color = Color.Black.copy(alpha = 0.12f)))
 
 internal val StackTypography: Typography = Typography(

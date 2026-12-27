@@ -129,7 +129,7 @@ fun YomuScreenHeader(
                     Column(Modifier.weight(1f).padding(start = 4.dp, end = 8.dp)) {
                         Text(
                             text = title,
-                            style = StackType.SheetTitle,
+                            style = StackType.PageBar,
                             color = stack.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

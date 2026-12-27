@@ -63,8 +63,10 @@ import com.itexpert120.yomu.core.designsystem.YomuBookCoverAspectRatio
 import com.itexpert120.yomu.core.designsystem.YomuIconButton
 import com.itexpert120.yomu.core.designsystem.YomuMenu
 import com.itexpert120.yomu.core.designsystem.YomuMenuItem
+import com.itexpert120.yomu.core.designsystem.YomuProgressBar
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
+import com.itexpert120.yomu.core.designsystem.coverSpine
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
@@ -87,9 +89,7 @@ class LibraryBookActions(
 )
 
 /**
- * A book in the grid: its cover, and under it where it stands and its menu. Holding the cover opens
- * the same menu. While [selecting] a tap picks it instead. [small] is the denser grid, without the
- * menu button (holding still opens the menu).
+ * A book in the grid: its cover, title and author. Holding it opens its menu. While [selecting] a tap picks it instead. [small] is the denser grid, titles only.
  */
 @Composable
 fun BookCell(
@@ -119,22 +119,25 @@ fun BookCell(
                     this.selected = selected
                 },
         )
-        Row(
-            modifier = Modifier.fillMaxWidth().height(if (small) 34.dp else 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = book.statusLabel,
-                color = YomuTheme.stack.muted,
-                style = StackType.Value,
-                maxLines = 1,
-                modifier = Modifier.weight(1f).clearAndSetSemantics { },
-            )
-            if (small) {
-                BookMenu(book, menu, { menu = false }, actions)
-            } else {
-                BookMenuButton(book, menu, { menu = it }, actions, enabled = !selecting, modifier = Modifier.offset(x = 12.dp))
+        BookCaption(book, withAuthor = !small)
+        BookMenu(book, menu, { menu = false }, actions)
+    }
+}
+
+/** What stands under a cover: its title, then how far in you are, or whose it is. */
+@Composable
+internal fun BookCaption(book: LibraryBook, withAuthor: Boolean = true) {
+    val stack = YomuTheme.stack
+    val started = book.progress > 0f && book.progress < 0.995f
+    Column(Modifier.padding(top = 9.dp).clearAndSetSemantics { }) {
+        Text(book.shortTitle, style = StackType.Value.copy(fontWeight = FontWeight.Medium), color = stack.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (started) {
+            Row(Modifier.height(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                YomuProgressBar(book.progress, Modifier.weight(1f))
+                Text(book.statusLabel, style = StackType.Caption, color = stack.muted, maxLines = 1)
             }
+        } else if (withAuthor) {
+            Text(book.author, style = StackType.Value, color = stack.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -153,7 +156,7 @@ internal fun ImportCell(onImport: () -> Unit, modifier: Modifier = Modifier) {
         ) {
             Icon(StackIcons.Add, contentDescription = null, tint = stack.muted, modifier = Modifier.size(28.dp))
         }
-        Text("Import books", style = StackType.Value, color = stack.muted, maxLines = 1, modifier = Modifier.padding(top = 15.dp))
+        Text("Import books", style = StackType.Value, color = stack.muted, maxLines = 1, modifier = Modifier.padding(top = 9.dp))
     }
 }
 
@@ -289,7 +292,7 @@ private fun BoxScope.SelectionMark(selecting: Boolean, selected: Boolean, small:
     val animate = yomuAnimationsEnabled()
     val stack = YomuTheme.stack
     val fill by animateColorAsState(
-        targetValue = if (selected) stack.ink else Color.Black.copy(alpha = 0.25f),
+        targetValue = if (selected) stack.accent else Color.Black.copy(alpha = 0.25f),
         animationSpec = if (animate) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
         label = "selectionMarkFill",
     )
@@ -314,7 +317,7 @@ private fun BoxScope.SelectionMark(selecting: Boolean, selected: Boolean, small:
                 Icon(
                     imageVector = StackIcons.Check,
                     contentDescription = null,
-                    tint = stack.onInk,
+                    tint = stack.onAccent,
                     modifier = Modifier.size(if (small) 14.dp else 16.dp),
                 )
             }
@@ -340,7 +343,8 @@ internal fun BookCoverImage(
         modifier = modifier
             .aspectRatio(YomuBookCoverAspectRatio)
             .clip(shape)
-            .background(book.coverColors.firstOrNull() ?: YomuTheme.stack.raised),
+            .background(book.coverColors.firstOrNull() ?: YomuTheme.stack.raised)
+            .then(if (showTitle) Modifier.coverSpine() else Modifier),
     ) {
         if (book.coverImagePath != null) {
             // Decoded at one fixed size (not the layout's), so a cell growing or shrinking — a
@@ -396,5 +400,5 @@ private fun rememberCoverScale(selected: Boolean): State<Float> = animateFloatAs
     label = "coverScale",
 )
 
-/** The width every library cover decodes at: the largest a cover is drawn (Home's, on a tablet). */
+/** The width every library cover decodes at: about the largest one is drawn (the phone's two columns). */
 private val CoverDecodeWidth = 200.dp

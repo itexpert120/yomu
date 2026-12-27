@@ -53,8 +53,8 @@ class YomuThemeTest {
             }
             assertEquals(stack.elevated, stack.floating().sheet)
         }
-        // Light floats on shadows and the dim: a floating surface is as white as the page.
-        assertEquals(StackColors.Light.desk, StackColors.Light.floating().sheet)
+        // Light floats on shadows and the dim: a floating surface is at least as white as the page.
+        assertTrue(StackColors.Light.floating().sheet.luminance() >= StackColors.Light.desk.luminance())
         assertTrue(StackColors.Light.lifted.luminance() >= StackColors.Light.raised.luminance())
     }
 

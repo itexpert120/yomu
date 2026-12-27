@@ -365,15 +365,15 @@ private fun ShelfPage(
                         list && !wide -> GridCells.Fixed(1)
                         list -> GridCells.Adaptive(360.dp)
                         !wide -> GridCells.Fixed(if (small) 3 else 2)
-                        else -> yomuSteadyAdaptiveCells(minSize = if (small) 104.dp else 150.dp)
+                        else -> yomuSteadyAdaptiveCells(minSize = if (small) 108.dp else 148.dp)
                     },
                     modifier = Modifier
                         .fillMaxSize()
                         .semantics { testTagsAsResourceId = true }
                         .testTag("library-grid"),
                     contentPadding = PaddingValues(start = gutter, end = gutter, top = if (large) statusTop else 12.dp, bottom = bottom),
-                    horizontalArrangement = Arrangement.spacedBy(if (small) 16.dp else 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (list) 0.dp else 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (small) 18.dp else 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (list) 0.dp else 26.dp),
                 ) {
                     if (large) {
                         item(key = "title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
@@ -457,7 +457,7 @@ private fun PageHeader(
         YomuBackButton(onClick = onBack)
         Text(
             text = title,
-            style = StackType.SheetTitle,
+            style = StackType.PageBar,
             color = YomuTheme.stack.ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
