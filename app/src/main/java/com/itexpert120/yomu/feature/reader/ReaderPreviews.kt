@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
+import com.itexpert120.yomu.core.designsystem.YomuSurfaceTheme
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -65,52 +66,27 @@ private val SampleSettings = ReaderSettings(layout = ReaderLayout.Paged)
 @Composable
 private fun ReaderChromeSample(theme: ReaderThemeMode, controls: Boolean, belowHinge: Dp = 0.dp) {
     val settings = SampleSettings.copy(theme = theme)
-    val colors = settings.chromeColors()
-    Box(Modifier.fillMaxSize().background(colors.page)) {
-        Column(Modifier.fillMaxSize().padding(bottom = belowHinge)) {
-            ReaderTopBar(
-                chapter = "The Piper at the Gates of Dawn",
-                bookTitle = "The Wind in the Willows",
-                colors = colors,
-                isBookmarked = theme == ReaderThemeMode.Dark,
-                onBack = {},
-                onToggleBookmark = {},
-                onContentHeight = {},
-            )
+    val actions = ReaderMenuActions({}, {}, {}, {})
+    YomuSurfaceTheme(settings.pageColors()) {
+        val margins = rememberReaderMargins()
+        Box(Modifier.fillMaxSize().background(YomuTheme.stack.desk)) {
             Text(
                 text = SamplePage,
                 color = Color(settings.textArgb),
                 style = StackType.Body.copy(fontFamily = rememberReadingSerif(), fontSize = 17.5.sp, lineHeight = 28.sp),
-                modifier = Modifier.padding(horizontal = 26.dp, vertical = 16.dp),
+                modifier = Modifier.padding(horizontal = 26.dp, vertical = 82.dp),
             )
-        }
-        val panel: @Composable BoxScope.(Boolean) -> Unit = { visible ->
-            ReaderControlsPanel(
-                visible = visible,
-                colors = colors,
-                remainingLabel = chapterRemainingLabel(ReaderLayout.Paged, 3, 0.4),
-                progressPercent = 42,
-                chapterProgression = 0.4,
-                onSeekChapter = {},
-                onContents = {},
-                onSearch = {},
-                onMarks = {},
-                onDisplay = {},
+            ReaderMarginText(
+                top = if (controls) "6 min left in chapter" else "The Piper at the Gates of Dawn",
+                bottom = marginPageLabel("27", "194", 12, tapped = false).takeUnless { controls },
+                margins = margins,
+                below = belowHinge,
             )
-        }
-        if (belowHinge > 0.dp) {
-            // Where the fold crosses the screen (not drawn by the app; just marks it here).
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = belowHinge)
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Color.Red.copy(alpha = 0.5f)),
-            )
-            ReaderBelowHinge(belowHinge) { panel(true) }
-        } else {
-            panel(controls)
+            ReaderBookmarkMark(shown = theme == ReaderThemeMode.Dark, margins)
+            if (belowHinge > 0.dp) {
+                ReaderBelowHinge(belowHinge) { ReaderMenuCard(12, false, actions, Modifier.align(Alignment.Center)) }
+            }
+            ReaderControls(controls, controls, margins, 12, false, {}, {}, actions)
         }
     }
 }
@@ -410,16 +386,9 @@ private fun NoticesSample() {
         modifier = Modifier.fillMaxSize().background(YomuTheme.stack.desk).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ReaderNoticeCard(text = "Couldn’t save your highlight", icon = StackIcons.Error, iconIsAlert = true) {
-            ReaderNoticeAction("Retry", onClick = {})
-        }
-        ReaderNoticeCard(text = "Continue from Pixel Tablet at 63%?", icon = StackIcons.Devices) {
-            ReaderNoticeAction("Stay here", onClick = {}, secondary = true)
-            ReaderNoticeAction("Jump", onClick = {})
-        }
-        ReaderNoticeCard(text = "Highlight deleted") {
-            ReaderNoticeAction("Undo", onClick = {})
-        }
+        ReaderNotice(text = "Highlight not saved", icon = StackIcons.Error, action = "Retry")
+        ReaderNotice(text = "Pixel Tablet is at 63%", action = "Go there", onDismiss = {})
+        ReaderNotice(text = "Highlight deleted", action = "Undo")
     }
 }
 

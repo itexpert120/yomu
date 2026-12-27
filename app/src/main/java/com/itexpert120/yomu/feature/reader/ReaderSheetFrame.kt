@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
 /**
  * A tabbed sheet's header: the tab words, the active one in ink 600, over a 2dp ink line that
  * follows the [pager] 1:1 while it is swiped (read while drawing) and glides on a tap; the close ×
- * at the end. Sits on a full-bleed rule.
+ * at the end.
  */
 @Composable
 internal fun <T> ReaderPagerTabs(
@@ -73,10 +73,6 @@ internal fun <T> ReaderPagerTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind {
-                val rule = 1.dp.toPx()
-                drawRect(stack.rule, topLeft = Offset(0f, size.height - rule), size = Size(size.width, rule))
-            }
             .padding(start = horizontalInset, end = horizontalInset - 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -128,8 +124,8 @@ internal fun <T> ReaderPagerTabs(
                 ) {
                     Text(
                         text = label(tab),
-                        color = if (selected) stack.ink else stack.faint,
-                        style = StackType.Body.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+                        color = if (selected) stack.ink else stack.muted,
+                        style = StackType.Row.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                     )
                 }

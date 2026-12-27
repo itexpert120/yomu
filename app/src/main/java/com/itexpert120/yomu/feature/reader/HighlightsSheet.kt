@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -32,13 +34,24 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
+import com.itexpert120.yomu.core.designsystem.YomuButton
+import com.itexpert120.yomu.core.designsystem.YomuButtonEmphasis
+import com.itexpert120.yomu.core.designsystem.YomuButtonSize
 import com.itexpert120.yomu.core.designsystem.YomuConnectedChoiceGroup
+import com.itexpert120.yomu.core.designsystem.YomuIconButton
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
 import com.itexpert120.yomu.core.designsystem.YomuTextField
 import com.itexpert120.yomu.core.designsystem.YomuTheme
@@ -63,7 +76,7 @@ internal fun HighlightEditSheet(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    YomuBottomSheet(visible = highlight != null, onDismiss = onDismiss) { dismiss ->
+    YomuBottomSheet(visible = highlight != null, onDismiss = onDismiss, dim = false) { dismiss ->
         if (highlight == null) return@YomuBottomSheet
         HighlightEditSheetContent(highlight, onSelectColor, onSelectStyle, onNoteChange, onCopy, onShare, onDelete, dismiss)
     }
@@ -82,38 +95,35 @@ internal fun HighlightEditSheetContent(
     dismiss: () -> Unit,
 ) {
     val stack = YomuTheme.stack
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(YomuTheme.space.sm),
-    ) {
-        YomuSheetHeader(title = "Highlight", onClose = dismiss)
-        if (highlight.text.isNotBlank()) {
-            Text(
-                text = highlight.text,
-                color = stack.body,
-                style = StackType.BodySmall.copy(fontFamily = rememberReadingSerif()),
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
+    var writing by rememberSaveable(highlight.id) { mutableStateOf(!highlight.note.isNullOrBlank()) }
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Colour on the left, how it is drawn on the right: one line, seen on the page as it changes.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            HighlightColorPalette(selectedArgb = highlight.colorArgb, onSelect = onSelectColor)
+            Row(Modifier.selectableGroup()) {
+                HighlightStyle.entries.forEach { style ->
+                    val on = style == highlight.style
+                    Box(
+                        Modifier.size(width = 40.dp, height = 48.dp).clip(RoundedCornerShape(14.dp))
+                            .background(if (on) stack.raised else Color.Transparent)
+                            .selectable(selected = on, role = Role.RadioButton, onClick = { onSelectStyle(style) })
+                            .semantics { contentDescription = style.label },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(style.icon, contentDescription = null, tint = if (on) stack.ink else stack.muted, modifier = Modifier.size(24.dp)) }
+                }
+            }
         }
-        HighlightColorPalette(
-            selectedArgb = highlight.colorArgb,
-            onSelect = onSelectColor,
-        )
-        YomuConnectedChoiceGroup(
-            options = HighlightStyle.entries,
-            selected = highlight.style,
-            label = { it.label },
-            onSelect = onSelectStyle,
-            icon = { it.icon },
-            iconOnTop = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        HighlightNoteField(highlight, onNoteChange)
-        Column(Modifier.padding(top = YomuTheme.space.xxs)) {
-            HighlightActionRow(StackIcons.ContentCopy, "Copy text", onClick = onCopy)
-            HighlightActionRow(StackIcons.Share, "Share", onClick = onShare)
-            HighlightActionRow(StackIcons.Delete, "Delete highlight", danger = true, onClick = onDelete)
+        if (writing) HighlightNoteField(highlight, onNoteChange)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (writing) {
+                YomuButton(text = "Done", onClick = dismiss, size = YomuButtonSize.Small)
+            } else {
+                YomuButton(text = "Add note", onClick = { writing = true }, size = YomuButtonSize.Small, emphasis = YomuButtonEmphasis.Secondary)
+            }
+            Spacer(Modifier.weight(1f))
+            YomuIconButton(icon = StackIcons.ContentCopy, contentDescription = "Copy text", onClick = onCopy, tint = stack.muted)
+            YomuIconButton(icon = StackIcons.Share, contentDescription = "Share", onClick = onShare, tint = stack.muted)
+            YomuIconButton(icon = StackIcons.Delete, contentDescription = "Delete highlight", onClick = onDelete, tint = stack.danger)
         }
     }
 }
@@ -147,72 +157,21 @@ private fun HighlightNoteField(highlight: ReaderHighlight, onNoteChange: (id: St
     )
 }
 
-/** One of the board's rows under a rule: muted icon, 15 text; Delete in the danger colour. */
+/** A highlight in a list: the passage marked as it is on the page, its note underneath. */
 @Composable
-private fun HighlightActionRow(icon: ImageVector, text: String, danger: Boolean = false, onClick: () -> Unit) {
+internal fun HighlightRow(highlight: ReaderHighlight, onClick: () -> Unit, onDelete: () -> Unit) {
     val stack = YomuTheme.stack
-    Column {
-        ReaderRule()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .yomuPressable(onClick = onClick, pressedScale = 1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Icon(icon, contentDescription = null, tint = if (danger) stack.danger else stack.muted)
-            Text(text = text, color = if (danger) stack.danger else stack.ink, style = StackType.Body)
-        }
+    val mark = Color(highlight.colorArgb).copy(alpha = if (stack.isDark) 0.35f else 0.5f)
+    val passage = remember(highlight, mark) {
+        buildAnnotatedString { withStyle(SpanStyle(background = mark)) { append(highlight.text.ifBlank { "Highlight" }) } }
     }
-}
-
-/**
- * A single highlight row: its tint as a bar, the passage in the reading serif, its note under it
- * (with a note mark), and delete.
- */
-@Composable
-internal fun HighlightRow(
-    highlight: ReaderHighlight,
-    onClick: () -> Unit,
-    onDelete: () -> Unit,
-    divider: Boolean = true,
-) {
-    val serif = rememberReadingSerif()
-    val stamp = remember(highlight.createdAt) { readerTimestamp(highlight.createdAt) }
     ReaderBrowseRow(
-        title = AnnotatedString(highlight.text.ifBlank { "Highlight" }),
-        caption = stamp,
+        title = passage,
         onClick = onClick,
         titleMaxLines = 3,
-        titleStyle = StackType.BodySmall.copy(fontFamily = serif, color = YomuTheme.stack.body),
-        divider = divider,
-        leading = {
-            Box(
-                modifier = Modifier
-                    .size(width = 4.dp, height = 40.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(highlight.colorArgb)),
-            )
-        },
+        titleStyle = StackType.Body.copy(fontFamily = rememberReadingSerif(), fontSize = 16.sp, lineHeight = 24.sp),
         supporting = highlight.note?.takeIf { it.isNotBlank() }?.let { note ->
-            {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(
-                        StackIcons.Notes,
-                        contentDescription = "Note",
-                        tint = YomuTheme.stack.muted,
-                        modifier = Modifier.padding(top = 2.dp).size(16.dp),
-                    )
-                    Text(
-                        text = note,
-                        color = YomuTheme.stack.muted,
-                        style = StackType.BodySmall,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            { Text(note, color = stack.muted, style = StackType.Value, maxLines = 3, overflow = TextOverflow.Ellipsis) }
         },
         trailingIcon = StackIcons.Close,
         trailingDescription = "Delete highlight",

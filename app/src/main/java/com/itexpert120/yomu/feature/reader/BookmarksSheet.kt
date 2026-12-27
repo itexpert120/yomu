@@ -21,7 +21,6 @@ internal fun BookmarkRow(
     bookmark: ReaderBookmark,
     onClick: () -> Unit,
     onDelete: () -> Unit,
-    divider: Boolean = true,
 ) {
     val passage = remember(bookmark.locatorJson) { LocatorFacts.parse(bookmark.locatorJson)?.text }
     val percent = bookmark.progression?.let { "${(it * 100).toInt()}%" }
@@ -40,7 +39,6 @@ internal fun BookmarkRow(
         } else {
             StackType.Body
         },
-        divider = divider,
         leading = {
             Icon(StackIcons.BookmarkFilled, contentDescription = null, tint = stack.muted, modifier = Modifier.size(20.dp))
         },

@@ -58,26 +58,6 @@ internal object ReadingTime {
     }
 }
 
-/** "p. 112", or "pp. 112–113" across a spread; null without a page. */
-internal fun printedPageLabel(pageLabel: String?): String? {
-    val label = pageLabel?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    return if ('–' in label) "pp. $label" else "p. $label"
-}
-
-/**
- * The controls panel's caption, as the boards write it: the time left in the chapter, then the
- * printed pages ("6 min left in chapter · pages 112–113"). Without a time estimate, [fallback]
- * (pages or percent of the chapter left) stands in for it.
- */
-internal fun controlsCaption(timeLeft: String?, pageLabel: String?, fallback: String?): String? {
-    val lead = timeLeft ?: fallback
-    val page = pageLabel?.trim()?.takeIf { it.isNotEmpty() }?.let { if ('–' in it) "pages $it" else "page $it" }
-    return when {
-        lead != null && page != null -> "$lead · $page"
-        else -> lead ?: page
-    }
-}
-
 /**
  * The page-list entry for what the reader typed: the page of that label (any case, so "xii" finds
  * "XII"), else, for a number, the last numbered page at or before it. Null when nothing fits.

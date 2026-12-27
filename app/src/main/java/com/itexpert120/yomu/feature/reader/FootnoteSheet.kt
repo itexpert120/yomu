@@ -21,7 +21,7 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
  */
 @Composable
 internal fun FootnoteSheet(html: String?, onDismiss: () -> Unit) {
-    YomuBottomSheet(visible = html != null, onDismiss = onDismiss) { dismiss ->
+    YomuBottomSheet(visible = html != null, onDismiss = onDismiss, dim = false) { dismiss ->
         if (html == null) return@YomuBottomSheet
         val note = remember(html) {
             splitFootnoteLabel(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim())

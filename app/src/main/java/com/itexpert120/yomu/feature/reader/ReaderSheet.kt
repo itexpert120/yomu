@@ -93,6 +93,8 @@ internal fun ReaderControlsSheet(
         scrollable = false,
         showScrollEdgeShadow = false,
         horizontalContentPadding = 0.dp,
+        // The page isn't dimmed, so every change shows on it as it is made.
+        dim = false,
     ) { dismiss ->
         ReaderControlsSheetContent(
             state = state,
@@ -325,7 +327,7 @@ internal fun CustomThemeSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(YomuTheme.space.sm),
         ) {
-            YomuSheetHeader(title = "Custom theme", onClose = dismiss)
+            YomuSheetHeader(title = "New theme", onClose = dismiss)
             // The page as it will look; the page behind the sheet changes along with it.
             Text(
                 text = "Mole lay stretched on the bank, still panting from the stress of the fierce day…",

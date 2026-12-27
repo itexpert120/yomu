@@ -50,23 +50,6 @@ class ReadingTimeTest {
     }
 
     @Test
-    fun writesPrintedPages() {
-        assertEquals("p. 112", printedPageLabel("112"))
-        assertEquals("pp. 112–113", printedPageLabel("112–113"))
-        assertNull(printedPageLabel(null))
-        assertNull(printedPageLabel(" "))
-    }
-
-    @Test
-    fun captionFollowsTheBoards() {
-        assertEquals("6 min left in chapter · pages 112–113", controlsCaption("6 min left in chapter", "112–113", "3 pages left in chapter"))
-        assertEquals("6 min left in chapter · page 112", controlsCaption("6 min left in chapter", "112", null))
-        assertEquals("6 min left in chapter", controlsCaption("6 min left in chapter", null, "3 pages left in chapter"))
-        assertEquals("3 pages left in chapter · page 12", controlsCaption(null, "12", "3 pages left in chapter"))
-        assertNull(controlsCaption(null, null, null))
-    }
-
-    @Test
     fun findsAPageByItsLabelOrTheNearestBefore() {
         val pages = listOf("iii", "iv", "1", "2", "5", "6").map { ReaderPageTarget(it, "at-$it") }
         assertEquals("at-iv", findPrintedPage(pages, "IV")?.locatorJson)

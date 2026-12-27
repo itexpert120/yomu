@@ -93,12 +93,16 @@ class ReaderChromeTest {
     }
 
     @Test
+    fun markingThePagePutsTheControlsAway() {
+        assertEquals(closed, reduceChrome(menuUp, ReaderAction.ToggleBookmark))
+    }
+
+    @Test
     fun bookActionsLeaveTheChromeAlone() {
         val state = ReaderChromeState(controlsVisible = true, browseTab = BrowseTab.Bookmarks)
         listOf(
             ReaderAction.Back,
             ReaderAction.RetryOpen,
-            ReaderAction.ToggleBookmark,
             ReaderAction.UpdateSettings(ReaderSettings()),
             ReaderAction.ApplyCustomTheme(CustomReaderTheme("id", "name", 0L, 0L)),
             ReaderAction.DeleteBookmark("b"),

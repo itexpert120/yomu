@@ -1,11 +1,11 @@
 package com.itexpert120.yomu.feature.reader
 
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -47,15 +48,14 @@ import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetBottomInset
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
-import com.itexpert120.yomu.core.designsystem.YomuIconButton
 import com.itexpert120.yomu.core.designsystem.YomuNotice
 import com.itexpert120.yomu.core.designsystem.YomuNoticeTone
+import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
 import com.itexpert120.yomu.core.designsystem.yomuSheetHeight
 import com.itexpert120.yomu.core.reader.ReaderSearchResult
-import com.itexpert120.yomu.core.web.openWebSearchSheet
 
 /**
  * Search in the book, on a tall sheet that opens at the same height whatever it holds and stays
@@ -72,6 +72,8 @@ internal fun ReaderSearchSheet(
     searchInProgress: Boolean,
     searchError: String?,
     searchPerformed: Boolean,
+    recent: List<String> = emptyList(),
+    onSearchRecent: (String) -> Unit = {},
     onSearchQueryChange: (String) -> Unit,
     onSubmitSearch: () -> Unit,
     onJumpToSearchResult: (String) -> Unit,
@@ -90,6 +92,8 @@ internal fun ReaderSearchSheet(
             searchInProgress = searchInProgress,
             searchError = searchError,
             searchPerformed = searchPerformed,
+            recent = recent,
+            onSearchRecent = onSearchRecent,
             onSearchQueryChange = onSearchQueryChange,
             onSubmitSearch = onSubmitSearch,
             onJumpToSearchResult = onJumpToSearchResult,
@@ -106,13 +110,14 @@ internal fun ReaderSearchSheetContent(
     searchInProgress: Boolean,
     searchError: String?,
     searchPerformed: Boolean,
+    recent: List<String> = emptyList(),
+    onSearchRecent: (String) -> Unit = {},
     onSearchQueryChange: (String) -> Unit,
     onSubmitSearch: () -> Unit,
     onJumpToSearchResult: (String) -> Unit,
     dismiss: () -> Unit,
 ) {
     val stack = YomuTheme.stack
-    val activity = LocalActivity.current
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     // Opening search means the user wants to type: focus the field (unless results are already
@@ -123,26 +128,22 @@ internal fun ReaderSearchSheetContent(
             .fillMaxWidth()
             .yomuSheetHeight(fraction = 0.82f, fill = true),
     ) {
-        Row(
+        YomuSheetHeader(title = "Search", onClose = dismiss, modifier = Modifier.padding(horizontal = YomuTheme.space.lg))
+        ReaderFilterField(
+            query = searchQuery,
+            onQueryChange = onSearchQueryChange,
+            placeholder = "Search this book",
+            onSearch = {
+                onSubmitSearch()
+                // Drop the keyboard so the results list has the room.
+                focusManager.clearFocus()
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = YomuTheme.space.lg, end = YomuTheme.space.lg - 12.dp, top = YomuTheme.space.xxs, bottom = YomuTheme.space.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.xxs),
-        ) {
-            ReaderFilterField(
-                query = searchQuery,
-                onQueryChange = onSearchQueryChange,
-                placeholder = "Search in book",
-                onSearch = {
-                    onSubmitSearch()
-                    // Drop the keyboard so the results list has the room.
-                    focusManager.clearFocus()
-                },
-                modifier = Modifier.weight(1f).focusRequester(focusRequester),
-            )
-            YomuIconButton(icon = StackIcons.Close, contentDescription = "Close search", onClick = dismiss, tint = stack.muted)
-        }
+                .padding(horizontal = YomuTheme.space.lg)
+                .padding(top = 6.dp, bottom = YomuTheme.space.xs)
+                .focusRequester(focusRequester),
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -160,72 +161,71 @@ internal fun ReaderSearchSheetContent(
                 )
 
                 searchPerformed && searchResults.isEmpty() -> Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = YomuTheme.space.xl, vertical = YomuTheme.space.xl),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 40.dp).padding(top = 72.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(StackIcons.SearchOff, contentDescription = null, tint = stack.faint, modifier = Modifier.size(48.dp))
                     Text(
-                        text = "No matches for “${searchQuery.trim()}”",
+                        text = "No match for “${searchQuery.trim()}”",
                         color = stack.ink,
-                        style = StackType.Heading.copy(fontSize = 20.sp, lineHeight = 26.sp),
+                        style = StackType.Section,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = YomuTheme.space.md).semantics { heading() },
+                        modifier = Modifier.semantics { heading() },
                     )
                     Text(
-                        text = "Check the spelling, or try a shorter word or phrase.",
+                        text = "Check the spelling or try fewer words.",
                         color = stack.muted,
                         style = StackType.Body,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = YomuTheme.space.xs),
+                        modifier = Modifier.padding(top = 8.dp),
                     )
-                    if (activity != null && searchQuery.isNotBlank()) {
-                        ReaderPillButton(
-                            text = "Search the web",
-                            onClick = { activity.openWebSearchSheet(searchQuery.trim()) },
-                            style = ReaderPillStyle.Secondary,
-                            icon = StackIcons.TravelExplore,
-                            modifier = Modifier.padding(top = 22.dp),
+                }
+
+                searchResults.isNotEmpty() -> SearchResults(searchResults, onJumpToSearchResult)
+
+                else -> Column(Modifier.fillMaxWidth()) {
+                    if (recent.isNotEmpty()) ReaderListHeading("Recent")
+                    recent.forEach { term ->
+                        ReaderBrowseRow(
+                            title = AnnotatedString(term),
+                            onClick = {
+                                focusManager.clearFocus()
+                                onSearchRecent(term)
+                            },
+                            titleMaxLines = 1,
+                            leading = { Icon(StackIcons.History, contentDescription = null, tint = stack.muted, modifier = Modifier.size(22.dp)) },
                         )
                     }
                 }
-
-                searchResults.isNotEmpty() -> {
-                    ReaderSectionLabel(
-                        text = if (searchResults.size >= 150) {
-                            "First ${searchResults.size} matches"
-                        } else {
-                            "${searchResults.size} ${if (searchResults.size == 1) "match" else "matches"}"
-                        },
-                        modifier = Modifier.padding(start = YomuTheme.space.lg, end = YomuTheme.space.lg, top = 4.dp, bottom = 4.dp),
-                    )
-                    val listState = rememberLazyListState()
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .yomuScrollEdgeRule(top = listState.canScrollBackward),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LocalYomuSheetBottomInset.current),
-                    ) {
-                        itemsIndexed(searchResults) { index, result ->
-                            SearchResultRow(
-                                result = result,
-                                divider = index != searchResults.lastIndex,
-                                onClick = { onJumpToSearchResult(result.locatorJson) },
-                            )
-                        }
-                    }
-                }
-
-                else -> Text(
-                    text = "Every chapter is searched. Press search on the keyboard to start.",
-                    color = stack.muted,
-                    style = StackType.BodySmall,
-                    modifier = Modifier.padding(horizontal = YomuTheme.space.lg, vertical = YomuTheme.space.xs),
-                )
             }
+        }
+    }
+}
+
+/** The matches in their sentences, under the chapters they are in. */
+@Composable
+private fun SearchResults(results: List<ReaderSearchResult>, onJump: (String) -> Unit) {
+    val listState = rememberLazyListState()
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().yomuScrollEdgeRule(top = listState.canScrollBackward),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LocalYomuSheetBottomInset.current),
+    ) {
+        item {
+            Text(
+                text = when {
+                    results.size >= 150 -> "First ${results.size} matches"
+                    results.size == 1 -> "1 match"
+                    else -> "${results.size} matches"
+                },
+                color = YomuTheme.stack.muted,
+                style = StackType.Value,
+                modifier = Modifier.padding(horizontal = YomuTheme.space.lg, vertical = 4.dp),
+            )
+        }
+        itemsIndexed(results) { index, result ->
+            val chapter = result.chapterTitle?.takeIf { it.isNotBlank() }
+            if (chapter != null && chapter != results.getOrNull(index - 1)?.chapterTitle) ReaderListHeading(chapter)
+            SearchResultRow(result = result, onClick = { onJump(result.locatorJson) })
         }
     }
 }
@@ -286,12 +286,11 @@ internal fun ReaderFilterField(
     }
 }
 
-/** A single in-book match: its chapter over the passage, the match marked like a highlight. */
+/** A single in-book match in its sentence, marked like a highlight. */
 @Composable
 internal fun SearchResultRow(
     result: ReaderSearchResult,
     onClick: () -> Unit,
-    divider: Boolean = true,
 ) {
     val mark = YomuTheme.reading.highlightYellow.copy(alpha = 0.55f)
     val ink = YomuTheme.stack.ink
@@ -311,10 +310,8 @@ internal fun SearchResultRow(
     }
     ReaderBrowseRow(
         title = context,
-        caption = result.chapterTitle?.takeIf { it.isNotBlank() },
         onClick = onClick,
-        divider = divider,
         titleMaxLines = 3,
-        titleStyle = StackType.Body.copy(fontFamily = rememberReadingSerif(), lineHeight = 22.sp, color = YomuTheme.stack.body),
+        titleStyle = StackType.Body.copy(fontFamily = rememberReadingSerif(), fontSize = 16.sp, lineHeight = 24.sp),
     )
 }

@@ -175,6 +175,7 @@ internal class FoliatePageCurl(
 
     /** Snapshots the page on screen (the overlay is its own surface, never in it). */
     private fun capture() {
+        val stale = rejected
         if (capturing) {
             captureAgain = true
             return
@@ -196,6 +197,17 @@ internal class FoliatePageCurl(
                     return@request finishCapture(null)
                 }
                 val print = fingerprint(target)
+                // Still the page the turn is leaving: not worth a full-screen upload.
+                if (stale != null && samePrint(print, stale)) {
+                    capturing = false
+                    if (captureAgain) {
+                        captureAgain = false
+                        capture()
+                    } else {
+                        finishCapture(null)
+                    }
+                    return@request
+                }
                 surface.upload(target) { hw ->
                     capturing = false
                     if (hw != null) {
@@ -226,6 +238,9 @@ internal class FoliatePageCurl(
     // A coarse sample of each snapshot's pixels, to tell whether two snapshots show the same page.
     private val prints = java.util.WeakHashMap<Bitmap, IntArray>()
 
+    // A page a snapshot is of no use for: the one the running turn is leaving.
+    private var rejected: IntArray? = null
+
     private fun fingerprint(bitmap: Bitmap): IntArray {
         val out = IntArray(PRINT_COLUMNS * PRINT_ROWS)
         val w = bitmap.width
@@ -242,8 +257,10 @@ internal class FoliatePageCurl(
 
     /** Whether [a] and [b] show the same page (a clock ticking in the footer aside). */
     private fun samePage(a: Bitmap, b: Bitmap): Boolean {
-        val pa = prints[a] ?: return false
-        val pb = prints[b] ?: return false
+        return samePrint(prints[a] ?: return false, prints[b] ?: return false)
+    }
+
+    private fun samePrint(pa: IntArray, pb: IntArray): Boolean {
         if (pa.size != pb.size) return false
         var differing = 0
         for (i in pa.indices) if (pa[i] != pb[i]) differing++
@@ -260,6 +277,27 @@ internal class FoliatePageCurl(
         current = shot
         currentAt = if (shot != null) SystemClock.uptimeMillis() else 0L
         if (old != null && old !== shot && turn?.uses(old) != true) surface.releaseAfterDrawing(listOf(old))
+    }
+
+    /**
+     * Runs [block] on the first frame that shows the page as it is now. If the WebView never says
+     * so (it's being torn down, or its renderer hangs), after [VISUAL_UPDATE_LIMIT_MS] regardless.
+     */
+    private fun afterVisualUpdate(block: () -> Unit) {
+        var done = false
+        fun once() {
+            if (done) return
+            done = true
+            webView.postOnAnimation(block)
+        }
+        webView.postVisualStateCallback(
+            0L,
+            object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) = once()
+            },
+        )
+        webView.invalidate()
+        main.postDelayed(::once, VISUAL_UPDATE_LIMIT_MS)
     }
 
     private inner class Turn(
@@ -356,7 +394,22 @@ internal class FoliatePageCurl(
                 jumpWaiters[id] = { moved -> onJumped(moved) }
                 jump(dir, id)
             }
-            if (byTap) whenJumped { moved -> if (moved) settle(true, 0f, 0f) else finish(committed = false) }
+            if (byTap) {
+                whenJumped { moved ->
+                    if (!moved) return@whenJumped finish(committed = false)
+                    // The page is usually a frame or two away: worth the wait, so it is there under
+                    // the leaf from the start.
+                    var started = false
+                    val go = {
+                        if (!started && !finished && turn === this) {
+                            started = true
+                            settle(true, 0f, 0f)
+                        }
+                    }
+                    onTarget += go
+                    main.postDelayed(go, TAP_PATIENCE_MS)
+                }
+            }
         }
 
         /** When the jump was reported done. */
@@ -378,30 +431,83 @@ internal class FoliatePageCurl(
             if (done != null) block(done) else onJump += block
         }
 
-        fun captureTarget(since: Long = SystemClock.uptimeMillis()) {
-            // The page reports `jumped` once the new page has painted; one more frame for it to be
-            // on screen.
+        /**
+         * Snapshots the page the turn goes to once the window really shows it. The page has moved by
+         * now, but a slow device can take seconds to put that on screen; the WebView says when its
+         * next frame holds it ([afterVisualUpdate]). Until then the curl shows blank paper.
+         */
+        fun captureTarget(since: Long = SystemClock.uptimeMillis()) = afterVisualUpdate {
+            if (turn === this && !returning) snapshotTarget(since)
+        }
+
+        private fun snapshotTarget(since: Long) {
             webView.postOnAnimation {
                 if (turn !== this || returning) return@postOnAnimation
+                // Two pages can look alike (blank ones): past the limit it is taken as it is.
+                val patient = SystemClock.uptimeMillis() - since < STALE_TARGET_MS
+                rejected = if (patient) prints[this.shot] else null
                 withSnapshot(freshFor = 0L) { shot ->
-                    if (turn !== this || returning || shot == null) return@withSnapshot
-                    // The WebView puts a page on screen some frames after the page has drawn it, more
-                    // when it brings a large picture: a snapshot taken before that is still the page
-                    // the turn left, and the curl ended on it before the live page showed. The page
-                    // moved, so until the window shows something else, look again.
-                    if (samePage(shot, this.shot) && SystemClock.uptimeMillis() - since < STALE_TARGET_MS) {
-                        captureTarget(since)
+                    rejected = null
+                    if (turn !== this || returning) return@withSnapshot
+                    if (shot == null) {
+                        if (patient) snapshotTarget(since) else targetArrived()
                         return@withSnapshot
                     }
                     val replaced = target
                     target = shot
                     redraw()
+                    targetArrived()
                     // A retake (the section settled later) frees the one it replaces.
                     if (replaced != null && replaced !== shot && replaced !== this.shot && replaced !== current) {
                         surface.releaseAfterDrawing(listOf(replaced))
                     }
                 }
             }
+        }
+
+        // When the page the turn goes to arrived (0: not here yet). It is simply there, unless blank
+        // paper has been on show in its place for a noticeable time (since [blankSince]): only then
+        // does it fade in, so a slow device doesn't pop from one to the other.
+        @Volatile
+        private var targetSince = 0L
+
+        @Volatile
+        private var blankSince = 0L
+
+        @Volatile
+        private var fades = false
+        private val onTarget = ArrayList<() -> Unit>()
+
+        private fun targetMix(): Float {
+            if (targetSince == 0L || target == null) return 0f
+            if (!fades) return 1f
+            return smoothstep((SystemClock.uptimeMillis() - targetSince) / TARGET_FADE_MS)
+        }
+
+        private fun targetArrived() {
+            if (targetSince != 0L) return
+            fades = blankSince != 0L && SystemClock.uptimeMillis() - blankSince > UNNOTICED_MS
+            targetSince = SystemClock.uptimeMillis()
+            fadeTarget()
+        }
+
+        /** Redraws until the page has faded in (a settling turn redraws by itself), then lets go on. */
+        private fun fadeTarget() {
+            if (turn !== this) return
+            if (targetMix() < 1f && target != null) {
+                if (!animating) redraw()
+                webView.postOnAnimation(::fadeTarget)
+                return
+            }
+            if (!animating) redraw()
+            val waiting = onTarget.toList()
+            onTarget.clear()
+            waiting.forEach { it() }
+        }
+
+        /** Runs [block] once the page the turn goes to is fully shown. */
+        private fun whenTargetShown(block: () -> Unit) {
+            if (targetSince != 0L && (target == null || targetMix() >= 1f)) block() else onTarget += block
         }
 
         /** The finger is at ([x], [y]), view coordinates. */
@@ -472,7 +578,7 @@ internal class FoliatePageCurl(
          */
         fun completeNow(): Boolean {
             // Only a turn already let go toward the page it jumped to.
-            if (!(animating || finished) || !commit || jumped != true) return false
+            if (!(animating || finished) || !commit || jumped != true || target == null) return false
             animating = false
             finished = true
             turn = null
@@ -543,7 +649,10 @@ internal class FoliatePageCurl(
             if (finished) return
             finished = true
             whenJumped { moved ->
-                if (!moved || committed) return@whenJumped reveal(committed && moved)
+                if (!moved) return@whenJumped reveal(false)
+                // The leaf is over: the overlay stays (blank, then the page fading in) until the live
+                // page under it is that page.
+                if (committed) return@whenJumped whenTargetShown { if (turn === this) reveal(true) }
                 // Back where the turn began: undo the jump under the overlay first.
                 returning = true
                 val id = nextJumpId++
@@ -559,8 +668,8 @@ internal class FoliatePageCurl(
          */
         private fun revealWhenBack(since: Long) {
             if (!webView.isAttachedToWindow) return reveal(false)
-            webView.postOnAnimation {
-                if (turn !== this) return@postOnAnimation
+            afterVisualUpdate {
+                if (turn !== this) return@afterVisualUpdate
                 withSnapshot(freshFor = 0L) { now ->
                     if (turn !== this) return@withSnapshot
                     if (now != null && !samePage(now, shot) && SystemClock.uptimeMillis() - since < STALE_TARGET_MS) {
@@ -599,11 +708,12 @@ internal class FoliatePageCurl(
 
         private fun frame(): CurlFrame {
             val shape = CurlShape(hinge, leafWidth, height, grip.cornerX, grip.cornerY, px, py, looseness)
-            val underLive = jumped == true
+            if (targetSince == 0L && blankSince == 0L && (if (fromTurned) shape.progress < 1f - SEEN_SHARE else shape.progress > SEEN_SHARE)) blankSince = SystemClock.uptimeMillis()
+            val mix = targetMix()
             return when {
-                single && !fromTurned -> CurlFrame(width, height, shape, mirror, front = shot, frontLive = false, back = null, backIsNextPage = false, still = null, stillEverywhere = false, underLive = underLive, under = target, paper = paper, dark = dark)
-                single -> CurlFrame(width, height, shape, mirror, front = target, frontLive = true, back = null, backIsNextPage = false, still = shot, stillEverywhere = true, underLive = true, under = null, paper = paper, dark = dark)
-                else -> CurlFrame(width, height, shape, mirror, front = shot, frontLive = false, back = target, backIsNextPage = true, still = shot, stillEverywhere = false, underLive = underLive, under = target, paper = paper, dark = dark)
+                single && !fromTurned -> CurlFrame(width, height, shape, mirror, front = shot, frontIsTarget = false, back = null, backIsNextPage = false, still = null, stillEverywhere = false, under = target, targetMix = mix, paper = paper, dark = dark)
+                single -> CurlFrame(width, height, shape, mirror, front = target, frontIsTarget = true, back = null, backIsNextPage = false, still = shot, stillEverywhere = true, under = null, targetMix = mix, paper = paper, dark = dark)
+                else -> CurlFrame(width, height, shape, mirror, front = shot, frontIsTarget = false, back = target, backIsNextPage = true, still = shot, stillEverywhere = false, under = target, targetMix = mix, paper = paper, dark = dark)
             }
         }
     }
@@ -783,7 +893,20 @@ internal class FoliatePageCurl(
         const val TAP_SNAPSHOT_MAX_AGE_MS = 1_500L
 
         /** How long the page it went to may still look like the page a turn left before it's taken as is. */
-        const val STALE_TARGET_MS = 600L
+        const val STALE_TARGET_MS = 2_500L
+        const val VISUAL_UPDATE_LIMIT_MS = 4_000L
+
+        /** How long the page a turn goes to takes to fade in over blank paper. */
+        const val TARGET_FADE_MS = 180f
+
+        /** Blank paper shown no longer than this is not noticed: the page just appears. */
+        const val UNNOTICED_MS = 120L
+
+        /** How far a leaf lifts before what is under it can be seen, as a share of its turn. */
+        const val SEEN_SHARE = 0.03f
+
+        /** How long a tapped turn waits for the page it goes to before it starts without it. */
+        const val TAP_PATIENCE_MS = 120L
 
         // The snapshot fingerprint's grid.
         const val PRINT_COLUMNS = 40

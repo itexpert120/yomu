@@ -144,7 +144,7 @@ data class ReadingExperienceState(
     // Estimated minutes of reading left in the chapter and in the book; null while unknown.
     val minutesLeftInChapter: Int? = null,
     val minutesLeftInBook: Int? = null,
-    // "Back to p. 112": the way back after a jump, while it's on offer.
+    // "Back to page 112": the way back after a jump, while it's on offer.
     val jumpBack: String? = null,
     // A picture opened from the page, and what became of saving it.
     val viewedImage: ReaderImage? = null,

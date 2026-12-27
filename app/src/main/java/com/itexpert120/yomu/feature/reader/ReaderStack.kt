@@ -95,19 +95,15 @@ internal data class ReaderChromeColors(
 )
 
 internal fun ReaderSettings.chromeColors(): ReaderChromeColors {
-    val page = Color(backgroundArgb)
-    val ink = Color(textArgb)
-    val light = isLightBackground
+    val colors = pageColors()
     return ReaderChromeColors(
-        page = page,
-        // Dark pages (Night, Black) need clear steps: the panel visibly above the page, and the
-        // rule and slider track readable on it — a near-black panel and track vanished on Black.
-        panel = if (light) page else lerp(page, ink, 0.12f),
-        ink = ink,
-        muted = Color(colorPalette.secondaryTextArgb),
-        rule = if (light) Color(colorPalette.borderArgb) else lerp(page, ink, 0.18f),
-        track = lerp(page, ink, if (light) 0.13f else 0.3f),
-        isLight = light,
+        page = colors.desk,
+        panel = colors.sheet,
+        ink = colors.ink,
+        muted = colors.muted,
+        rule = colors.rule,
+        track = colors.track,
+        isLight = !colors.isDark,
     )
 }
 

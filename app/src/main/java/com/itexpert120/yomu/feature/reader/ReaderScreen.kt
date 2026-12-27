@@ -13,6 +13,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -72,11 +73,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.itexpert120.yomu.core.designsystem.StackType
+import com.itexpert120.yomu.core.designsystem.YomuButton
+import com.itexpert120.yomu.core.designsystem.YomuButtonEmphasis
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
-import com.itexpert120.yomu.core.designsystem.yomuChromeEnter
-import com.itexpert120.yomu.core.designsystem.yomuChromeExit
 import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.reader.ReaderNavigator
@@ -99,8 +100,8 @@ fun ReaderScreen(
     // play its exit instead of being cut when another branch takes over.
     val settingsError = state.experience.settingsError
     val annotationError = state.experience.annotationError.takeIf { settingsError == null }
-    SaveFailureNotice(settingsError) { onAction(ReaderAction.RetrySettings) }
-    SaveFailureNotice(annotationError) { onAction(ReaderAction.RetryAnnotations) }
+    SaveFailureNotice(settingsError?.let { "Settings not saved" }) { onAction(ReaderAction.RetrySettings) }
+    SaveFailureNotice(annotationError?.let { "Highlight not saved" }) { onAction(ReaderAction.RetryAnnotations) }
     val undo = state.experience.undo.takeIf { settingsError == null && annotationError == null }
     AnnotationUndoNotice(
         undo = undo,
@@ -112,11 +113,21 @@ fun ReaderScreen(
         notice = transferNotice,
         onTimeout = { onAction(ReaderAction.Annotations(AnnotationTransferAction.DismissNotice(it))) },
     )
+    val quiet = settingsError == null && annotationError == null && undo == null && transferNotice == null
+    val jumpBack = state.experience.jumpBack.takeIf { quiet }
+    ReaderJumpBackNotice(
+        label = jumpBack,
+        onClick = { onAction(ReaderAction.JumpBack) },
+        onDismiss = { onAction(ReaderAction.DismissJumpBack) },
+    )
+    val syncOffer = state.experience.syncOffer.takeIf { quiet && jumpBack == null }
     SyncOfferNotice(
-        offer = state.experience.syncOffer.takeIf { settingsError == null && annotationError == null && undo == null && transferNotice == null },
+        offer = syncOffer,
         onJump = { onAction(ReaderAction.AcceptSyncOffer) },
         onDismiss = { onAction(ReaderAction.DismissSyncOffer) },
     )
+    // A notice takes the page number's place in the bottom margin.
+    val noticeShown = !quiet || jumpBack != null || syncOffer != null
     val view = LocalView.current
     val reading = state.experience
     val readyMarker = (reading.renderState as? ReaderRenderState.Ready)?.takeUnless { reading.loading }
@@ -257,32 +268,19 @@ fun ReaderScreen(
         }
     }
 
-    val density = LocalDensity.current
-    var topBarPx by remember { mutableIntStateOf(0) }
-    val fullTop = with(density) { topBarPx.toDp() }
-    val pagedSafeTop = WindowInsets.displayCutout
-        .union(WindowInsets.statusBarsIgnoringVisibility)
-        .asPaddingValues()
-        .calculateTopPadding()
-    val pagedSafeBottom = WindowInsets.navigationBarsIgnoringVisibility
-        .asPaddingValues()
-        .calculateBottomPadding()
+    val margins = rememberReaderMargins()
     // The page is always full-bleed (edge to edge, under the status-bar area); the controls float over
     // it, appearing and disappearing on a centre tap without reflowing the text.
-    // A chapter transition keeps the chrome as it was; only the initial open forces it visible.
-    // Treating transitions as "not ready" flashed the immersive top bar every chapter.
-    val chromeForcedByLoad = reading.renderState is ReaderRenderState.Opening
     val readerSurfacesAvailable = reading.renderState !is ReaderRenderState.Opening
-    val chromeShown = chromeForcedByLoad || state.chrome.controlsVisible
+    val chromeShown = state.chrome.controlsVisible
     // Tabletop (a half-opened horizontal fold): the page and its bars live above the hinge and the
     // controls panel stays up on the half lying flat. 0.dp everywhere else.
     val belowHinge = rememberTabletopBelowHinge()
     val tabletop = belowHinge > 0.dp
     val paged = reading.settings.layout == ReaderLayout.Paged
-    val topInset = if (paged) pagedSafeTop else 0.dp
+    val topInset = if (paged) margins.textTop else 0.dp
     val bottomInset by animateDpAsState(
-        // Above a hinge there is no navigation bar to keep clear of.
-        targetValue = if (paged && !tabletop) pagedSafeBottom else 0.dp,
+        targetValue = if (paged) margins.textBottom else 0.dp,
         animationSpec = if (yomuAnimationsEnabled()) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
         label = "readerBottomInset",
     )
@@ -327,7 +325,7 @@ fun ReaderScreen(
     // Session creation changes which layer owns the opening scrim. Keep the indicator as movable
     // content so Compose transfers its animation state instead of disposing and restarting it.
     val openingContent = remember {
-        movableContentOf<Modifier, ReaderChromeColors> { modifier, colors -> ReaderOpening(colors, modifier) }
+        movableContentOf<Modifier, String> { modifier, title -> ReaderOpening(title, modifier) }
     }
 
     Box(
@@ -339,7 +337,6 @@ fun ReaderScreen(
     ) {
         when {
             reading.failed -> ReaderFailure(
-                colors = chromeColors,
                 onBack = { onAction(ReaderAction.Back) },
                 onRetry = { onAction(ReaderAction.RetryOpen) },
             )
@@ -375,7 +372,7 @@ fun ReaderScreen(
                             .fillMaxSize()
                             .background(background),
                     ) {
-                        openingContent(Modifier.align(Alignment.Center), chromeColors)
+                        openingContent(Modifier.align(Alignment.Center), reading.title)
                     }
                 }
 
@@ -391,25 +388,44 @@ fun ReaderScreen(
                     )
                 }
 
-                // Top bar: chevron · chapter title · bookmark. Hidden with
-                // the rest of the chrome in immersive mode; always shown otherwise.
+                // The margins' words, and the discs after a tap. A scrolling page has no margins: there
+                // they only come with the controls.
+                val controls = state.chrome.controlsVisible
                 AnimatedVisibility(
-                    visible = chromeShown,
-                    enter = yomuChromeEnter(fromBottom = false),
-                    exit = yomuChromeExit(toBottom = false),
-                    modifier = Modifier.align(Alignment.TopCenter),
+                    visible = !reading.loading && (paged || controls),
+                    enter = fadeIn(effectsSpec),
+                    exit = fadeOut(fastEffectsSpec),
+                    modifier = Modifier.matchParentSize(),
                 ) {
-                    ReaderTopBar(
-                        // Keep the last known chapter title visible while the next resource is
-                        // covered and styled; blanking it here exposes the generic "Reading" label.
-                        chapter = reading.chapterTitle ?: "Reading",
-                        bookTitle = reading.title,
-                        colors = chromeColors,
-                        floating = true,
-                        isBookmarked = reading.currentPageBookmarked,
-                        onBack = { onAction(ReaderAction.Back) },
-                        onToggleBookmark = { onAction(ReaderAction.ToggleBookmark) },
-                        onContentHeight = { topBarPx = it },
+                    Box(Modifier.fillMaxSize()) {
+                        ReaderMarginText(
+                            top = if (state.chrome.menuOpen) {
+                                ReadingTime.chapterLabel(reading.minutesLeftInChapter)
+                                    ?: chapterRemainingLabel(reading.settings.layout, reading.chapterPagesLeft, reading.chapterProgression)
+                            } else {
+                                reading.chapterTitle ?: reading.title
+                            },
+                            bottom = marginPageLabel(
+                                pageLabel = reading.pageLabel,
+                                lastPage = reading.pageList.lastOrNull()?.label,
+                                progressPercent = reading.progressPercent,
+                                tapped = controls,
+                            ).takeUnless { noticeShown || state.chrome.menuOpen },
+                            margins = margins,
+                            washed = !paged,
+                            below = belowHinge,
+                        )
+                        ReaderBookmarkMark(reading.currentPageBookmarked, margins)
+                    }
+                }
+
+                // A slow open can still be left.
+                if (!readerSurfacesAvailable) {
+                    ReaderDisc(
+                        StackIcons.Close,
+                        "Close book",
+                        onClick = { onAction(ReaderAction.Back) },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = (margins.titleTop - 16.dp).coerceAtLeast(0.dp)),
                     )
                 }
 
@@ -431,52 +447,32 @@ fun ReaderScreen(
                             },
                     )
 
-                    // The menu's controls panel, toggled by a centre tap. It carries the chapter
-                    // remaining and book progress itself.
-                    // In tabletop it stays up on the flat half, below the hinge.
-                    val controlsPanel: @Composable BoxScope.(Boolean) -> Unit = { panelVisible ->
-                        ReaderControlsPanel(
-                            visible = panelVisible,
-                            colors = chromeColors,
-                            // "6 min left in chapter · pages 112–113", as the boards have it;
-                            // pages or percent of the chapter left until there's an estimate.
-                            remainingLabel = controlsCaption(
-                                timeLeft = ReadingTime.chapterLabel(reading.minutesLeftInChapter),
-                                pageLabel = reading.pageLabel,
-                                fallback = chapterRemainingLabel(
-                                    reading.settings.layout,
-                                    reading.chapterPagesLeft,
-                                    reading.chapterProgression,
-                                ),
-                            ),
-                            progressPercent = reading.progressPercent,
-                            chapterProgression = reading.chapterProgression,
-                            onSeekChapter = { onAction(ReaderAction.SeekInChapter(it)) },
-                            onContents = { onAction(ReaderAction.OpenBrowse) },
-                            onSearch = { onAction(ReaderAction.OpenSearch) },
-                            onMarks = {
-                                onAction(ReaderAction.OpenBrowse)
-                                onAction(ReaderAction.SelectBrowseTab(BrowseTab.Bookmarks))
-                            },
-                            onDisplay = { onAction(ReaderAction.OpenDisplay) },
-                        )
-                    }
+                    val menuActions = ReaderMenuActions(
+                        onContents = { onAction(ReaderAction.OpenBrowse) },
+                        onSearch = { onAction(ReaderAction.OpenSearch) },
+                        onDisplay = { onAction(ReaderAction.OpenDisplay) },
+                        onToggleBookmark = { onAction(ReaderAction.ToggleBookmark) },
+                    )
+                    // Half folded, the menu stays up on the half lying flat.
                     if (tabletop) {
-                        ReaderBelowHinge(belowHinge) { controlsPanel(true) }
-                    } else {
-                        controlsPanel(state.chrome.controlsVisible)
+                        ReaderBelowHinge(belowHinge) {
+                            ReaderMenuCard(
+                                progressPercent = reading.progressPercent,
+                                bookmarked = reading.currentPageBookmarked,
+                                actions = menuActions,
+                                modifier = Modifier.align(Alignment.Center),
+                            )
+                        }
                     }
-
-                    // "Back to p. 112" after a jump: under the top bar while it shows, else just
-                    // below the status area.
-                    ReaderJumpBackChip(
-                        label = reading.jumpBack,
-                        colors = chromeColors,
-                        onClick = { onAction(ReaderAction.JumpBack) },
-                        onDismiss = { onAction(ReaderAction.DismissJumpBack) },
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = (if (chromeShown) fullTop else pagedSafeTop) + 12.dp, start = 24.dp, end = 24.dp),
+                    ReaderControls(
+                        visible = chromeShown,
+                        menuOpen = state.chrome.menuOpen,
+                        margins = margins,
+                        progressPercent = reading.progressPercent,
+                        bookmarked = reading.currentPageBookmarked,
+                        onClose = { onAction(ReaderAction.Back) },
+                        onOpenMenu = { onAction(ReaderAction.OpenMenu) },
+                        actions = menuActions,
                     )
 
                     ReaderControlsSheetWithDimPreview(
@@ -516,6 +512,10 @@ fun ReaderScreen(
 
                     ReaderBrowseSheet(
                         tab = state.chrome.browseTab,
+                        minutesLeft = reading.minutesLeftInChapter,
+                        pageLabel = reading.pageLabel,
+                        chapterTitle = reading.chapterTitle,
+                        onSeekChapter = { onAction(ReaderAction.SeekInChapter(it)) },
                         currentPercent = reading.progressPercent,
                         chapterProgress = reading.chapterProgression,
                         chapterReads = state.chapterReads,
@@ -544,6 +544,8 @@ fun ReaderScreen(
                         searchInProgress = reading.searchInProgress,
                         searchError = reading.searchError,
                         searchPerformed = reading.searchPerformed,
+                        recent = state.recentSearches,
+                        onSearchRecent = { onAction(ReaderAction.SearchInBook(it)) },
                         onSearchQueryChange = { onAction(ReaderAction.ChangeSearchQuery(it)) },
                         onSubmitSearch = { onAction(ReaderAction.SubmitSearch) },
                         onJumpToSearchResult = { onAction(ReaderAction.JumpToSearchResult(it)) },
@@ -579,7 +581,7 @@ fun ReaderScreen(
                 }
             }
 
-            else -> openingContent(Modifier.align(Alignment.Center), chromeColors)
+            else -> openingContent(Modifier.align(Alignment.Center), reading.title)
         }
     }
 }
@@ -635,74 +637,46 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-/** The opening state: Stack's 2dp line over "Opening…", in the reading theme's own ink. */
+/** Only shows if the first page takes longer than a moment: the book's name, and that it is coming. */
 @Composable
-private fun ReaderOpening(colors: ReaderChromeColors, modifier: Modifier = Modifier) {
+private fun ReaderOpening(title: String, modifier: Modifier = Modifier) {
+    val stack = YomuTheme.stack
     Column(
-        modifier = modifier.semantics(mergeDescendants = true) {},
+        modifier = modifier.padding(horizontal = 48.dp).semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ReaderLoadingLine(color = colors.ink, track = colors.track, modifier = Modifier.width(120.dp))
-        Text(text = "Opening…", color = colors.muted, style = StackType.Label.copy(fontWeight = FontWeight.Normal))
+        if (title.isNotBlank()) {
+            Text(text = title, color = stack.ink, style = StackType.Section, textAlign = TextAlign.Center)
+        }
+        Text(text = "Opening…", color = stack.muted, style = StackType.Body)
     }
 }
 
-/**
- * The book could not be opened: Stack's empty state drawn straight on the page, in the reading
- * theme's colours so it stays legible on any page.
- */
+/** The book could not be opened: plain words on the page, and two ways out. */
 @Composable
-private fun BoxScope.ReaderFailure(
-    colors: ReaderChromeColors,
-    onBack: () -> Unit,
-    onRetry: () -> Unit,
-) {
+private fun BoxScope.ReaderFailure(onBack: () -> Unit, onRetry: () -> Unit) {
+    val stack = YomuTheme.stack
     Column(
-        modifier = Modifier
-            .align(Alignment.Center)
-            .padding(horizontal = YomuTheme.space.xl)
-            .widthIn(max = ReaderFailureMaxWidth),
+        modifier = Modifier.align(Alignment.Center).padding(horizontal = 40.dp).widthIn(max = ReaderFailureMaxWidth),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
-            imageVector = StackIcons.MenuBook,
-            contentDescription = null,
-            tint = colors.muted,
-            modifier = Modifier.size(48.dp),
-        )
         Text(
-            text = "This book couldn't be opened",
-            color = colors.ink,
-            style = MaterialTheme.typography.titleLarge,
+            text = "This book couldn’t be opened",
+            color = stack.ink,
+            style = StackType.Section,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 18.dp).semantics { heading() },
+            modifier = Modifier.semantics { heading() },
         )
         Text(
-            text = "The file may be damaged or use a format Open Reader can't read. Your place and notes are kept.",
-            color = colors.muted,
+            text = "The file may be damaged. Your highlights and place are kept.",
+            color = stack.muted,
             style = StackType.Body,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
         )
-        ReaderPillButton(
-            text = "Try again",
-            onClick = onRetry,
-            ink = colors.ink,
-            surface = colors.page,
-            height = 52.dp,
-            modifier = Modifier.padding(top = 24.dp).widthIn(min = 220.dp),
-        )
-        ReaderPillButton(
-            text = "Back to library",
-            onClick = onBack,
-            style = ReaderPillStyle.Secondary,
-            ink = colors.ink,
-            surface = colors.page,
-            border = colors.track,
-            height = 52.dp,
-            modifier = Modifier.padding(top = 8.dp).widthIn(min = 220.dp),
-        )
+        YomuButton(text = "Try again", onClick = onRetry, modifier = Modifier.padding(top = 24.dp).widthIn(min = 200.dp))
+        YomuButton(text = "Back to library", onClick = onBack, emphasis = YomuButtonEmphasis.Ghost, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

@@ -19,8 +19,8 @@ import kotlin.math.sin
  * 3. else the page underneath — the other page of a spread, or the page being turned to — darkened
  *    by the curl's soft shadow.
  *
- * Underneath may be left transparent: the live page (already moved to where the turn goes) shows
- * through. Edges are antialiased from the leaf's signed distance.
+ * The overlay is always opaque. Until the page the turn goes to has been snapshotted it is blank
+ * paper, and then it fades in. Edges are antialiased from the leaf's signed distance.
  */
 @RequiresApi(33)
 internal class PageCurlShader {
@@ -53,7 +53,7 @@ internal class PageCurlShader {
         shader.setFloatUniform("normal", s.normalX, s.normalY)
         shader.setFloatUniform("axis", s.axisX, s.axisY)
         shader.setFloatUniform("radius", s.radius)
-        shader.setFloatUniform("frontLive", if (frame.frontLive) 1f else 0f)
+        shader.setFloatUniform("frontIsTarget", if (frame.frontIsTarget) 1f else 0f)
         shader.setFloatUniform("frontReady", if (frame.front != null) 1f else 0f)
         shader.setFloatUniform("backMode", if (frame.backIsNextPage) 1f else 0f)
         shader.setFloatUniform("backReady", if (frame.back != null) 1f else 0f)
@@ -69,7 +69,7 @@ internal class PageCurlShader {
                 }
             },
         )
-        shader.setFloatUniform("underReady", if (frame.underLive) 1f else 0f)
+        shader.setFloatUniform("targetMix", frame.targetMix)
         shader.setColorUniform("paper", frame.paper)
         shader.setFloatUniform("dark", if (frame.dark) 1f else 0f)
         // The shadow grows in with the lift, so a barely lifted page casts none.
@@ -130,12 +130,13 @@ internal class PageCurlShader {
             uniform float2 normal;
             uniform float2 axis;
             uniform float radius;
-            uniform float frontLive;
+            uniform float frontIsTarget;
             uniform float frontReady;
             uniform float backMode;
             uniform float backReady;
             uniform float stillMode;
-            uniform float underReady;
+            // How far the page the turn goes to has faded in over blank paper.
+            uniform float targetMix;
             layout(color) uniform half4 paper;
             uniform float dark;
             uniform float shadowAmount;
@@ -156,17 +157,19 @@ internal class PageCurlShader {
             }
 
             half4 frontAt(float2 c) {
-                return frontReady > 0.5 ? half4(front.eval(toReal(c)).rgb, 1.0) : paper;
+                if (frontReady < 0.5) return paper;
+                half3 page = front.eval(toReal(c)).rgb;
+                return half4(frontIsTarget > 0.5 ? mix(paper.rgb, page, half(targetMix)) : page, 1.0);
             }
 
             half4 backAt(float2 c) {
                 if (backMode < 0.5) {
                     // A single page: its own text faintly through the paper, mirrored.
-                    return half4(mix(paper.rgb, frontAt(c).rgb, half(0.022)), 1.0);
+                    return half4(mix(paper.rgb, frontAt(c).rgb, half(0.13)), 1.0);
                 }
                 if (backReady < 0.5) return paper;
                 // A spread: the back of this page is the next spread's facing page.
-                return half4(back.eval(toReal(float2(2.0 * hinge - c.x, c.y))).rgb, 1.0);
+                return half4(mix(paper.rgb, back.eval(toReal(float2(2.0 * hinge - c.x, c.y))).rgb, half(targetMix)), 1.0);
             }
 
             half4 main(float2 fragCoord) {
@@ -176,12 +179,12 @@ internal class PageCurlShader {
                 float night = dark > 0.5 ? 1.0 - clamp(dot(float3(paper.rgb), float3(0.2126, 0.7152, 0.0722)) / 0.5, 0.0, 0.6) : 0.0;
                 float2 p = mirror > 0.5 ? float2(size.x - fragCoord.x, fragCoord.y) : fragCoord;
                 bool inStill = stillMode > 1.5 || (stillMode > 0.5 && p.x < hinge);
-                // Underneath: the page beside the leaf, else the page the turn goes to — its snapshot
-                // once taken (so the overlay is opaque), the live page until then, plain paper
-                // before the jump.
+                // Underneath: the page beside the leaf, else the page the turn goes to: blank paper
+                // until its snapshot is taken, then the snapshot fading in. Never the live page, which
+                // may still be the one the turn left.
                 half4 color = inStill ? half4(still.eval(fragCoord).rgb, 1.0)
-                    : underTex > 0.5 ? half4(under.eval(fragCoord).rgb, 1.0)
-                    : (underReady > 0.5 ? half4(0.0) : paper);
+                    : underTex > 0.5 ? half4(mix(paper.rgb, under.eval(fragCoord).rgb, half(targetMix)), 1.0)
+                    : paper;
 
                 float R = max(radius, 0.0001);
                 // Distance past the fold.
@@ -192,18 +195,35 @@ internal class PageCurlShader {
                 // Before the paper turned back over the page reaches: the leaf lying flat.
                 if (d < plainBefore) {
                     float flatCover = clamp(0.5 - leafSdf(p), 0.0, 1.0);
-                    half4 flatColor = (frontLive > 0.5 && frontReady < 0.5) ? half4(0.0) : frontAt(p);
+                    half4 flatColor = frontAt(p);
                     return mix(color, flatColor, half(flatCover));
                 }
 
                 // The angle round the roll, for a point over it.
-                float th = (d >= 0.0 && d < R) ? asin(clamp(d / R, 0.0, 1.0)) : 0.0;
+                float th = d >= 0.0 ? asin(clamp(d / R, 0.0, 1.0)) : 0.0;
+                // Its outer line, antialiased.
+                float onRoll = clamp(R + 0.5 - d, 0.0, 1.0);
+                float soft = 5.0 + R * 0.45;
+                float strength = dark > 0.5 ? 0.85 : 0.5;
+
+                // The curl's shadow on the page underneath, dense at the paper's outline and long and
+                // soft past the roll. It follows the paper as far as it reaches: where the leaf's edge
+                // curves away before the roll's outer line, the shadow starts at that edge, so that
+                // line never shows on its own.
+                if (d >= 0.0) {
+                    float2 outline = p + (R * th - d) * normal;
+                    float there = 1.0 - smoothstep(0.0, soft, leafSdf(outline));
+                    float t = max(d - R, 0.0);
+                    float fall = 0.6 * exp(-t / (5.0 + R * 0.2)) + 0.4 * exp(-t / (16.0 + R * 1.3));
+                    float raised = 1.0 - cos(th);
+                    color = half4(color.rgb * half(1.0 - clamp(fall * there * raised * strength * shadowAmount, 0.0, 1.0)), 1.0);
+                }
 
                 // The paper rising into the curl, or lying flat.
                 float sLow = d;
                 float lowLight = 1.0;
                 float lowLift = 0.0;
-                bool low = d < R;
+                bool low = onRoll > 0.0;
                 if (d >= 0.0 && low) {
                     sLow = R * th;
                     // Rising away from the light, the inside of the curl deepens into its crease
@@ -214,9 +234,8 @@ internal class PageCurlShader {
                 }
                 if (low) {
                     float2 q = p + (sLow - d) * normal;
-                    float cover = clamp(0.5 - leafSdf(q), 0.0, 1.0);
-                    half4 lowColor = (frontLive > 0.5 && d < 0.0 && frontReady < 0.5) ? half4(0.0)
-                        : half4(half3(clamp(float3(frontAt(q).rgb) * lowLight + lowLift, 0.0, 1.0)), 1.0);
+                    float cover = clamp(0.5 - leafSdf(q), 0.0, 1.0) * onRoll;
+                    half4 lowColor = half4(half3(clamp(float3(frontAt(q).rgb) * lowLight + lowLift, 0.0, 1.0)), 1.0);
                     color = mix(color, lowColor, half(cover));
                 }
 
@@ -236,29 +255,17 @@ internal class PageCurlShader {
                 float topLight = dark > 0.5 ? 1.0 + 0.04 * pow(z, 3.0) * air - 0.12 * (1.0 - z) : 1.0 - 0.24 * (1.0 - pow(z, 0.8));
                 float gloss = pow(z, 4.0) * 0.12;
                 float2 qTop = p + (sTop - d) * normal;
-                float topSdf = d < R ? leafSdf(qTop) : 1e6;
+                float topSdf = low ? leafSdf(qTop) : 1e6;
 
-                // Shade cast by the curl: from its edges onto what lies under them, and beyond the
-                // cylinder onto the page underneath.
-                float soft = 5.0 + R * 0.45;
-                float shade = 0.0;
-                // Under the turned-back paper's edges, a tight contact shadow on the page it lies
-                // on (the paper is all but touching there).
-                if (topSdf > 0.0 && topSdf < 1e5) shade = exp(-topSdf / (2.0 + R * 0.08)) * 0.45;
-                if (d >= R) {
-                    // Beyond the roll, its shadow on the page underneath: dense at the rim, long and soft.
-                    float2 rim = p + (R * PI * 0.5 - d) * normal;
-                    float there = clamp(1.0 - leafSdf(rim) / soft, 0.0, 1.0);
-                    float t = d - R;
-                    float fall = 0.6 * exp(-t / (5.0 + R * 0.2)) + 0.4 * exp(-t / (16.0 + R * 1.3));
-                    shade = max(shade, fall * there);
+                // Under the turned-back paper's edges, a tight contact shadow on the page it lies on
+                // (the paper is all but touching there), gone by the roll's outer line.
+                if (topSdf > 0.0 && topSdf < 1e5) {
+                    float contact = exp(-topSdf / (2.0 + R * 0.08)) * 0.45 * z;
+                    color = half4(color.rgb * half(1.0 - clamp(contact * strength * shadowAmount, 0.0, 1.0)), 1.0);
                 }
-                float strength = dark > 0.5 ? 0.85 : 0.5;
-                float s = clamp(shade * strength * shadowAmount, 0.0, 1.0);
-                color = half4(color.rgb * half(1.0 - s), color.a + half(s) * (1.0 - color.a));
 
-                if (d < R) {
-                    float cover = clamp(0.5 - topSdf, 0.0, 1.0);
+                if (low) {
+                    float cover = clamp(0.5 - topSdf, 0.0, 1.0) * onRoll;
                     half4 topColor = backAt(qTop);
                     // The paper's own edge reads as a fine line: darker on a light page, lighter on a
                     // dark one.
@@ -266,7 +273,7 @@ internal class PageCurlShader {
                     float rimLine = 1.0 - 0.1 * edge * (1.0 - night) * air;
                     // A dark page's turned-back paper is lifted toward the light, most where it faces
                     // up, with a sheen along the top of the roll.
-                    float sheen = d >= 0.0 ? exp(-pow((d / R - 0.35) / 0.3, 2.0)) : 0.0;
+                    float sheen = d >= 0.0 ? exp(-pow((d / R - 0.35) / 0.3, 2.0)) * smoothstep(0.0, 0.3, d / R) : 0.0;
                     float lift = night * air * (0.008 + 0.006 * pow(z, 2.0) + 0.035 * sheen + 0.09 * edge);
                     // Round the roll the paper darkens toward its outer side, so the sheet reads as
                     // curving rather than lying flat.
@@ -293,18 +300,18 @@ internal class CurlFrame(
     val mirror: Boolean,
     /** The turning leaf's front. */
     val front: Bitmap?,
-    /** Its flat front is the live page under the overlay (left transparent there). */
-    val frontLive: Boolean,
+    /** The leaf's front is the page the turn goes to (a single page coming back in). */
+    val frontIsTarget: Boolean,
     /** In a spread, the page whose back this is: the next spread's facing page. */
     val back: Bitmap?,
     val backIsNextPage: Boolean,
     /** The page that keeps still beside or under the leaf. */
     val still: Bitmap?,
     val stillEverywhere: Boolean,
-    /** The live page underneath already shows where the turn goes. */
-    val underLive: Boolean,
-    /** Its snapshot, once taken: drawn in place of the live page, so the overlay is opaque. */
+    /** The page the turn goes to, once snapshotted; blank paper until then. */
     val under: Bitmap?,
+    /** How far that page has faded in over the paper (0..1). */
+    val targetMix: Float,
     val paper: Int,
     val dark: Boolean,
 )

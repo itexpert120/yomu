@@ -120,7 +120,7 @@ internal fun PeriodPicker(
                 val left = starts[from] + (starts[to] - starts[from]) * t
                 val width = widths[from] + (widths[to] - widths[from]) * t
                 if (width <= 0f) return@drawBehind
-                val radius = CornerRadius(9.dp.toPx())
+                val radius = CornerRadius(size.height / 2)
                 drawRoundRect(shadow, topLeft = Offset(left, 1.dp.toPx()), size = Size(width, size.height), cornerRadius = radius)
                 drawRoundRect(chip, topLeft = Offset(left, 0f), size = Size(width, size.height), cornerRadius = radius)
             }
@@ -268,12 +268,18 @@ private fun barFills(bar: TrendBar, stack: StackColors): List<Pair<Color, Float>
     val known = bar.parts.sumOf { it.seconds }
     if (known == 0L) return listOf(stack.accentInk to 1f)
     val whole = maxOf(bar.seconds, known).toFloat()
-    val fills = bar.parts.map { part ->
-        (part.tone?.let { CoverTone.mark(Color(it), stack.isDark) } ?: stack.track) to part.seconds / whole
+    // A book opened for a moment would only be a stray stripe: its time goes to the day's main book.
+    val (shown, slivers) = bar.parts.partition { it.seconds / whole >= MinPartShare }
+    val spare = if (shown.isEmpty()) 0L else slivers.sumOf { it.seconds }
+    val fills = shown.ifEmpty { bar.parts }.mapIndexed { index, part ->
+        val seconds = if (index == 0) part.seconds + spare else part.seconds
+        (part.tone?.let { CoverTone.mark(Color(it), stack.isDark) } ?: stack.track) to seconds / whole
     }
     val rest = 1f - fills.sumOf { it.second.toDouble() }.toFloat()
     return if (rest > 0.01f) fills + (stack.track to rest) else fills
 }
+
+private const val MinPartShare = 0.08f
 
 /** The time the chart's top stands for: a round figure over the longest day, never under half an hour. */
 internal fun chartCeiling(longest: Long): Long {

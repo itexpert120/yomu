@@ -183,8 +183,8 @@ internal class CurlGrip(
         const val CORNER_BAND = 0.28f
 
         /** How much of the finger's rise or fall tilts the page: held by a corner, or mid-edge. */
-        const val CORNER_TILT = 0.6f
-        const val MIDDLE_TILT = 0.1f
+        const val CORNER_TILT = 0.9f
+        const val MIDDLE_TILT = 0.5f
 
         const val COMMIT_SHARE = 0.33f
         const val FLING_FACTOR = 3f
@@ -213,8 +213,8 @@ internal fun tapPath(hinge: Float, leafWidth: Float, height: Float, cornerY: Flo
     return x to cornerY + bow * kotlin.math.sin(PI.toFloat() * t)
 }
 
-private const val TAP_LIFT = 0.06f
-private const val MIDDLE_TAP_SHARE = 0.25f
+private const val TAP_LIFT = 0.09f
+private const val MIDDLE_TAP_SHARE = 0.6f
 
 /** Whether this device can draw the page curl (an AGSL shader: Android 13 and up). */
 object PageCurlSupport {

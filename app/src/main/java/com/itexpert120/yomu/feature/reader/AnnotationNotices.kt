@@ -22,10 +22,8 @@ internal fun AnnotationUndoNotice(undo: AnnotationUndo?, onUndo: (Long) -> Unit,
         delay(NoticeMillis)
         currentOnTimeout(key)
     }
-    ReaderFloatingNotice(value = undo, placement = ReaderNoticePlacement.Bottom) { shown ->
-        ReaderNoticeCard(text = shown.message) {
-            ReaderNoticeAction("Undo", onClick = { onUndo(shown.key) })
-        }
+    ReaderFloatingNotice(value = undo) { shown ->
+        ReaderNotice(text = shown.message, action = "Undo", onAction = { onUndo(shown.key) })
     }
 }
 
@@ -38,8 +36,8 @@ internal fun AnnotationTransferNotice(notice: AnnotationNotice?, onTimeout: (Lon
         delay(NoticeMillis)
         currentOnTimeout(key)
     }
-    ReaderFloatingNotice(value = notice, placement = ReaderNoticePlacement.Bottom) { shown ->
-        ReaderNoticeCard(text = shown.text)
+    ReaderFloatingNotice(value = notice) { shown ->
+        ReaderNotice(text = shown.text.trimEnd('.'))
     }
 }
 

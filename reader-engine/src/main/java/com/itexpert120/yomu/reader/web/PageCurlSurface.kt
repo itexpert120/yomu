@@ -195,7 +195,7 @@ internal class PageCurlSurface(context: Context) :
         val shader = curl ?: return
         if (warmed) return
         warmed = true
-        shader.update(CurlFrame(1f, 1f, CurlShape(0f, 1f, 1f, 1f, 1f, 1f, 1f), mirror = false, front = null, frontLive = false, back = null, backIsNextPage = false, still = null, stillEverywhere = false, underLive = false, under = null, paper = 0, dark = false))
+        shader.update(CurlFrame(1f, 1f, CurlShape(0f, 1f, 1f, 1f, 1f, 1f, 1f), mirror = false, front = null, frontIsTarget = false, back = null, backIsNextPage = false, still = null, stillEverywhere = false, under = null, targetMix = 0f, paper = 0, dark = false))
         val dot = Paint().apply {
             this.shader = shader.shader
             alpha = 1

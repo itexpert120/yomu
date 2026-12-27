@@ -16,6 +16,9 @@ sealed interface ReaderAction {
     /** The controls step aside (a page curl began). */
     data object HideControls : ReaderAction
 
+    /** The menu disc. */
+    data object OpenMenu : ReaderAction
+
     // Display sheet (controls + display settings) and the custom-theme sheet it leads to.
     data object OpenDisplay : ReaderAction
     data object CloseDisplay : ReaderAction
@@ -56,7 +59,7 @@ sealed interface ReaderAction {
     /** Go to page: a page-list entry's position. */
     data class GoToPage(val locatorJson: String) : ReaderAction
 
-    /** "Back to p. 112": returns to where the reader was before the last jump. */
+    /** "Back to page 112": returns to where the reader was before the last jump. */
     data object JumpBack : ReaderAction
 
     /** The × on the "Back to" pill: drops the offer. */
@@ -115,6 +118,8 @@ sealed interface ReaderAction {
 /** Which reader surfaces are up: the menu (top bar, toolbar, system bars) and at most one sheet. */
 data class ReaderChromeState(
     val controlsVisible: Boolean = false,
+    /** The menu card, opened from its disc; only while the controls are up. */
+    val menuOpen: Boolean = false,
     val displaySheetVisible: Boolean = false,
     val customThemeSheetVisible: Boolean = false,
     val browseTab: BrowseTab? = null,
@@ -125,7 +130,17 @@ data class ReaderChromeState(
  * The reader's sheet/menu rules. Opening a sheet from the menu hides the menu and any sheet it could
  * stack on; jumping from a sheet closes that sheet so the destination page is visible.
  */
-internal fun reduceChrome(state: ReaderChromeState, action: ReaderAction): ReaderChromeState = when (action) {
+internal fun reduceChrome(state: ReaderChromeState, action: ReaderAction): ReaderChromeState = reduce(state, action).let {
+    // The menu never outlives the controls it opened from.
+    if (it.menuOpen && !it.controlsVisible) it.copy(menuOpen = false) else it
+}
+
+private fun reduce(state: ReaderChromeState, action: ReaderAction): ReaderChromeState = when (action) {
+    ReaderAction.OpenMenu -> state.copy(controlsVisible = true, menuOpen = true)
+
+    // Kept, or let go: the mark in the corner says so, and the page is back.
+    ReaderAction.ToggleBookmark -> state.copy(controlsVisible = false)
+
     ReaderAction.ToggleChrome -> state.copy(controlsVisible = !state.controlsVisible)
 
     ReaderAction.HideControls -> state.copy(controlsVisible = false)
@@ -276,6 +291,7 @@ internal fun ReaderAction.toExperienceAction(): ReadingExperienceAction? = when 
     ReaderAction.OpenFontLibrary,
     ReaderAction.ToggleChrome,
     ReaderAction.HideControls,
+    ReaderAction.OpenMenu,
     ReaderAction.OpenDisplay,
     ReaderAction.CloseDisplay,
     ReaderAction.OpenCustomTheme,

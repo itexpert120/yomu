@@ -127,7 +127,7 @@ internal fun WordLookupSheet(
     onDismiss: () -> Unit,
     actions: WordLookupActions,
 ) {
-    YomuBottomSheet(visible = state != null, onDismiss = onDismiss, scrollable = false) { dismiss ->
+    YomuBottomSheet(visible = state != null, onDismiss = onDismiss, scrollable = false, dim = false) { dismiss ->
         if (state == null) return@YomuBottomSheet
         WordLookupSheetContent(state, dismiss, actions)
     }

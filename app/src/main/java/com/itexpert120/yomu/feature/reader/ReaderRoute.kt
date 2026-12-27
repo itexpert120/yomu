@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetsHeld
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
+import com.itexpert120.yomu.core.designsystem.YomuSurfaceTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.model.ReaderThemeMode
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
@@ -64,17 +65,20 @@ fun ReaderRoute(onBack: () -> Unit, onOpenFontLibrary: () -> Unit = {}) {
     val appState by (activity?.lifecycle?.currentStateFlow ?: MutableStateFlow(Lifecycle.State.RESUMED)).collectAsState()
     val covered = appState.isAtLeast(Lifecycle.State.RESUMED) && !entryState.isAtLeast(Lifecycle.State.RESUMED)
     val windowReady = LocalReaderWindowReady.current
+    val pageColors = remember(settings) { settings.pageColors() }
     YomuDesignTheme(themeMode = pageMode) {
-        CompositionLocalProvider(
-            LocalYomuSheetsHeld provides covered,
-            LocalReaderWindowReady provides (windowReady && !covered),
-        ) {
-            ReaderScreen(state = state, onAction = onAction)
+        YomuSurfaceTheme(pageColors) {
+            CompositionLocalProvider(
+                LocalYomuSheetsHeld provides covered,
+                LocalReaderWindowReady provides (windowReady && !covered),
+            ) {
+                ReaderScreen(state = state, onAction = onAction)
+            }
+            AnnotationTransferHost(
+                state = state.annotationTransfer,
+                onAction = { onAction(ReaderAction.Annotations(it)) },
+                shares = viewModel.annotations.shares,
+            )
         }
-        AnnotationTransferHost(
-            state = state.annotationTransfer,
-            onAction = { onAction(ReaderAction.Annotations(it)) },
-            shares = viewModel.annotations.shares,
-        )
     }
 }

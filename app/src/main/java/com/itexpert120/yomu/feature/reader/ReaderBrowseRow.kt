@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -62,8 +63,8 @@ internal fun ReaderBrowseRow(
     // Extra start inset for nested entries (table-of-contents depth).
     indent: Dp = 0.dp,
     titleMaxLines: Int = 2,
-    titleStyle: TextStyle = StackType.Body,
-    divider: Boolean = true,
+    titleStyle: TextStyle = StackType.Row,
+    titleColor: Color = YomuTheme.stack.ink,
     leading: (@Composable RowScope.() -> Unit)? = null,
     // Under the title, e.g. a highlight's note.
     supporting: (@Composable () -> Unit)? = null,
@@ -86,7 +87,7 @@ internal fun ReaderBrowseRow(
             }
             Text(
                 text = title,
-                color = stack.ink,
+                color = titleColor,
                 style = if (current) titleStyle.copy(fontWeight = FontWeight.SemiBold) else titleStyle,
                 maxLines = titleMaxLines,
                 overflow = TextOverflow.Ellipsis,
@@ -131,8 +132,30 @@ internal fun ReaderBrowseRow(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 content = content,
             )
-            if (divider) ReaderRule(Modifier.padding(start = YomuTheme.space.lg))
         }
+    }
+}
+
+/** The chapter a run of rows belongs to, or a list's name. */
+@Composable
+internal fun ReaderListHeading(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(YomuTheme.stack.sheet)
+            .padding(start = YomuTheme.space.lg, end = if (trailing == null) YomuTheme.space.lg else YomuTheme.space.sm)
+            .padding(top = 14.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            color = YomuTheme.stack.muted,
+            style = StackType.Label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        trailing?.invoke()
     }
 }
 

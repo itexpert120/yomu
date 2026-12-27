@@ -112,6 +112,10 @@ fun YomuBottomSheet(
     horizontalContentPadding: Dp? = null,
     // Whether the pinned header shows Stack's scroll-edge rule while content is scrolled under it.
     showScrollEdgeShadow: Boolean = true,
+    // Off for a sheet whose changes show on the screen behind it (the reader's display menu): nothing
+    // is dimmed, a hairline and shadow set the sheet off, and beside a wide page it is only as tall
+    // as its content.
+    dim: Boolean = true,
     content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
 ) {
     if (!visible || LocalYomuSheetsHeld.current) return
@@ -123,7 +127,7 @@ fun YomuBottomSheet(
     val scrollState = rememberScrollState()
     val gutter = horizontalContentPadding ?: YomuTheme.space.lg
     val sideGutter = horizontalContentPadding ?: SideSheetGutter
-    SheetWindow(motion, dim = !side) {
+    SheetWindow(motion, dim = dim && !side) {
         // In the dark the sheet is a step lighter than the screen's sheets (StackColors.elevated).
         YomuFloatingSurface {
             CompositionLocalProvider(
@@ -132,9 +136,9 @@ fun YomuBottomSheet(
                 LocalYomuSheetPresentation provides if (side) YomuSheetPresentation.Side else YomuSheetPresentation.Sheet,
             ) {
                 if (side) {
-                    SideSheetPanel(motion, scrollable, scrollState, wideMaxWidth, sideGutter) { content(dismiss) }
+                    SideSheetPanel(motion, scrollable, scrollState, wideMaxWidth, sideGutter, fill = dim) { content(dismiss) }
                 } else {
-                    BottomSheetPanel(motion, scrollable, scrollState, minHeight, gutter) { content(dismiss) }
+                    BottomSheetPanel(motion, scrollable, scrollState, minHeight, gutter, outlined = !dim) { content(dismiss) }
                 }
             }
         }
@@ -225,6 +229,7 @@ private fun BoxScope.BottomSheetPanel(
     scrollState: ScrollState,
     minHeight: Dp,
     gutter: Dp,
+    outlined: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
@@ -242,10 +247,11 @@ private fun BoxScope.BottomSheetPanel(
             .padding(top = SheetTopClearance)
             .onSizeChanged { motion.extentPx = it.height.toFloat() }
             .graphicsLayer { translationY = size.height * motion.travel }
+            .then(if (outlined) Modifier.dropShadow(sheetShape, Shadow(radius = 40.dp, offset = DpOffset(0.dp, (-6).dp), color = Color.Black.copy(alpha = 0.12f))) else Modifier)
             .clip(sheetShape)
             .background(MaterialTheme.colorScheme.surface)
             // Pure black: the sheet is as black as the dimmed page, so a hairline marks its edge.
-            .then(if (YomuTheme.stack.flat) Modifier.border(1.dp, YomuTheme.stack.rule, sheetShape) else Modifier)
+            .then(if (outlined || YomuTheme.stack.flat) Modifier.border(1.dp, YomuTheme.stack.rule, sheetShape) else Modifier)
             .nestedScroll(motion.connection)
             .draggable(
                 orientation = Orientation.Vertical,
@@ -296,6 +302,7 @@ private fun BoxScope.SideSheetPanel(
     scrollState: ScrollState,
     maxWidth: Dp,
     sideGutter: Dp,
+    fill: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // +1 when "toward the end edge" is +x.
@@ -303,9 +310,9 @@ private fun BoxScope.SideSheetPanel(
     val marginPx = with(LocalDensity.current) { YomuFloatingPanelMargin.toPx() }
     Column(
         modifier = Modifier
-            .align(Alignment.CenterEnd)
+            .align(if (fill) Alignment.CenterEnd else Alignment.BottomEnd)
             .yomuFloatingPanelInsets()
-            .fillMaxHeight()
+            .then(if (fill) Modifier.fillMaxHeight() else Modifier)
             .widthIn(max = maxWidth.coerceAtMost(SideSheetMaxWidth))
             .fillMaxWidth()
             .onSizeChanged { motion.extentPx = it.width + marginPx }

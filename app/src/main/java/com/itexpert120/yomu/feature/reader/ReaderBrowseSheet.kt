@@ -73,6 +73,7 @@ import com.itexpert120.yomu.feature.annotations.AnnotationTransferMenuItems
 import com.itexpert120.yomu.feature.contents.CurrentChapterPill
 import com.itexpert120.yomu.feature.contents.revealItem
 import com.itexpert120.yomu.feature.contents.showsItem
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlin.math.roundToInt
@@ -88,7 +89,7 @@ enum class BrowseTab(val label: String) {
  * The ways around a book, as one tall sheet whose tabs are its header (close × at their end) and
  * whose pages swipe sideways:
  * - Contents: volumes that fold open (the one being read starts open), each chapter's read state,
- *   the chapter being read as a "you are here" row with its progress, a pill back to it once it has
+ *   the one being read in bold with its progress, a pill back to it once it has
  *   scrolled away, and a filter for long books.
  * - Bookmarks and Highlights: grouped under their chapters in book order, each with its passage.
  * [tab] null = closed. Search has its own sheet.
@@ -111,6 +112,10 @@ internal fun ReaderBrowseSheet(
     chapterReads: ChapterReadState = ChapterReadState.Empty,
     chapterProgress: Double? = null,
     currentPercent: Int? = null,
+    minutesLeft: Int? = null,
+    pageLabel: String? = null,
+    chapterTitle: String? = null,
+    onSeekChapter: (Double) -> Unit = {},
     // The book's printed pages, for Go to page at the top of Contents (empty: none).
     pages: List<ReaderPageTarget> = emptyList(),
     onGoToPage: (String) -> Unit = {},
@@ -141,6 +146,10 @@ internal fun ReaderBrowseSheet(
             chapterReads = chapterReads,
             chapterProgress = chapterProgress,
             currentPercent = currentPercent,
+            minutesLeft = minutesLeft,
+            pageLabel = pageLabel,
+            chapterTitle = chapterTitle,
+            onSeekChapter = onSeekChapter,
             pages = pages,
             onGoToPage = onGoToPage,
             calibreAvailable = calibreAvailable,
@@ -168,6 +177,10 @@ internal fun ReaderBrowseSheetContent(
     chapterReads: ChapterReadState = ChapterReadState.Empty,
     chapterProgress: Double? = null,
     currentPercent: Int? = null,
+    minutesLeft: Int? = null,
+    pageLabel: String? = null,
+    chapterTitle: String? = null,
+    onSeekChapter: (Double) -> Unit = {},
     pages: List<ReaderPageTarget> = emptyList(),
     onGoToPage: (String) -> Unit = {},
     calibreAvailable: Boolean = false,
@@ -207,7 +220,16 @@ internal fun ReaderBrowseSheetContent(
                     currentHref = currentHref,
                     reads = chapterReads,
                     chapterProgress = chapterProgress,
-                    currentPercent = currentPercent,
+                    position = {
+                        if (chapterProgress != null) {
+                            ReaderPosition(
+                                chapterProgression = chapterProgress,
+                                minutesLeft = minutesLeft,
+                                place = placeLabel(pageLabel, pages.lastOrNull()?.label, currentPercent),
+                                onSeek = onSeekChapter,
+                            )
+                        }
+                    },
                     onJump = onJumpToLocator,
                     pages = pages,
                     onGoToPage = onGoToPage,
@@ -230,7 +252,7 @@ private fun ContentsPage(
     currentHref: String?,
     reads: ChapterReadState,
     chapterProgress: Double?,
-    currentPercent: Int?,
+    position: @Composable () -> Unit,
     onJump: (String) -> Unit,
     pages: List<ReaderPageTarget> = emptyList(),
     onGoToPage: (String) -> Unit = {},
@@ -269,23 +291,34 @@ private fun ContentsPage(
         revealCurrent = false
     }
     Column(Modifier.fillMaxSize()) {
-        if (pages.isNotEmpty()) {
-            ReaderGoToPageField(
-                pages = pages,
-                onGoToPage = onGoToPage,
-                modifier = Modifier.padding(start = YomuTheme.space.lg, end = YomuTheme.space.lg, top = YomuTheme.space.sm, bottom = YomuTheme.space.xxs),
-            )
-        }
-        if (outline.chapterCount >= ContentsFilterThreshold) {
+        // Where you are, and moving through the chapter; out of the way while looking for another.
+        if (query.isEmpty()) position()
+        val page = remember(pages, query) { findPrintedPage(pages, query)?.takeIf { query.isNotBlank() } }
+        val findsChapters = outline.chapterCount >= ContentsFilterThreshold
+        if (pages.isNotEmpty() || findsChapters) {
             ReaderFilterField(
                 query = query,
                 onQueryChange = { query = it },
-                placeholder = "Find a chapter",
-                modifier = Modifier.padding(start = YomuTheme.space.lg, end = YomuTheme.space.lg, top = YomuTheme.space.sm, bottom = YomuTheme.space.xxs),
+                placeholder = when {
+                    !findsChapters -> "Page number"
+                    pages.isEmpty() -> "Find a chapter"
+                    else -> "Chapter or page number"
+                },
+                onSearch = { if (page != null) onGoToPage(page.locatorJson) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = YomuTheme.space.lg).padding(top = 4.dp, bottom = YomuTheme.space.xs),
+            )
+        }
+        if (page != null) {
+            ReaderBrowseRow(
+                title = AnnotatedString("Go to page ${page.label}"),
+                onClick = { onGoToPage(page.locatorJson) },
+                trailing = { Icon(StackIcons.KeyboardArrowRight, contentDescription = null, tint = YomuTheme.stack.muted, modifier = Modifier.size(20.dp)) },
             )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (rows.isEmpty()) {
+            if (rows.isEmpty() && page != null) {
+                Unit
+            } else if (rows.isEmpty()) {
                 Text(
                     text = "No chapter titles contain “${query.trim()}”",
                     color = YomuTheme.stack.muted,
@@ -303,7 +336,6 @@ private fun ContentsPage(
                     contentsItems(
                         rows = rows,
                         chapterProgress = chapterProgress,
-                        currentPercent = currentPercent,
                         onToggle = { section -> expanded = if (section in expanded) expanded - section else expanded + section },
                         onJump = onJump,
                     )
@@ -337,7 +369,6 @@ private fun ContentsPage(
 private fun LazyListScope.contentsItems(
     rows: List<ContentsRow>,
     chapterProgress: Double?,
-    currentPercent: Int?,
     onToggle: (Int) -> Unit,
     onJump: (String) -> Unit,
 ) {
@@ -350,7 +381,6 @@ private fun LazyListScope.contentsItems(
             ContentsChapterRow(
                 row = row,
                 chapterProgress = chapterProgress.takeIf { row.current },
-                bookPercent = currentPercent.takeIf { row.current },
                 onClick = { row.locatorJson?.let(onJump) },
                 modifier = Modifier.animateItem(
                     fadeInSpec = null,
@@ -428,98 +458,99 @@ private fun ContentsVolumeRow(row: ContentsRow.Volume, onClick: () -> Unit) {
     }
 }
 
-/**
- * A chapter. The one being read sits on a raised inset with how far through it you are; read
- * chapters fade back with a check; started ones show how far they got.
- */
+/** A chapter: the one being read in bold with how far through it you are, read ones quieter. */
 @Composable
 private fun ContentsChapterRow(
     row: ContentsRow.Chapter,
     chapterProgress: Double?,
-    bookPercent: Int?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val stack = YomuTheme.stack
     val title = if (row.volumeStart) "Title page" else row.title
-    val indent: Dp = 14.dp * row.indent
-    if (row.current) {
-        val progress = (chapterProgress ?: row.progress.toDouble()).toFloat().coerceIn(0f, 1f)
-        val shape = RoundedCornerShape(16.dp)
-        Box(modifier.fillMaxWidth().padding(horizontal = YomuTheme.space.sm, vertical = 6.dp)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(stack.raised)
-                    .yomuPressable(onClick = onClick, pressedScale = 1f, shape = shape)
-                    .semantics { contentDescription = "$title. You are here, ${(progress * 100).roundToInt()}% through the chapter" }
-                    .padding(start = YomuTheme.space.md + indent, end = YomuTheme.space.md, top = 12.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                val caption = buildList {
-                    add("You are here")
-                    row.volume?.let(::add)
-                    add("${(progress * 100).roundToInt()}% of chapter")
-                    bookPercent?.let { add("$it% of book") }
-                }.joinToString(" · ")
-                Text(text = caption, color = stack.muted, style = ReaderFigures, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    text = title,
-                    color = stack.ink,
-                    style = StackType.Body.copy(fontWeight = FontWeight.SemiBold),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                ReaderProgressLine(progress, Modifier.padding(top = 6.dp))
-            }
-        }
-        return
-    }
-    val started = !row.read && row.progress in 0.01f..0.995f
-    val trailing: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = when {
-        row.read -> {
-            { Icon(StackIcons.Check, contentDescription = null, tint = stack.faint, modifier = Modifier.size(18.dp)) }
-        }
-
-        started -> {
-            { Text("${(row.progress * 100).roundToInt()}%", color = stack.muted, style = ReaderFigures) }
-        }
-
-        else -> null
-    }
+    val progress = (chapterProgress?.toFloat() ?: row.progress).coerceIn(0f, 1f)
+    val percent = (progress * 100).roundToInt()
+    val shown = row.current || (!row.read && percent in 1..99)
     ReaderBrowseRow(
         title = AnnotatedString(title),
         caption = row.volume,
         onClick = onClick,
-        indent = indent,
-        titleStyle = if (row.read) StackType.Body.copy(color = stack.muted) else StackType.Body,
-        trailing = trailing,
+        indent = 14.dp * row.indent,
+        titleStyle = when {
+            row.current -> StackType.Row.copy(fontWeight = FontWeight.Bold)
+            else -> StackType.Row
+        },
+        titleColor = if (row.read && !row.current) stack.muted else stack.ink,
+        trailing = if (shown) {
+            { Text("$percent%", color = stack.muted, style = StackType.Value) }
+        } else {
+            null
+        },
         modifier = modifier.semantics {
             stateDescription = when {
+                row.current -> "You are here"
                 row.read -> "Read"
-                started -> "${(row.progress * 100).roundToInt()}% read"
+                shown -> "$percent% read"
                 else -> "Unread"
             }
         },
     )
 }
 
-/** A thin 3dp line: how far through the current chapter. Drawn, so it costs no layout. */
+/**
+ * Where you are in the book: a slider through the chapter, the time left in it and the page. It
+ * follows the finger and goes there on release; until the page reports the new place, the knob stays
+ * where it was let go.
+ */
 @Composable
-private fun ReaderProgressLine(progress: Float, modifier: Modifier = Modifier) {
+private fun ReaderPosition(chapterProgression: Double, minutesLeft: Int?, place: String?, onSeek: (Double) -> Unit) {
     val stack = YomuTheme.stack
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(3.dp)
-            .drawBehind {
-                val r = CornerRadius(size.height / 2)
-                drawRoundRect(stack.track, cornerRadius = r)
-                drawRoundRect(stack.ink, size = Size(size.width * progress, size.height), cornerRadius = r)
+    var preview by remember { mutableStateOf<Float?>(null) }
+    var target by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(chapterProgression) { target = null }
+    LaunchedEffect(target) {
+        if (target != null) {
+            // A seek that lands where it started reports nothing new; don't hold the knob for ever.
+            delay(SeekHoldMillis)
+            target = null
+        }
+    }
+    val shown = target ?: chapterProgression.toFloat().coerceIn(0f, 1f)
+    Column(Modifier.fillMaxWidth().padding(horizontal = YomuTheme.space.lg).padding(top = 6.dp, bottom = YomuTheme.space.sm)) {
+        ReaderChromeSlider(
+            fraction = shown,
+            fill = stack.ink,
+            track = stack.track,
+            contentDescription = "Position in chapter",
+            stateDescription = "${100 - chapterPercentLeft(shown.toDouble())}% of chapter read",
+            onDrag = { preview = it },
+            onDragEnd = { preview = null },
+            onSeek = {
+                preview = null
+                target = it
+                onSeek(it.toDouble())
             },
-    )
+            look = ReaderSliderLook.Knob,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(Modifier.fillMaxWidth()) {
+            val left = preview?.let { "${chapterPercentLeft(it.toDouble())}% of chapter left" }
+                ?: ReadingTime.chapterLabel(minutesLeft)
+                ?: "${chapterPercentLeft(shown.toDouble())}% of chapter left"
+            Text(left, color = stack.muted, style = StackType.Value, maxLines = 1, modifier = Modifier.weight(1f))
+            if (place != null) Text(place, color = stack.muted, style = StackType.Value, maxLines = 1)
+        }
+    }
 }
+
+/** "Page 27 of 194", or how far into the book a book without page numbers is. */
+internal fun placeLabel(pageLabel: String?, lastPage: String?, percent: Int?): String? {
+    val page = pageLabel?.trim()?.takeIf { it.isNotEmpty() } ?: return percent?.let { "$it% of the book" }
+    val lead = if ('–' in page) "Pages $page" else "Page $page"
+    return if (lastPage != null) "$lead of $lastPage" else lead
+}
+
+private const val SeekHoldMillis = 1_500L
 
 // endregion
 
@@ -535,17 +566,16 @@ private fun BookmarksPage(
     if (bookmarks.isEmpty()) {
         YomuEmptyState(
             title = "No bookmarks yet",
-            body = "Tap the bookmark at the top of a page to keep your place.",
+            body = "Open the menu on any page and tap Bookmark.",
             compact = true,
             modifier = Modifier.padding(top = YomuTheme.space.lg),
         )
         return
     }
     val groups = remember(bookmarks, toc) { groupBookmarks(bookmarks, toc) }
-    GroupedList(groups) { item, divider ->
+    GroupedList(groups) { item ->
         BookmarkRow(
             bookmark = item,
-            divider = divider,
             onClick = { onJump(item.locatorJson) },
             onDelete = { onDelete(item.id) },
         )
@@ -561,11 +591,11 @@ private fun HighlightsPage(
     calibreAvailable: Boolean,
     onAnnotationAction: (AnnotationTransferAction) -> Unit,
 ) {
-    val summary = remember(highlights) { highlightsSummary(highlights) }
-    val actions: @Composable () -> Unit = { HighlightsActionsRow(summary, calibreAvailable, onAnnotationAction) }
+    val actions: @Composable () -> Unit = { HighlightsMenu(calibreAvailable, onAnnotationAction) }
     if (highlights.isEmpty()) {
         Column(Modifier.fillMaxSize()) {
-            actions()
+            // A book new to this device may have highlights to bring in.
+            Box(Modifier.fillMaxWidth().padding(end = YomuTheme.space.sm), contentAlignment = Alignment.CenterEnd) { actions() }
             YomuEmptyState(
                 title = "No highlights yet",
                 body = "Select text and tap Highlight.",
@@ -576,10 +606,9 @@ private fun HighlightsPage(
         return
     }
     val groups = remember(highlights, toc) { groupHighlights(highlights, toc) }
-    GroupedList(groups, header = actions) { item, divider ->
+    GroupedList(groups, trailing = actions) { item ->
         HighlightRow(
             highlight = item,
-            divider = divider,
             onClick = { onJump(item.locatorJson) },
             onDelete = { onDelete(item.id) },
         )
@@ -590,8 +619,9 @@ private fun HighlightsPage(
 @Composable
 private fun <T> GroupedList(
     groups: List<AnnotationGroup<T>>,
-    header: (@Composable () -> Unit)? = null,
-    row: @Composable (item: T, divider: Boolean) -> Unit,
+    // At the end of the first heading.
+    trailing: (@Composable () -> Unit)? = null,
+    row: @Composable (item: T) -> Unit,
 ) {
     val listState = rememberLazyListState()
     LazyColumn(
@@ -601,107 +631,48 @@ private fun <T> GroupedList(
             .yomuScrollEdgeRule(top = listState.canScrollBackward),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = YomuTheme.space.lg + LocalYomuSheetBottomInset.current),
     ) {
-        if (header != null) item(key = "header", contentType = "header") { header() }
         groups.forEachIndexed { groupIndex, group ->
             stickyHeader(key = "g$groupIndex", contentType = "chapter") {
-                AnnotationChapterHeader(group.title ?: "Elsewhere in the book", group.items.size)
+                ReaderListHeading(group.title ?: "Elsewhere in the book", trailing = trailing.takeIf { groupIndex == 0 })
             }
             items(group.items.size, contentType = { "annotation" }) { index ->
-                row(group.items[index], index != group.items.lastIndex)
+                row(group.items[index])
             }
         }
     }
 }
 
+/** Export the highlights, or bring more in. */
 @Composable
-private fun AnnotationChapterHeader(title: String, count: Int) {
-    val stack = YomuTheme.stack
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(stack.sheet)
-            .padding(start = YomuTheme.space.lg, end = YomuTheme.space.lg, top = YomuTheme.space.sm, bottom = 6.dp)
-            .semantics(mergeDescendants = true) { heading() },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.sm),
-    ) {
-        Text(
-            text = title,
-            color = stack.ink,
-            style = StackType.Label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (count > 1) Text(text = "$count", color = stack.faint, style = ReaderFigures)
-    }
-}
-
-/**
- * The Highlights tab's quiet header: how many there are (and how many carry notes), and a ⋯ menu
- * to export them or import more.
- */
-@Composable
-private fun HighlightsActionsRow(
-    summary: String?,
-    calibreAvailable: Boolean,
-    onAnnotationAction: (AnnotationTransferAction) -> Unit,
-) {
+private fun HighlightsMenu(calibreAvailable: Boolean, onAnnotationAction: (AnnotationTransferAction) -> Unit) {
     val stack = YomuTheme.stack
     var menuOpen by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = YomuTheme.space.lg, end = YomuTheme.space.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = summary.orEmpty(),
-            color = stack.muted,
-            style = StackType.Caption,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+    Box {
+        YomuIconButton(
+            icon = StackIcons.MoreHoriz,
+            contentDescription = "Highlight options",
+            tint = stack.muted,
+            onClick = {
+                menuOpen = true
+                onAnnotationAction(AnnotationTransferAction.MenuOpened)
+            },
         )
-        Box {
-            YomuIconButton(
-                icon = StackIcons.MoreHoriz,
-                contentDescription = "Highlight options",
-                tint = stack.muted,
-                onClick = {
-                    menuOpen = true
-                    onAnnotationAction(AnnotationTransferAction.MenuOpened)
-                },
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = stack.menu,
+            tonalElevation = 0.dp,
+            shadowElevation = 8.dp,
+            border = if (stack.isDark) BorderStroke(1.dp, stack.rule) else null,
+            modifier = Modifier.width(264.dp),
+        ) {
+            AnnotationTransferMenuItems(
+                calibreAvailable = calibreAvailable,
+                onAction = onAnnotationAction,
+                closeMenu = { menuOpen = false },
             )
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-                shape = RoundedCornerShape(16.dp),
-                containerColor = stack.menu,
-                tonalElevation = 0.dp,
-                shadowElevation = 8.dp,
-                border = if (stack.isDark) BorderStroke(1.dp, stack.rule) else null,
-                modifier = Modifier.width(264.dp),
-            ) {
-                AnnotationTransferMenuItems(
-                    calibreAvailable = calibreAvailable,
-                    onAction = onAnnotationAction,
-                    closeMenu = { menuOpen = false },
-                )
-            }
         }
-    }
-}
-
-/** "12 highlights · 3 notes"; null when there are none. */
-internal fun highlightsSummary(highlights: List<ReaderHighlight>): String? {
-    if (highlights.isEmpty()) return null
-    val notes = highlights.count { !it.note.isNullOrBlank() }
-    val count = if (highlights.size == 1) "1 highlight" else "${highlights.size} highlights"
-    return when (notes) {
-        0 -> count
-        1 -> "$count · 1 note"
-        else -> "$count · $notes notes"
     }
 }
 

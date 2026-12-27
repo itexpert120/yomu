@@ -1,196 +1,324 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.itexpert120.yomu.feature.reader
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.core.designsystem.StackType
-import com.itexpert120.yomu.core.designsystem.YomuWidthClass
+import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
-import com.itexpert120.yomu.core.designsystem.yomuChromeEnter
-import com.itexpert120.yomu.core.designsystem.yomuChromeExit
+import com.itexpert120.yomu.core.designsystem.yomuPopupEnter
+import com.itexpert120.yomu.core.designsystem.yomuPopupExit
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.reader.ReaderTocItem
-import kotlinx.coroutines.delay
 import kotlin.math.ceil
 
-/**
- * Stack's reader top bar, in the sheet colour, on a hairline rule: back · titles · bookmark. On a
- * phone the titles are the chapter's label over its name ("Chapter VII" / "The Piper at the Gates
- * of Dawn"); on a wide window, where the bar spans a spread, the book over the whole chapter title.
- * Its full measured height (status area included) is reported for the page inset.
+/*
+ * What the reader draws over a book, in the page's own colours (ReaderPageColors): the chapter's name
+ * and the page number in the margins, as a printed book has them; two discs after a tap, close at the
+ * top and the menu at the bottom, by the thumb; and the menu itself, a small card in that corner.
  */
+
+/** Where the margin words sit for this window, and what they leave the text. */
+@Immutable
+internal data class ReaderMargins(
+    /** The top of the chapter's name, and of the line of the discs around it. */
+    val titleTop: Dp,
+    /** The page number's distance from the bottom edge. */
+    val numberBottom: Dp,
+    /** Kept clear above and below the text of a paged book. */
+    val textTop: Dp,
+    val textBottom: Dp,
+)
+
 @Composable
-internal fun ReaderTopBar(
-    chapter: String,
-    colors: ReaderChromeColors,
-    isBookmarked: Boolean,
-    onBack: () -> Unit,
-    onToggleBookmark: () -> Unit,
-    onContentHeight: (Int) -> Unit,
+internal fun rememberReaderMargins(): ReaderMargins {
+    val top = WindowInsets.displayCutout.union(WindowInsets.statusBarsIgnoringVisibility).asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    // A tall status area (a camera in it) already sets the name well down the screen.
+    val titleTop = top + if (top >= 40.dp) 2.dp else 10.dp
+    val numberBottom = maxOf(bottom, 16.dp) + 4.dp
+    return ReaderMargins(
+        titleTop = titleTop,
+        numberBottom = numberBottom,
+        // The page adds 16dp of its own at both ends.
+        textTop = titleTop + MarginLine + 4.dp,
+        textBottom = numberBottom + MarginLine,
+    )
+}
+
+private val MarginLine = 16.dp
+
+// The discs lie either side of the words.
+private val MarginSideRoom = 72.dp
+
+/** The words in the top and bottom margins. A spread's two page numbers each stand under their page. */
+@Composable
+internal fun BoxScope.ReaderMarginText(
+    top: String?,
+    bottom: String?,
+    margins: ReaderMargins,
     modifier: Modifier = Modifier,
-    bookTitle: String? = null,
-    // Over a full-screen page (immersive): no bar, only the controls floating above the text.
-    floating: Boolean = false,
+    /** Over a scrolling page there is no margin: the words get the page's colour behind them. */
+    washed: Boolean = false,
+    below: Dp = 0.dp,
 ) {
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val wide = YomuWidthClass.fromWidth(windowWidth).isWide
-    // One quiet line: the chapter as the book names it ("Chapter I. Down the Rabbit-Hole").
-    val title = chapter.ifBlank { bookTitle?.takeIf { it.isNotBlank() } ?: "Reading" }
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .onSizeChanged { onContentHeight(it.height) }
-            // The page's own colour, with no line under it: the bar is part of the page, not a band
-            // over it.
-            .background(
-                if (floating) {
-                    // A soft wash, so the status icons and buttons stay legible over text.
-                    Brush.verticalGradient(0f to colors.page, 0.8f to colors.page.copy(alpha = 0.95f), 1f to colors.page.copy(alpha = 0f))
-                } else {
-                    SolidColor(colors.page)
-                },
-            ),
-    ) {
-        // The navigator draws edge-to-edge: keep the cutout/status area solid bar colour.
-        Spacer(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.displayCutout.union(WindowInsets.statusBarsIgnoringVisibility)),
+    val stack = YomuTheme.stack
+    val style = StackType.Value.copy(fontSize = 13.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum")
+    if (washed) {
+        Box(
+            modifier.align(Alignment.TopCenter).fillMaxWidth().height(margins.textTop + 32.dp)
+                .background(Brush.verticalGradient(0f to stack.desk, 0.7f to stack.desk, 1f to stack.desk.copy(alpha = 0f))),
         )
-        Row(
-            modifier = Modifier
+        Box(
+            modifier.align(Alignment.BottomCenter).fillMaxWidth().height(margins.textBottom + 40.dp)
+                .background(Brush.verticalGradient(0f to stack.desk.copy(alpha = 0f), 0.35f to stack.desk, 1f to stack.desk)),
+        )
+    }
+    if (!top.isNullOrBlank()) {
+        Text(
+            text = top,
+            color = stack.muted,
+            style = style,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier
+                .align(Alignment.TopCenter)
+                .padding(top = margins.titleTop)
+                .padding(horizontal = MarginSideRoom)
                 .fillMaxWidth()
-                .height(ReaderTopBarHeight)
-                .padding(
-                    horizontal = if (wide) {
-                        16.dp
-                    } else if (floating) {
-                        12.dp
-                    } else {
-                        6.dp
-                    },
-                ),
-            verticalAlignment = Alignment.CenterVertically,
+                .semantics { heading() },
+        )
+    }
+    if (!bottom.isNullOrBlank()) {
+        val pages = bottom.split('–')
+        Row(
+            modifier.align(Alignment.BottomCenter)
+                .padding(bottom = margins.numberBottom + below)
+                .padding(horizontal = if (pages.size == 2) 0.dp else MarginSideRoom)
+                .fillMaxWidth(),
         ) {
-            IconButton(
-                onClick = onBack,
-                colors = IconButtonDefaults.iconButtonColors(contentColor = colors.ink),
-                modifier = Modifier.size(48.dp).then(if (floating) Modifier.floatingDisc(colors) else Modifier),
-            ) {
-                Icon(StackIcons.ArrowBack, contentDescription = "Back")
-            }
-            if (floating) {
-                // On its own pill, so it never runs into the text underneath.
-                Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = title,
-                        color = colors.muted,
-                        style = StackType.Label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .floatingSurface(colors)
-                            .padding(horizontal = 14.dp, vertical = 9.dp)
-                            .semantics { heading() },
-                    )
-                }
-            } else {
+            pages.forEach { page ->
                 Text(
-                    text = title,
-                    color = colors.ink,
-                    style = StackType.Heading,
+                    text = page,
+                    color = stack.muted,
+                    style = style,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp)
-                        .semantics { heading() },
-                )
-            }
-            IconToggleButton(
-                checked = isBookmarked,
-                onCheckedChange = { onToggleBookmark() },
-                colors = IconButtonDefaults.iconToggleButtonColors(
-                    contentColor = colors.ink,
-                    checkedContentColor = colors.ink,
-                ),
-                modifier = Modifier.size(48.dp).then(if (floating) Modifier.floatingDisc(colors) else Modifier),
-            ) {
-                Icon(
-                    imageVector = if (isBookmarked) StackIcons.BookmarkFilled else StackIcons.Bookmark,
-                    contentDescription = if (isBookmarked) "Remove bookmark" else "Add bookmark",
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
     }
 }
 
-/** A floating control's own surface: a raised disc with a hairline, so it reads over text. */
-private fun Modifier.floatingDisc(colors: ReaderChromeColors): Modifier = this
-    .padding(2.dp)
-    .floatingSurface(colors)
+/** A page that is kept carries a small mark in its corner. */
+@Composable
+internal fun BoxScope.ReaderBookmarkMark(shown: Boolean, margins: ReaderMargins) {
+    AnimatedVisibility(
+        visible = shown,
+        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        modifier = Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = margins.titleTop - 3.dp),
+    ) {
+        Icon(StackIcons.BookmarkFilled, contentDescription = "Bookmarked", tint = YomuTheme.stack.muted, modifier = Modifier.size(22.dp))
+    }
+}
 
-private fun Modifier.floatingSurface(colors: ReaderChromeColors): Modifier = this
-    .clip(CircleShape)
-    .background(lerp(colors.page, colors.ink, if (colors.isLight) 0.06f else 0.14f))
-    .border(1.dp, colors.rule, CircleShape)
+/** What the menu shows and does. */
+internal class ReaderMenuActions(
+    val onContents: () -> Unit,
+    val onSearch: () -> Unit,
+    val onDisplay: () -> Unit,
+    val onToggleBookmark: () -> Unit,
+)
 
-// One 56dp row below the status area, on phones and across a spread alike.
-private val ReaderTopBarHeight = 56.dp
+/** After a tap: close at the top, the menu at the bottom; [menuOpen] puts the menu in its disc's place. */
+@Composable
+internal fun BoxScope.ReaderControls(
+    visible: Boolean,
+    menuOpen: Boolean,
+    margins: ReaderMargins,
+    progressPercent: Int?,
+    bookmarked: Boolean,
+    onClose: () -> Unit,
+    onOpenMenu: () -> Unit,
+    actions: ReaderMenuActions,
+) {
+    val enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
+    val exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+    // Centred on the line of the margin's words.
+    val discShift = 24.dp - MarginLine / 2
+    AnimatedVisibility(
+        visible = visible,
+        enter = enter,
+        exit = exit,
+        modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp).offset(y = (margins.titleTop - discShift).coerceAtLeast(0.dp)),
+    ) {
+        ReaderDisc(StackIcons.Close, "Close book", onClose)
+    }
+    AnimatedVisibility(
+        visible = visible && !menuOpen,
+        enter = enter,
+        exit = exit,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = (margins.numberBottom - discShift).coerceAtLeast(0.dp)),
+    ) {
+        ReaderDisc(StackIcons.Toc, "Menu", onOpenMenu)
+    }
+    AnimatedVisibility(
+        visible = visible && menuOpen,
+        enter = yomuPopupEnter(TransformOrigin(1f, 1f)),
+        exit = yomuPopupExit(TransformOrigin(1f, 1f)),
+        modifier = Modifier.align(Alignment.BottomEnd),
+    ) {
+        ReaderMenuCard(
+            progressPercent = progressPercent,
+            bookmarked = bookmarked,
+            actions = actions,
+            modifier = Modifier.padding(start = 24.dp, top = 40.dp, end = 16.dp, bottom = margins.numberBottom),
+        )
+    }
+}
 
-// The height over which the page fades out above the controls.
-private val PanelFadeRoom = 56.dp
+/** A 40dp disc in a 48dp target. */
+@Composable
+internal fun ReaderDisc(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val stack = YomuTheme.stack
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .padding(4.dp)
+            .clip(CircleShape)
+            .background(stack.raised)
+            .yomuPressable(onClick = onClick, shape = CircleShape)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = stack.ink, modifier = Modifier.size(21.dp))
+    }
+}
+
+/** Contents, Search, Display, Bookmark: the four things a reader stops for. */
+@Composable
+internal fun ReaderMenuCard(
+    progressPercent: Int?,
+    bookmarked: Boolean,
+    actions: ReaderMenuActions,
+    modifier: Modifier = Modifier,
+) {
+    val stack = YomuTheme.stack
+    Column(
+        modifier = modifier
+            .width(236.dp)
+            .readerFloatingCard(ReaderMenuShape)
+            .pointerInput(Unit) { detectTapGestures { } }
+            .padding(6.dp),
+    ) {
+        ReaderMenuRow("Contents", actions.onContents, detail = progressPercent?.let { "$it%" }) {
+            Icon(StackIcons.Toc, contentDescription = null, tint = stack.ink, modifier = Modifier.size(24.dp))
+        }
+        ReaderMenuRow("Search", actions.onSearch) {
+            Icon(StackIcons.Search, contentDescription = null, tint = stack.ink, modifier = Modifier.size(24.dp))
+        }
+        ReaderMenuRow("Display", actions.onDisplay) {
+            Text("Aa", color = stack.ink, style = StackType.Row.copy(fontWeight = FontWeight.SemiBold))
+        }
+        ReaderMenuRow(if (bookmarked) "Bookmarked" else "Bookmark", actions.onToggleBookmark, on = bookmarked) {
+            Icon(
+                if (bookmarked) StackIcons.BookmarkFilled else StackIcons.Bookmark,
+                contentDescription = null,
+                tint = stack.ink,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
+private val ReaderMenuShape = RoundedCornerShape(26.dp)
+private val ReaderMenuRowShape = RoundedCornerShape(20.dp)
+
+@Composable
+private fun ReaderMenuRow(label: String, onClick: () -> Unit, detail: String? = null, on: Boolean? = null, mark: @Composable () -> Unit) {
+    val stack = YomuTheme.stack
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 50.dp)
+            .clip(ReaderMenuRowShape)
+            .yomuPressable(onClick = onClick, shape = ReaderMenuRowShape, pressedScale = 1f)
+            .semantics(mergeDescendants = true) { if (on != null) stateDescription = if (on) "On" else "Off" }
+            .padding(start = 18.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = stack.ink, style = StackType.Row.copy(fontWeight = FontWeight.Medium), maxLines = 1)
+        if (detail != null) Text(detail, color = stack.muted, style = StackType.Row, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { mark() }
+    }
+}
+
+/** The surface of what floats over the page: the sheet's colour, a hairline and one soft shadow. */
+@Composable
+internal fun Modifier.readerFloatingCard(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val stack = YomuTheme.stack
+    return this
+        .dropShadow(shape, Shadow(radius = 28.dp, spread = (-4).dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = if (stack.isDark) 0.5f else 0.2f)))
+        .clip(shape)
+        .background(stack.elevated)
+        .border(1.dp, stack.rule, shape)
+}
 
 /** "3 pages left in chapter" (paged) or "12% of chapter left" (scroll); null while unknown. */
 internal fun chapterRemainingLabel(layout: ReaderLayout, pagesLeft: Int?, chapterProgression: Double): String? = when (layout) {
@@ -205,177 +333,18 @@ internal fun chapterRemainingLabel(layout: ReaderLayout, pagesLeft: Int?, chapte
     ReaderLayout.Scroll -> "${chapterPercentLeft(chapterProgression)}% of chapter left"
 }
 
-private fun chapterPercentLeft(chapterProgression: Double): Int = ceil((1.0 - chapterProgression.coerceIn(0.0, 1.0)) * 100.0).toInt().coerceIn(0, 100)
+internal fun chapterPercentLeft(chapterProgression: Double): Int = ceil((1.0 - chapterProgression.coerceIn(0.0, 1.0)) * 100.0).toInt().coerceIn(0, 100)
 
 /**
- * The reader menu's controls: where you are in the chapter and the book, a position slider that
- * scrubs within the chapter, and the four reader actions. A card floating clear of the edges (max 640),
- * drawn in the page's colours.
+ * The bottom margin's words. Reading: the printed page, or how far into the book it is when the book
+ * has no page numbers. After a tap, out of how many ("27 of 194").
  */
-@Composable
-internal fun BoxScope.ReaderControlsPanel(
-    visible: Boolean,
-    colors: ReaderChromeColors,
-    remainingLabel: String?,
-    progressPercent: Int?,
-    chapterProgression: Double,
-    onSeekChapter: (Double) -> Unit,
-    onContents: () -> Unit,
-    onSearch: () -> Unit,
-    onMarks: () -> Unit,
-    onDisplay: () -> Unit,
-) {
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val wide = YomuWidthClass.fromWidth(windowWidth).isWide
-    val navInset = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
-        .asPaddingValues().calculateBottomPadding()
-    AnimatedVisibility(
-        visible = visible,
-        enter = yomuChromeEnter(),
-        exit = yomuChromeExit(),
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth(),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                // No card: the page's own colour fades in under the controls, as under the top bar.
-                .background(
-                    Brush.verticalGradient(
-                        0f to colors.page.copy(alpha = 0f),
-                        // Solid by the caption, so no text shows between the controls.
-                        0.24f to colors.page.copy(alpha = 0.98f),
-                        1f to colors.page,
-                    ),
-                )
-                .padding(top = PanelFadeRoom, bottom = navInset + if (wide) 20.dp else 8.dp),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 28.dp)
-                    .widthIn(max = 480.dp)
-                    .fillMaxWidth()
-                    // Swallow taps so they never reach the page under the controls.
-                    .pointerInput(Unit) { detectTapGestures { } },
-            ) {
-                ReaderPositionControl(
-                    colors = colors,
-                    remainingLabel = remainingLabel,
-                    progressPercent = progressPercent,
-                    chapterProgression = chapterProgression,
-                    onSeekChapter = onSeekChapter,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    ReaderPanelAction("Contents", onContents, colors) {
-                        Icon(StackIcons.Toc, contentDescription = null, tint = colors.ink)
-                    }
-                    ReaderPanelAction("Search", onSearch, colors) {
-                        Icon(StackIcons.Search, contentDescription = null, tint = colors.ink)
-                    }
-                    ReaderPanelAction("Bookmarks", onMarks, colors) {
-                        Icon(StackIcons.Bookmarks, contentDescription = null, tint = colors.ink)
-                    }
-                    ReaderPanelAction("Display", onDisplay, colors) {
-                        Text(
-                            text = "Aa",
-                            color = colors.ink,
-                            style = StackType.Heading.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * The caption row and position slider. The slider scrubs the chapter being read: the thumb shows
- * how far through it you are, dragging previews how much of it would be left, and releasing goes
- * there. Until the page reports the new place, the thumb stays where it was let go.
- */
-@Composable
-private fun ReaderPositionControl(
-    colors: ReaderChromeColors,
-    remainingLabel: String?,
-    progressPercent: Int?,
-    chapterProgression: Double,
-    onSeekChapter: (Double) -> Unit,
-) {
-    val haptics = LocalHapticFeedback.current
-    var preview by remember { mutableStateOf<Float?>(null) }
-    var seekTarget by remember { mutableStateOf<Float?>(null) }
-    // The page has reported a new place: follow it again.
-    LaunchedEffect(chapterProgression) { seekTarget = null }
-    // A seek that lands where it started reports nothing new; don't hold the thumb for ever.
-    LaunchedEffect(seekTarget) {
-        if (seekTarget != null) {
-            delay(SeekHoldMillis)
-            seekTarget = null
-        }
-    }
-    val previewFraction = preview
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = previewFraction?.let { "${chapterPercentLeft(it.toDouble())}% of chapter left" } ?: remainingLabel.orEmpty(),
-            color = if (previewFraction != null) colors.ink else colors.muted,
-            style = ReaderFigures,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = progressPercent?.let { "$it%" }.orEmpty(),
-            color = colors.muted,
-            style = ReaderFigures,
-            modifier = Modifier.padding(start = 12.dp),
-        )
-    }
-    val shown = seekTarget ?: chapterProgression.toFloat().coerceIn(0f, 1f)
-    ReaderChromeSlider(
-        fraction = shown,
-        fill = colors.ink,
-        track = colors.track,
-        contentDescription = "Position in chapter",
-        stateDescription = "${100 - chapterPercentLeft(shown.toDouble())}% of chapter read",
-        onDrag = { fraction ->
-            val step = (fraction * SeekTicks).toInt()
-            if (preview?.let { (it * SeekTicks).toInt() } != step) {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-            }
-            preview = fraction
-        },
-        onDragEnd = { preview = null },
-        onSeek = { fraction ->
-            preview = null
-            seekTarget = fraction
-            onSeekChapter(fraction.toDouble())
-        },
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-    )
-}
-
-/** A tick each tenth of the chapter while scrubbing. */
-private const val SeekTicks = 10
-
-private const val SeekHoldMillis = 1_500L
-
-/** A panel action: its icon alone on a floating disc, named for TalkBack. */
-@Composable
-private fun ReaderPanelAction(label: String, onClick: () -> Unit, colors: ReaderChromeColors, icon: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(52.dp)
-            .floatingSurface(colors)
-            .yomuPressable(onClick = onClick, shape = CircleShape)
-            .semantics(mergeDescendants = true) { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        icon()
+internal fun marginPageLabel(pageLabel: String?, lastPage: String?, progressPercent: Int?, tapped: Boolean): String? {
+    val page = pageLabel?.trim()?.takeIf { it.isNotEmpty() }
+    return when {
+        page == null -> progressPercent?.let { if (tapped) "$it% of the book" else "$it%" }
+        tapped && lastPage != null -> "${page.replace("–", " and ")} of $lastPage"
+        else -> page
     }
 }
 

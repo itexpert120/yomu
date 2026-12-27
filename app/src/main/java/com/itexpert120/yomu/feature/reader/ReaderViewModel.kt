@@ -10,6 +10,7 @@ import com.itexpert120.yomu.core.model.ReaderThemeMode
 import com.itexpert120.yomu.data.books.ChapterReadState
 import com.itexpert120.yomu.data.books.ChapterReading
 import com.itexpert120.yomu.data.fonts.FontRepository
+import com.itexpert120.yomu.data.reader.RecentBookSearches
 import com.itexpert120.yomu.data.settings.ReaderSettingsRepository
 import com.itexpert120.yomu.feature.annotations.AnnotationTransfer
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferState
@@ -32,6 +33,7 @@ data class ReaderUiState(
     val chapterReads: ChapterReadState = ChapterReadState.Empty,
     /** Export / import of the book's highlights and notes (Browse → Highlights). */
     val annotationTransfer: AnnotationTransferState = AnnotationTransferState(),
+    val recentSearches: List<String> = emptyList(),
 )
 
 @HiltViewModel
@@ -42,6 +44,7 @@ class ReaderViewModel @Inject constructor(
     fonts: FontRepository,
     chapterReading: ChapterReading,
     annotationPort: BookAnnotationsTransferPort,
+    private val recentSearches: RecentBookSearches,
 ) : ViewModel() {
     private val bookId = BookId(requireNotNull(savedStateHandle["bookId"]))
     private val readingExperience = experienceFactory.create(
@@ -69,6 +72,9 @@ class ReaderViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            recentSearches.terms.collect { terms -> _state.update { it.copy(recentSearches = terms) } }
+        }
+        viewModelScope.launch {
             annotations.state.collect { transfer -> _state.update { it.copy(annotationTransfer = transfer) } }
         }
         viewModelScope.launch {
@@ -93,6 +99,11 @@ class ReaderViewModel @Inject constructor(
         _state.update { it.copy(chrome = reduceChrome(it.chrome, action)) }
         val after = _state.value.chrome.controlsVisible
         if (after != before) readingExperience.setControlsShown(after)
+        when (action) {
+            ReaderAction.SubmitSearch -> recentSearches.add(_state.value.experience.searchQuery)
+            is ReaderAction.SearchInBook -> recentSearches.add(action.text)
+            else -> Unit
+        }
         when (action) {
             is ReaderAction.ApplyCustomTheme -> applyCustomTheme(action.theme)
             is ReaderAction.SaveCustomTheme -> saveCustomTheme(action.name)

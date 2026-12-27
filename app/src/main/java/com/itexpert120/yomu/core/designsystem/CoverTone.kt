@@ -165,7 +165,12 @@ private fun mix(under: Color, over: Color, share: Float) = Color(
 @Composable
 fun YomuCoverTheme(seed: Color, content: @Composable () -> Unit) {
     val page = YomuTheme.stack
-    val colors = remember(page, seed) { page.onCover(seed) }
+    YomuSurfaceTheme(remember(page, seed) { page.onCover(seed) }, content)
+}
+
+/** Runs [content] in [colors] instead of the app's: a cover's surface, or the reader's page. */
+@Composable
+fun YomuSurfaceTheme(colors: StackColors, content: @Composable () -> Unit) {
     val indication = LocalIndication.current
     MaterialExpressiveTheme(
         colorScheme = remember(colors) { colors.toColorScheme() },
