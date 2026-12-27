@@ -43,6 +43,7 @@ object DatabaseModule {
             YomuDatabase.MIGRATION_16_17,
             YomuDatabase.MIGRATION_17_18,
             YomuDatabase.MIGRATION_18_19,
+            YomuDatabase.MIGRATION_19_20,
         )
         .addCallback(BookDeletionRecovery(bookFiles))
         .build()

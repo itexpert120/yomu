@@ -95,7 +95,7 @@ when that file is imported.
 | `bookSettings/<sha>` | Per-book reader settings override, minus device-specific fields. |
 | `shelf/<sha>` | The book's collections (sorted ids) and manual status (On hold / Dropped), applied as one unit; a book in no collection and with no status has no record. |
 | `collection/<id>` | A user collection's name and position (ids are UUIDs); deleting one removes its memberships on every device. |
-| `session/<id>` | One reading session (book, start, seconds). Rollups (days, totals) are rebuilt from sessions on each device. |
+| `session/<id>` | One reading session (book, start, seconds, and the pages read where they were counted). Rollups (days, totals) are rebuilt from sessions on each device. |
 | `settings/readerDefaults` | Global reader defaults, minus device-specific fields. |
 | `settings/app` | Theme mode and colour style. |
 | `settings/library` | Sort, group, view mode, cover crop. |

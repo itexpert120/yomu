@@ -24,7 +24,7 @@ class StatsRetentionTest {
             val stats = repository.stats.first()
             assertEquals(1, stats.sessionCount)
             assertEquals(60L, stats.totalReadingSeconds)
-            assertEquals(1, repository.recentSessions.first().size)
+            assertEquals(1, repository.sessions.first().size)
         } finally {
             database.close()
         }

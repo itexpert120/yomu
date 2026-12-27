@@ -133,7 +133,7 @@ internal fun AboutScreen(
             }
         }
         Text(
-            text = "© 2026 IT Expert 120. Open Reader is an independent application.",
+            text = "© 2026 itexpert120. Open Reader is an independent application.",
             style = StackType.Value,
             color = stack.muted,
         )
@@ -219,7 +219,7 @@ private const val FeedbackAddress = "itexpert120@outlook.com"
 private val PrivacySections = listOf(
     ProseSection(
         "Who we are",
-        "Open Reader is developed by IT Expert 120. Privacy questions can be sent to itexpert120@outlook.com.",
+        "Open Reader is developed by itexpert120. Privacy questions can be sent to itexpert120@outlook.com.",
     ),
     ProseSection(
         "Offline by default",

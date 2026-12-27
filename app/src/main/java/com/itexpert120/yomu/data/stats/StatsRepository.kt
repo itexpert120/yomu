@@ -10,6 +10,7 @@ import com.itexpert120.yomu.core.database.YomuDatabase
 import com.itexpert120.yomu.core.model.BookId
 import com.itexpert120.yomu.core.model.BookReadingTime
 import com.itexpert120.yomu.core.model.DailyReading
+import com.itexpert120.yomu.core.model.FinishedBook
 import com.itexpert120.yomu.core.model.ManualStatus
 import com.itexpert120.yomu.core.model.ReadingSessionItem
 import com.itexpert120.yomu.core.model.ReadingStats
@@ -61,7 +62,13 @@ class StatsRepository internal constructor(
     private var lastReadingSeconds: Pair<BookId, Long>? = null
 
     /** Logs a finished reading session and folds its time into the day it started. */
-    suspend fun recordSession(bookId: BookId, startedAtMillis: Long, seconds: Long, operationId: String = UUID.randomUUID().toString()) {
+    suspend fun recordSession(
+        bookId: BookId,
+        startedAtMillis: Long,
+        seconds: Long,
+        operationId: String = UUID.randomUUID().toString(),
+        pages: Double? = null,
+    ) {
         if (seconds <= 0L) return
         database.withTransaction {
             insertSessionWithRollups(
@@ -70,6 +77,7 @@ class StatsRepository internal constructor(
                 startedAtMillis = startedAtMillis,
                 seconds = seconds,
                 uuid = operationId,
+                pages = pages,
             )
         }
     }
@@ -78,10 +86,10 @@ class StatsRepository internal constructor(
      * Folds in a session recorded on another device, exactly once (keyed by its [uuid]). [bookId]
      * is the local book, or a `sync:<sha256>` placeholder until that book is imported here.
      */
-    suspend fun applySyncedSession(uuid: String, bookId: String, bookSha256: String, startedAtMillis: Long, seconds: Long) {
+    suspend fun applySyncedSession(uuid: String, bookId: String, bookSha256: String, startedAtMillis: Long, seconds: Long, pages: Double? = null) {
         if (seconds <= 0L) return
         database.withTransaction {
-            insertSessionWithRollups(bookId, bookSha256, startedAtMillis, seconds, uuid)
+            insertSessionWithRollups(bookId, bookSha256, startedAtMillis, seconds, uuid, pages)
         }
     }
 
@@ -92,6 +100,7 @@ class StatsRepository internal constructor(
         startedAtMillis: Long,
         seconds: Long,
         uuid: String,
+        pages: Double?,
     ) {
         if (dao.insertReadingWriteReceipt(ReadingWriteReceipt(uuid)) == -1L) return
         dao.insertReadingSession(
@@ -101,6 +110,7 @@ class StatsRepository internal constructor(
                 seconds = seconds,
                 uuid = uuid,
                 bookSha256 = bookSha256,
+                pages = pages,
             ),
         )
         // Bucket by the session's start day (local) so a session that crosses midnight isn't
@@ -184,8 +194,6 @@ class StatsRepository internal constructor(
                 }
             },
             chaptersRead = chaptersRead,
-            estimatedWordsRead = (day.totalSeconds / 60.0 * WORDS_PER_MINUTE).toLong(),
-            estimatedReadingSpeedWpm = if (day.totalSeconds > 0L) WORDS_PER_MINUTE else 0,
             sessionCount = session.count,
             averageSessionSeconds = session.averageSeconds,
             longestSessionSeconds = session.longestSeconds,
@@ -235,8 +243,9 @@ class StatsRepository internal constructor(
         }
     }.distinctUntilChanged()
 
-    val recentSessions: Flow<List<ReadingSessionItem>> = combine(
-        dao.observeRecentSessions(RECENT_LIMIT),
+    /** Every session still kept, newest first. */
+    val sessions: Flow<List<ReadingSessionItem>> = combine(
+        dao.observeRecentSessions(MAX_RETAINED_SESSIONS),
         dao.observeBooks(),
     ) { sessions, books ->
         val byId = books.associateBy { it.id }
@@ -248,9 +257,18 @@ class StatsRepository internal constructor(
                 coverImagePath = book?.coverImagePath,
                 startedAt = it.startedAt,
                 seconds = it.seconds,
+                pages = it.pages,
             )
         }
-    }
+    }.distinctUntilChanged()
+
+    /** Books read to their end, latest first; On hold and Dropped ones never count. */
+    val finishedBooks: Flow<List<FinishedBook>> = dao.observeBooks().map { books ->
+        books
+            .filter { it.finishedAt > 0L && ShelfStatus.of(it.progress, ManualStatus.fromStoredName(it.manualStatus)) == ShelfStatus.Finished }
+            .sortedByDescending { it.finishedAt }
+            .map { FinishedBook(it.id, it.title, it.coverImagePath, it.finishedAt) }
+    }.distinctUntilChanged()
 
     private fun total(active: List<Pair<LocalDate, Long>>, windowDays: Int, today: LocalDate): Long {
         val cutoff = today.minusDays((windowDays - 1).toLong())
@@ -299,8 +317,6 @@ class StatsRepository internal constructor(
     )
 
     private companion object {
-        const val WORDS_PER_MINUTE = 200
-        const val RECENT_LIMIT = 300
         const val MAX_RETAINED_SESSIONS = 10_000
         const val PRUNE_SLACK_SESSIONS = 500
     }

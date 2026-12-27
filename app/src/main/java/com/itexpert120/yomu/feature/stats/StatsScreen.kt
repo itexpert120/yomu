@@ -13,14 +13,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,10 +29,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,17 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,11 +47,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itexpert120.yomu.app.navigation.LocalYomuNavigationBarShown
 import com.itexpert120.yomu.core.designsystem.StackCompactHeader
-import com.itexpert120.yomu.core.designsystem.StackCompactHeaderHeight
 import com.itexpert120.yomu.core.designsystem.StackHeaderFadeDistance
 import com.itexpert120.yomu.core.designsystem.StackHeaderSnap
 import com.itexpert120.yomu.core.designsystem.StackTitleRow
-import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuAppSurface
 import com.itexpert120.yomu.core.designsystem.YomuButton
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
@@ -73,12 +57,10 @@ import com.itexpert120.yomu.core.designsystem.YomuEmptyState
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
-import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.rememberStackHeaderFling
-import com.itexpert120.yomu.core.designsystem.stackPinnedEdgeFade
-import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
 import com.itexpert120.yomu.core.model.BookReadingTime
 import com.itexpert120.yomu.core.model.DailyReading
+import com.itexpert120.yomu.core.model.FinishedBook
 import com.itexpert120.yomu.core.model.ReadingSessionItem
 import com.itexpert120.yomu.core.model.ReadingStats
 import java.time.LocalDate
@@ -86,16 +68,24 @@ import java.time.ZoneId
 
 /** [onOpenLibrary] is the "no reading yet" state's way out; the state shows no button without it. */
 @Composable
-fun StatsRoute(onOpenLibrary: (() -> Unit)? = null) {
+fun StatsRoute(onOpenLibrary: (() -> Unit)? = null, onOpenBook: ((String) -> Unit)? = null) {
     val viewModel: StatsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     var period by rememberSaveable { mutableStateOf(StatsPeriod.Week) }
+    // The picked day; until one is picked, today, whichever day that comes to be.
+    var pickedDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    val today = state.trend.today
     StatsScreen(
         state = state,
         period = period,
-        onPeriodChange = { period = it },
+        day = pickedDay?.let(LocalDate::ofEpochDay)?.coerceIn(state.trend.firstDay, today) ?: today,
+        onPick = { next, day ->
+            period = next
+            pickedDay = day.takeIf { it != today }?.toEpochDay()
+        },
         onRetry = viewModel::retry,
         onOpenLibrary = onOpenLibrary,
+        onOpenBook = onOpenBook,
     )
 }
 
@@ -105,24 +95,27 @@ private val StatsUiState.phase: StatsPhase
     get() = when {
         isLoading -> StatsPhase.Loading
         error != null -> StatsPhase.Error
-        !stats.hasActivity && bookTimes.isEmpty() && history.isEmpty() -> StatsPhase.Empty
+        !stats.hasActivity && bookTimes.isEmpty() && year.finished.isEmpty() -> StatsPhase.Empty
         else -> StatsPhase.Content
     }
 
 /**
- * Statistics: how long you read this week or month and its chart, three facts, then the books the
- * time went to and the last few times you read. One plain column on the page at every width.
+ * Statistics: the year first (books finished, their covers), every day you read, then a day, week or
+ * month at a time with the books it went to, how you read, and all time by book.
  */
 @Composable
 fun StatsScreen(
     state: StatsUiState,
     period: StatsPeriod,
-    onPeriodChange: (StatsPeriod) -> Unit,
+    day: LocalDate,
+    onPick: (StatsPeriod, LocalDate) -> Unit,
     onRetry: () -> Unit = {},
     onOpenLibrary: (() -> Unit)? = null,
+    onOpenBook: ((String) -> Unit)? = null,
 ) {
     YomuAppSurface {
-        val wide = YomuWidthClass.fromWidth(maxWidth).isWide
+        val widthClass = YomuWidthClass.fromWidth(maxWidth)
+        val wide = widthClass.isWide
         val gutter = if (wide) 40.dp else 24.dp
         val fade = fadeTransition()
         AnimatedContent(
@@ -131,7 +124,7 @@ fun StatsScreen(
             label = "statsPhase",
         ) { phase ->
             when (phase) {
-                StatsPhase.Loading -> StatsSkeleton(period, onPeriodChange, wide, gutter)
+                StatsPhase.Loading -> StatsSkeleton(gutter)
 
                 StatsPhase.Error -> StatsStatePane(gutter) {
                     YomuEmptyState(
@@ -149,7 +142,7 @@ fun StatsScreen(
                     )
                 }
 
-                StatsPhase.Content -> StatsContent(state, period, onPeriodChange, wide, gutter)
+                StatsPhase.Content -> StatsContent(state, period, day, onPick, onOpenBook, wide, widthClass.isExpanded, gutter)
             }
         }
     }
@@ -162,29 +155,15 @@ private fun fadeTransition(): ContentTransform {
     return remember(enter, exit) { fadeIn(enter) togetherWith fadeOut(exit) }
 }
 
-/** The title row with the Week / Month choice; its track ends 12dp short of the content's edge. */
-@Composable
-private fun StatsTitle(
-    period: StatsPeriod?,
-    onPeriodChange: (StatsPeriod) -> Unit,
-    gutter: Dp,
-    collapse: (() -> Float)? = null,
-) {
-    StackTitleRow(
-        title = "Statistics",
-        gutter = gutter,
-        endPadding = gutter,
-        collapse = collapse,
-        actions = period?.let { { PeriodPicker(selected = it, onSelect = onPeriodChange) } },
-    )
-}
-
 @Composable
 private fun StatsContent(
     state: StatsUiState,
     period: StatsPeriod,
-    onPeriodChange: (StatsPeriod) -> Unit,
+    day: LocalDate,
+    onPick: (StatsPeriod, LocalDate) -> Unit,
+    onOpenBook: ((String) -> Unit)?,
     wide: Boolean,
+    sideBySide: Boolean,
     gutter: Dp,
     scroll: ScrollState = rememberScrollState(),
 ) {
@@ -196,7 +175,7 @@ private fun StatsContent(
     val fadeDistance = with(LocalDensity.current) { StackHeaderFadeDistance.toPx() }
     val headerProgress = remember(scroll, fadeDistance) { { (scroll.value / fadeDistance).coerceIn(0f, 1f) } }
     StackHeaderSnap(scroll)
-    val pager = rememberStatsPeriodPager(state.trend, period)
+    val pager = rememberStatsPeriodPager(state.trend, byMonth = period == StatsPeriod.Month, day = day)
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -205,27 +184,48 @@ private fun StatsContent(
                 .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .padding(bottom = navBottom + 24.dp),
         ) {
-            StatsTitle(period, onPeriodChange, gutter, collapse = headerProgress)
-            PeriodOverview(pager, wide = wide, gutter = gutter, modifier = Modifier.padding(top = 20.dp))
-            FactsRow(
-                stats = state.stats,
-                bestDaySeconds = state.trend.bestDaySeconds,
-                modifier = Modifier.padding(horizontal = gutter).padding(top = if (wide) 32.dp else 28.dp),
+            StackTitleRow(title = "Statistics", gutter = gutter, collapse = headerProgress)
+            YearOverview(state.year, gutter, onOpenBook, Modifier.padding(top = 16.dp))
+            ActivityGrid(
+                weeks = state.activity,
+                picked = day.takeIf { period == StatsPeriod.Day },
+                onPick = { onPick(StatsPeriod.Day, it.coerceIn(state.trend.firstDay, state.trend.today)) },
+                gutter = gutter,
+                modifier = Modifier.padding(top = 8.dp),
             )
-            BookTimeSection(state.bookTimes, state.tones, Modifier.padding(horizontal = gutter).padding(top = 30.dp))
-            HistorySection(
-                history = state.history,
-                historicalDetailIncomplete = state.stats.historicalSessionDetailIncomplete,
+            val books = @Composable { modifier: Modifier ->
+                pager.current?.let { page ->
+                    val shown = if (period == StatsPeriod.Day) state.trend.dayIn(page, day) else null
+                    PeriodBooks(
+                        sessions = state.sessions,
+                        start = shown ?: page.start,
+                        end = shown ?: page.end,
+                        seconds = if (shown == null) page.seconds else page.bars.firstOrNull { it.date == shown }?.seconds ?: 0L,
+                        onOpenBook = onOpenBook,
+                        modifier = modifier,
+                    )
+                }
+            }
+            if (sideBySide) {
+                Row(Modifier.padding(horizontal = gutter).padding(top = 32.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+                    PeriodOverview(pager, state.trend, period, day, onPick, wide = true, modifier = Modifier.weight(1.4f))
+                    books(Modifier.weight(1f).padding(top = 8.dp))
+                }
+            } else {
+                PeriodOverview(pager, state.trend, period, day, onPick, wide = wide, gutter = gutter, modifier = Modifier.padding(top = 28.dp))
+                books(Modifier.padding(horizontal = gutter).padding(top = 12.dp))
+            }
+            FactsSection(
+                stats = state.stats,
+                habits = state.habits,
+                year = state.year,
+                bestDaySeconds = state.trend.bestDaySeconds,
+                wide = wide,
                 modifier = Modifier.padding(horizontal = gutter).padding(top = 24.dp),
             )
+            BookTimeSection(state.bookTimes, state.tones, state.habits.paceByBook, onOpenBook, Modifier.padding(horizontal = gutter).padding(top = 16.dp))
         }
-        StackCompactHeader(
-            title = "Statistics",
-            progress = headerProgress,
-            gutter = gutter,
-            endPadding = gutter,
-            actions = { PeriodPicker(selected = period, onSelect = onPeriodChange, compact = true) },
-        )
+        StackCompactHeader(title = "Statistics", progress = headerProgress, gutter = gutter)
     }
 }
 
@@ -238,7 +238,7 @@ private fun StatsStatePane(gutter: Dp, content: @Composable () -> Unit) {
             .verticalScroll(rememberScrollState())
             .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
     ) {
-        StatsTitle(period = null, onPeriodChange = {}, gutter = gutter)
+        StackTitleRow(title = "Statistics", gutter = gutter)
         Box(
             Modifier
                 .fillMaxWidth()
@@ -250,9 +250,9 @@ private fun StatsStatePane(gutter: Dp, content: @Composable () -> Unit) {
     }
 }
 
-/** Raised blocks where the figure, the chart and the facts are about to be. */
+/** Raised blocks where the year, its covers and the days are about to be. */
 @Composable
-private fun StatsSkeleton(period: StatsPeriod, onPeriodChange: (StatsPeriod) -> Unit, wide: Boolean, gutter: Dp) {
+private fun StatsSkeleton(gutter: Dp) {
     val block = Modifier
         .clip(RoundedCornerShape(8.dp))
         .background(YomuTheme.stack.raised)
@@ -262,25 +262,14 @@ private fun StatsSkeleton(period: StatsPeriod, onPeriodChange: (StatsPeriod) -> 
             .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
             .clearAndSetSemantics { },
     ) {
-        StatsTitle(period, onPeriodChange, gutter)
-        Column(Modifier.padding(horizontal = gutter).padding(top = 20.dp)) {
-            Box(Modifier.padding(top = 6.dp).size(width = 200.dp, height = 36.dp).then(block))
-            Box(Modifier.padding(top = 14.dp).size(width = 160.dp, height = 14.dp).then(block))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 28.dp)
-                    .height(if (wide) 220.dp else 150.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                listOf(0.6f, 0.4f, 0.8f, 0.5f, 0.3f, 0.9f, 0.7f).forEach { fraction ->
-                    Box(Modifier.weight(1f).fillMaxHeight(fraction).then(block))
-                }
+        StackTitleRow(title = "Statistics", gutter = gutter)
+        Column(Modifier.padding(horizontal = gutter).padding(top = 16.dp)) {
+            Box(Modifier.padding(top = 6.dp).size(width = 180.dp, height = 40.dp).then(block))
+            Box(Modifier.padding(top = 10.dp).size(width = 220.dp, height = 16.dp).then(block))
+            Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(4) { Box(Modifier.size(width = 72.dp, height = 108.dp).then(block)) }
             }
-            Row(Modifier.padding(top = 56.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                repeat(3) { Box(Modifier.weight(1f).height(40.dp).then(block)) }
-            }
+            Box(Modifier.padding(top = 72.dp).fillMaxWidth().height(119.dp).then(block))
         }
     }
 }
@@ -308,7 +297,6 @@ private fun previewState(): StatsUiState {
             booksFinished = 2,
             booksFinishedThisYear = 2,
             chaptersRead = 63,
-            estimatedWordsRead = 412_000,
             sessionCount = 104,
             averageSessionSeconds = 22 * 60L,
             longestSessionSeconds = 112 * 60L,
@@ -327,12 +315,15 @@ private fun previewState(): StatsUiState {
             BookReadingTime(null, "Removed book", null, null, 40 * 60L, 3),
             BookReadingTime(null, "Removed book", null, null, 12 * 60L, 1),
         ),
-        history = listOf(
-            ReadingSessionItem("1", "The Wind in the Willows", null, at(0, 20, 12), 32 * 60L),
-            ReadingSessionItem("3", "Frankenstein", null, at(0, 7, 30), 20 * 60L),
-            ReadingSessionItem("1", "The Wind in the Willows", null, at(1, 21, 40), 44 * 60L),
-            ReadingSessionItem("5", "Pride and Prejudice", null, at(3, 15, 5), 21 * 60L, sessionCount = 3),
-            ReadingSessionItem("1", "The Wind in the Willows", null, at(3, 10, 2), 43 * 60L),
+        year = YearReading(today.year, (1..5).map { FinishedBook("f$it", "Book $it", null, at(it * 9L, 20, 0)) }, 164 * 3600L, 4_210),
+        habits = ReadingHabits(pagesPerHour = 41, usualHour = 21, paceByBook = mapOf("1" to 44)),
+        activity = activityWeeks(days, today),
+        sessions = sessionsByDay(
+            listOf(
+                ReadingSessionItem("1", "The Wind in the Willows", null, at(0, 20, 12), 32 * 60L, pages = 21.0),
+                ReadingSessionItem("3", "Frankenstein", null, at(0, 7, 30), 20 * 60L, pages = 12.0),
+                ReadingSessionItem("1", "The Wind in the Willows", null, at(1, 21, 40), 44 * 60L),
+            ),
         ),
         trend = buildStatsTrend(days),
     )
@@ -341,7 +332,7 @@ private fun previewState(): StatsUiState {
 @Composable
 private fun StatsPreview(state: StatsUiState, mode: YomuThemeMode = YomuThemeMode.Light, period: StatsPeriod = StatsPeriod.Week) {
     YomuDesignTheme(themeMode = mode) {
-        StatsScreen(state = state, period = period, onPeriodChange = {}, onOpenLibrary = {})
+        StatsScreen(state = state, period = period, day = LocalDate.now(), onPick = { _, _ -> }, onOpenLibrary = {})
     }
 }
 
@@ -361,6 +352,10 @@ private fun StatsPhoneMonthPreview() = StatsPreview(previewState(), period = Sta
 @Composable
 private fun StatsPhoneMonthBlackPreview() = StatsPreview(previewState(), YomuThemeMode.Oled, StatsPeriod.Month)
 
+@Preview(name = "Phone day", widthDp = 390, heightDp = 1500)
+@Composable
+private fun StatsPhoneDayPreview() = StatsPreview(previewState(), period = StatsPeriod.Day)
+
 @Preview(name = "Loading", widthDp = 390, heightDp = 844)
 @Composable
 private fun StatsLoadingPreview() = StatsPreview(StatsUiState())
@@ -376,7 +371,7 @@ private fun StatsErrorPreview() = StatsPreview(StatsUiState(isLoading = false, e
 @Preview(name = "Sections empty", widthDp = 390, heightDp = 1100)
 @Composable
 private fun StatsSectionsEmptyPreview() = StatsPreview(
-    previewState().copy(history = emptyList(), bookTimes = emptyList(), trend = buildStatsTrend(listOf(DailyReading(LocalDate.now().toString(), 0L)))),
+    previewState().copy(sessions = emptyMap(), year = YearReading(), habits = ReadingHabits(), bookTimes = emptyList(), trend = buildStatsTrend(listOf(DailyReading(LocalDate.now().toString(), 0L)))),
 )
 
 @Preview(name = "Tablet", widthDp = 1200, heightDp = 800)

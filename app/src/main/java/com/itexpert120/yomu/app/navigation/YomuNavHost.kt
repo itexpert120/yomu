@@ -575,6 +575,7 @@ private fun TopLevelNavigationShell(
 
                 YomuTopLevelDestination.Statistics -> StatsRoute(
                     onOpenLibrary = { select(YomuTopLevelDestination.Library) },
+                    onOpenBook = onOpenDetails,
                 )
             }
         }

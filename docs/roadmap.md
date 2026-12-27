@@ -253,7 +253,7 @@ Deliverables:
 - Speed reading mode.
 - Mode-specific settings.
 - Locator synchronization.
-- Reading statistics improvements.
+- Reading statistics improvements. (Done: the year, every day read, a day / week / month at a time, pages and pace.)
 
 Acceptance criteria:
 

@@ -20,4 +20,6 @@ data class ReadingSessionEntity(
     val uuid: String? = null,
     // The book's content hash, kept so the session still identifies its book after local removal.
     val bookSha256: String? = null,
+    // Pages read on (BookPages); null for sessions from before they were counted.
+    val pages: Double? = null,
 )

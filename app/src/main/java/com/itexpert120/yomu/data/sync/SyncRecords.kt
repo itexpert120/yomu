@@ -88,7 +88,12 @@ internal data class HighlightPayload(
 )
 
 @Serializable
-internal data class SessionPayload(val sha256: String, val startedAt: Long, val seconds: Long)
+internal data class SessionPayload(
+    val sha256: String,
+    val startedAt: Long,
+    val seconds: Long,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val pages: Double? = null,
+)
 
 @Serializable
 internal data class AppSettingsPayload(val theme: String, val colorStyle: String)

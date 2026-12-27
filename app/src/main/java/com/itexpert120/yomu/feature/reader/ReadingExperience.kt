@@ -309,7 +309,7 @@ internal class ReadingExperience(
     private val bookmarks: BookmarkRepository,
     ownerScope: CoroutineScope,
     private val finalWriteScope: CoroutineScope,
-    private val recordReadingSession: suspend (BookId, Long, Long, String) -> Unit,
+    private val recordReadingSession: suspend (BookId, Long, Long, String, Double?) -> Unit,
     private val readingWrites: ReadingWriteQueue = ReadingWriteQueue(finalWriteScope),
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val elapsedMillis: () -> Long = { System.nanoTime() / 1_000_000L },
@@ -369,6 +369,7 @@ internal class ReadingExperience(
     private val lookupCache = mutableMapOf<String, DictionaryResult>()
 
     private val jumps = JumpHistory()
+    private val pagesRead = PagesRead()
     private var jumpBackJob: Job? = null
     private var bookReadingSeconds: Long? = null
     private var imageJob: Job? = null
@@ -540,6 +541,7 @@ internal class ReadingExperience(
     private fun recordJump(coalesce: Boolean = false) {
         val origin = lastLocator ?: return
         jumps.recordJump(origin, coalesce)
+        pagesRead.jumped()
         showJumpBack()
     }
 
@@ -564,6 +566,7 @@ internal class ReadingExperience(
     private fun jumpBack() {
         val active = session ?: return
         val origin = jumps.pop() ?: return
+        pagesRead.jumped()
         active.goToLocator(origin.locatorJson)
         showJumpBack()
     }
@@ -732,6 +735,7 @@ internal class ReadingExperience(
                             if (foreground && readingStartedAt == null) {
                                 readingStartedAt = nowMillis()
                                 readingStartedElapsed = elapsedMillis()
+                                pagesRead.start(lastLocator?.bookSizeRead, readingStartedElapsed)
                             }
                         }
                         _state.update {
@@ -773,6 +777,7 @@ internal class ReadingExperience(
                 launch {
                     opened.linkJumps.collect { origin ->
                         jumps.recordJump(origin)
+                        pagesRead.jumped()
                         showJumpBack()
                     }
                 }
@@ -850,9 +855,15 @@ internal class ReadingExperience(
     private fun navigate(target: ReaderNavigation) {
         val active = session ?: return
         when (target) {
-            ReaderNavigation.NextChapter -> active.nextChapter()
+            ReaderNavigation.NextChapter -> {
+                pagesRead.jumped()
+                active.nextChapter()
+            }
 
-            ReaderNavigation.PreviousChapter -> active.previousChapter()
+            ReaderNavigation.PreviousChapter -> {
+                pagesRead.jumped()
+                active.previousChapter()
+            }
 
             is ReaderNavigation.Locator -> {
                 recordJump()
@@ -1171,6 +1182,7 @@ internal class ReadingExperience(
             if (_state.value.renderState is ReaderRenderState.Ready && readingStartedAt == null) {
                 readingStartedAt = nowMillis()
                 readingStartedElapsed = elapsedMillis()
+                pagesRead.start(lastLocator?.bookSizeRead, readingStartedElapsed)
             }
         }
     }
@@ -1184,6 +1196,7 @@ internal class ReadingExperience(
     private fun onLocator(opened: ReaderSession, locator: ReaderLocator) {
         if (session !== opened) return
         lastLocator = locator
+        if (readingStartedAt != null) pagesRead.onPosition(locator.bookSizeRead, elapsedMillis())
         if (jumps.onLocator(locator, elapsedMillis())) {
             jumpBackJob?.cancel()
             _state.update { it.copy(jumpBack = null) }
@@ -1298,10 +1311,11 @@ internal class ReadingExperience(
     private fun bankReadingSession() {
         val start = readingStartedAt ?: return
         readingStartedAt = null
+        val pages = pagesRead.finish()
         val seconds = (elapsedMillis() - readingStartedElapsed) / 1_000L
         if (seconds in 1..MAX_SESSION_SECONDS) {
             val operationId = UUID.randomUUID().toString()
-            readingWrites.enqueue { recordReadingSession(bookId, start, seconds, operationId) }
+            readingWrites.enqueue { recordReadingSession(bookId, start, seconds, operationId, pages) }
         }
     }
 

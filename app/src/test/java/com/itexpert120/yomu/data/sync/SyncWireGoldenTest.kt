@@ -120,6 +120,9 @@ class SyncWireGoldenTest {
     fun session() = assertRoundTrip(SessionPayload.serializer(), """{"sha256":"abc","startedAt":1700000000000,"seconds":600}""")
 
     @Test
+    fun sessionWithPages() = assertRoundTrip(SessionPayload.serializer(), """{"sha256":"abc","startedAt":1700000000000,"seconds":600,"pages":9.5}""")
+
+    @Test
     fun appSettings() = assertRoundTrip(AppSettingsPayload.serializer(), """{"theme":"Dark","colorStyle":"Vibrant"}""")
 
     @Test

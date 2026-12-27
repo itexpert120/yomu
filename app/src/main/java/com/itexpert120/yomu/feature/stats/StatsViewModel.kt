@@ -19,13 +19,17 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import java.time.LocalDate
 import javax.inject.Inject
 
 data class StatsUiState(
     val isLoading: Boolean = true,
     val error: String? = null,
     val stats: ReadingStats = ReadingStats(),
-    val history: List<ReadingSessionItem> = emptyList(),
+    val year: YearReading = YearReading(),
+    val habits: ReadingHabits = ReadingHabits(),
+    val activity: List<ActivityWeek> = emptyList(),
+    val sessions: Map<LocalDate, List<ReadingSessionItem>> = emptyMap(),
     val bookTimes: List<BookReadingTime> = emptyList(),
     val trend: StatsTrend = StatsTrend(),
     // Each cover's own colour, by its path.
@@ -43,16 +47,22 @@ class StatsViewModel @Inject constructor(
     val state: StateFlow<StatsUiState> = attempts.flatMapLatest { attempt ->
         combine(
             statsRepository.stats,
-            statsRepository.recentSessions,
+            statsRepository.sessions,
             statsRepository.bookReadingTimes,
             statsRepository.dailyReading,
-        ) { stats, history, bookTimes, days ->
+            statsRepository.finishedBooks,
+        ) { stats, sessions, bookTimes, days, finished ->
+            // The series always ends today.
+            val today = days.lastOrNull()?.let { LocalDate.parse(it.date) } ?: LocalDate.now()
             StatsUiState(
                 isLoading = false,
                 stats = stats,
-                history = history,
+                year = yearReading(today, finished, days, sessions),
+                habits = readingHabits(sessions, today),
+                activity = activityWeeks(days, today),
+                sessions = sessionsByDay(sessions),
                 bookTimes = bookTimes,
-                trend = buildStatsTrend(days, parts = dayParts(history, toneOf = coverTones::of)),
+                trend = buildStatsTrend(days),
                 tones = bookTimes.mapNotNull { book -> book.coverImagePath?.let { path -> coverTones.of(path)?.let { path to it } } }.toMap(),
             )
         }

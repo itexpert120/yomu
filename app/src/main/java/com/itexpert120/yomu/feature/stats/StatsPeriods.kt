@@ -2,11 +2,8 @@ package com.itexpert120.yomu.feature.stats
 
 import androidx.compose.runtime.Immutable
 import com.itexpert120.yomu.core.model.DailyReading
-import com.itexpert120.yomu.core.model.ReadingSessionItem
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
@@ -14,8 +11,8 @@ import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
 
-/** The calendar period the dashboard's one figure and its chart cover. */
-enum class StatsPeriod { Week, Month }
+/** What the chart and the books under it cover. A day is shown within its week. */
+enum class StatsPeriod { Day, Week, Month }
 
 /**
  * One bar of a dashboard chart. [shortLabel] fits under a phone bar, [label] under a tablet bar;
@@ -31,13 +28,8 @@ data class TrendBar(
     val isCurrent: Boolean,
     val showLabel: Boolean = true,
     val isFuture: Boolean = false,
-    // What was read that day, most first; empty when only the day's total is known.
-    val parts: List<TrendPart> = emptyList(),
+    val date: LocalDate = LocalDate.EPOCH,
 )
-
-/** One book's share of a day: its cover's colour (ARGB, null for a removed book) and its time. */
-@Immutable
-data class TrendPart(val tone: Int?, val seconds: Long)
 
 /** What the one figure says for a page. */
 @Immutable
@@ -66,10 +58,13 @@ data class StatsTrend(
     val weeks: List<StatsPage> = emptyList(),
     val months: List<StatsPage> = emptyList(),
     val bestDaySeconds: Long = 0L,
+    val today: LocalDate = LocalDate.now(),
+    // The first day with reading: nothing earlier can be picked.
+    val firstDay: LocalDate = today,
 )
 
 internal fun StatsTrend.pages(period: StatsPeriod): List<StatsPage> = when (period) {
-    StatsPeriod.Week -> weeks
+    StatsPeriod.Day, StatsPeriod.Week -> weeks
     StatsPeriod.Month -> months
 }
 
@@ -80,7 +75,6 @@ internal fun StatsTrend.pages(period: StatsPeriod): List<StatsPage> = when (peri
 internal fun buildStatsTrend(
     days: List<DailyReading>,
     locale: Locale = Locale.getDefault(),
-    parts: Map<LocalDate, List<TrendPart>> = emptyMap(),
 ): StatsTrend {
     val dated = days.mapNotNull { day ->
         runCatching { LocalDate.parse(day.date) }.getOrNull()?.let { it to day.seconds }
@@ -89,7 +83,7 @@ internal fun buildStatsTrend(
     val today = dated.maxOf { it.first }
     val byDate = HashMap<LocalDate, Long>(dated.size * 2).apply { dated.forEach { (date, seconds) -> merge(date, seconds, Long::plus) } }
     val first = dated.filter { it.second > 0L }.minOfOrNull { it.first } ?: today
-    val calendar = StatsCalendar(today, locale, parts)
+    val calendar = StatsCalendar(today, locale)
 
     val weeks = ArrayList<StatsPage>()
     var weekStart = calendar.weekStart(first)
@@ -103,11 +97,11 @@ internal fun buildStatsTrend(
         months += calendar.monthPage(month, byDate)
         month = month.plusMonths(1)
     }
-    return StatsTrend(weeks = weeks, months = months, bestDaySeconds = byDate.values.max())
+    return StatsTrend(weeks = weeks, months = months, bestDaySeconds = byDate.values.max(), today = today, firstDay = first)
 }
 
 /** Labels and figures for pages, relative to [today]. */
-private class StatsCalendar(private val today: LocalDate, private val locale: Locale, private val parts: Map<LocalDate, List<TrendPart>>) {
+private class StatsCalendar(private val today: LocalDate, private val locale: Locale) {
     private val firstDay = WeekFields.of(locale).firstDayOfWeek
     private val dayMonth = DateTimeFormatter.ofPattern("d MMM", locale)
     private val dayMonthYear = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
@@ -129,7 +123,7 @@ private class StatsCalendar(private val today: LocalDate, private val locale: Lo
                 seconds = byDate[date] ?: 0L,
                 isCurrent = current,
                 isFuture = date.isAfter(today),
-                parts = parts[date].orEmpty(),
+                date = date,
             )
         }
         val thisWeek = weekStart(today)
@@ -161,7 +155,7 @@ private class StatsCalendar(private val today: LocalDate, private val locale: Lo
                 // One label a week: the 1st, 8th, 15th, 22nd and 29th.
                 showLabel = (day - 1) % 7 == 0,
                 isFuture = date.isAfter(today),
-                parts = parts[date].orEmpty(),
+                date = date,
             )
         }
         val thisMonth = YearMonth.from(today)
@@ -207,15 +201,11 @@ private class StatsCalendar(private val today: LocalDate, private val locale: Lo
     }
 }
 
-/** Each day's reading by book, most first. [toneOf] gives a cover's colour. */
-internal fun dayParts(
-    sessions: List<ReadingSessionItem>,
-    zone: ZoneId = ZoneId.systemDefault(),
-    toneOf: (String?) -> Int?,
-): Map<LocalDate, List<TrendPart>> = sessions
-    .groupBy { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }
-    .mapValues { (_, day) ->
-        day.groupBy { it.bookId }
-            .map { (_, times) -> TrendPart(toneOf(times.first().coverImagePath), times.sumOf { it.seconds }) }
-            .sortedByDescending { it.seconds }
-    }
+/** The index of the page holding [date], or the nearest one. */
+internal fun List<StatsPage>.indexOf(date: LocalDate): Int = indexOfFirst { !date.isAfter(it.end) }.let { if (it < 0) lastIndex else it }
+
+/** The day [page] shows when [day] is picked: that day if it's in it, else the same weekday, kept to days that can be picked. */
+internal fun StatsTrend.dayIn(page: StatsPage, day: LocalDate): LocalDate {
+    if (day in page.start..page.end) return day
+    return page.start.with(TemporalAdjusters.nextOrSame(day.dayOfWeek)).coerceIn(maxOf(page.start, firstDay), minOf(page.end, today))
+}

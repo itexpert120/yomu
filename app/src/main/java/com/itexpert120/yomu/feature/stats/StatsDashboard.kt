@@ -1,14 +1,15 @@
 package com.itexpert120.yomu.feature.stats
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,9 +22,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,12 +34,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -55,7 +51,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -64,19 +59,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.itexpert120.yomu.core.designsystem.CoverTone
-import com.itexpert120.yomu.core.designsystem.InstrumentSansCondensed
-import com.itexpert120.yomu.core.designsystem.StackColors
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuTheme
-import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
+import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.ReadingStats
 import java.io.File
+import java.time.LocalDate
 
 internal val ThumbShape = RoundedCornerShape(3.dp)
 
@@ -84,15 +77,13 @@ internal val ReadingStats.hasActivity: Boolean
     get() = sessionCount != 0 || totalReadingSeconds != 0L
 
 /**
- * The Week / Month choice: a raised pill with a lifted chip under the chosen period. The chip glides between options on the default spatial spring, read in the draw phase.
+ * The Day / Week / Month choice: a raised pill with a lifted chip under the chosen period. The chip glides between options on the default spatial spring, read in the draw phase.
  */
 @Composable
 internal fun PeriodPicker(
     selected: StatsPeriod,
     onSelect: (StatsPeriod) -> Unit,
     modifier: Modifier = Modifier,
-    // The compact header is 52dp tall; the full-size picker would nearly touch its edges.
-    compact: Boolean = false,
 ) {
     val stack = YomuTheme.stack
     val options = StatsPeriod.entries
@@ -134,7 +125,7 @@ internal fun PeriodPicker(
                         starts[index] = it.positionInParent().x
                         widths[index] = it.size.width.toFloat()
                     }
-                    .heightIn(min = if (compact) 36.dp else 40.dp)
+                    .heightIn(min = 40.dp)
                     .clip(CircleShape)
                     .selectable(
                         selected = isSelected,
@@ -146,7 +137,7 @@ internal fun PeriodPicker(
                             }
                         },
                     )
-                    .padding(horizontal = if (compact) 13.dp else 15.dp),
+                    .padding(horizontal = 15.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -160,126 +151,123 @@ internal fun PeriodPicker(
     }
 }
 
-private val StatsPeriod.label: String
+internal val StatsPeriod.label: String
     get() = when (this) {
+        StatsPeriod.Day -> "Day"
         StatsPeriod.Week -> "Week"
         StatsPeriod.Month -> "Month"
     }
 
-/** The one figure: reading time for the period, with what it covers and the daily average under it. */
+/** The reading time of [page], or of the [day] picked in it, with what it covers under it. */
 @Composable
-internal fun HeroFigure(page: StatsPage, modifier: Modifier = Modifier) {
+internal fun PeriodFigure(page: StatsPage, day: LocalDate?, today: LocalDate, modifier: Modifier = Modifier) {
+    val seconds = if (day == null) page.seconds else page.bars.firstOrNull { it.date == day }?.seconds ?: 0L
+    val caption = if (day == null) "${page.title}, ${page.summary.caption}" else formatDayHeader(day, today)
+    val spoken = if (day == null) page.summary.spoken else "$caption, ${speakReadingTime(seconds)}"
     Column(
-        modifier = modifier.semantics(mergeDescendants = true) {
+        modifier.semantics(mergeDescendants = true) {
             heading()
-            contentDescription = page.summary.spoken
+            contentDescription = spoken
         },
     ) {
-        Text(
-            text = page.summary.figure,
-            style = StackType.Figure,
-            color = YomuTheme.stack.ink,
-            maxLines = 1,
-        )
-        Text(
-            text = "${page.title}, ${page.summary.caption}",
-            style = StackType.Body,
-            color = YomuTheme.stack.muted,
-            modifier = Modifier.padding(top = 2.dp),
-        )
+        Text(formatReadingTime(seconds, zero = "0 min"), style = StackType.Title, color = YomuTheme.stack.ink, maxLines = 1)
+        Text(caption, style = StackType.Body, color = YomuTheme.stack.muted, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
 /**
- * Minutes per day, each bar made of the books read that day in their covers' colours; a sliver for
- * days without reading, nothing yet for days still to come. Bars grow to their height on the
- * spatial spring, read in the draw phase. A [dense] chart (a month) labels one bar a week.
+ * Minutes per day: the [picked] day, or today, in ink and the rest grey; a sliver for days without
+ * reading, nothing yet for days still to come. Bars grow to their height on the spatial spring, read
+ * in the draw phase. Tapping anywhere over a bar picks its day. A [dense] chart (a month) labels one
+ * bar a week.
  */
 @Composable
 internal fun TrendChart(
     bars: List<TrendBar>,
-    heading: String,
+    picked: LocalDate?,
     dense: Boolean,
     wide: Boolean,
+    onPick: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val stack = YomuTheme.stack
     val max = chartCeiling(bars.maxOfOrNull { it.seconds } ?: 0L)
     val scale = rememberChartScale(max)
-    val chartHeight = if (wide) 220.dp else 150.dp
+    val chartHeight = if (wide) 200.dp else 150.dp
     val gap = if (dense) 4.dp else 14.dp
-    val description = remember(bars, heading, dense) { chartDescription(bars, heading, dense) }
     val animate = yomuAnimationsEnabled()
     val growSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-    Column(modifier = modifier.clearAndSetSemantics { contentDescription = description }) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(chartHeight)
-                .chartScale(scale),
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            verticalAlignment = Alignment.Bottom,
-        ) {
+    val colorSpec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val rest = lerp(stack.track, stack.muted, 0.3f)
+    fun isMarked(bar: TrendBar) = if (picked != null) bar.date == picked else bar.isCurrent
+    Box(modifier) {
+        Column(Modifier.clearAndSetSemantics { }) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(chartHeight)
+                    .chartScale(scale),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                bars.forEach { bar ->
+                    val target = bar.seconds.toFloat() / max
+                    // Bars grow up from the baseline when the chart first shows, then follow new data.
+                    val fraction = remember { Animatable(if (animate) 0f else target) }
+                    LaunchedEffect(target) { fraction.animateTo(target, growSpec) }
+                    val color = animateColorAsState(
+                        targetValue = when {
+                            isMarked(bar) && bar.seconds > 0L -> stack.ink
+                            bar.seconds > 0L -> rest
+                            else -> stack.rule
+                        },
+                        animationSpec = colorSpec,
+                        label = "bar",
+                    )
+                    val radius = if (dense) 2.dp else 4.dp
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .drawBehind {
+                                if (bar.isFuture) return@drawBehind
+                                val least = 4.dp.toPx()
+                                val shown = if (bar.seconds == 0L) least else (size.height * fraction.value).coerceAtLeast(least)
+                                val width = size.width.coerceAtMost(MaxBarWidth.toPx())
+                                val r = radius.toPx()
+                                // Rounded at the top; the foot stands square on the line, clipped there.
+                                clipRect {
+                                    drawRoundRect(color.value, Offset((size.width - width) / 2f, size.height - shown), Size(width, shown + r), CornerRadius(r))
+                                }
+                            },
+                    )
+                }
+            }
+            Box(Modifier.padding(end = scale.room)) { TrendLabels(bars, ::isMarked, wide = wide, dense = dense, gap = gap) }
+        }
+        // The whole height over a bar and its label is the target, wider than the bar itself.
+        Row(Modifier.matchParentSize().padding(end = scale.room).selectableGroup()) {
             bars.forEach { bar ->
-                val target = bar.seconds.toFloat() / max
-                // Bars grow up from the baseline when the chart first shows, then follow new data.
-                val fraction = remember { Animatable(if (animate) 0f else target) }
-                LaunchedEffect(target) { fraction.animateTo(target, growSpec) }
-                val fills = remember(bar.parts, bar.seconds, stack) { barFills(bar, stack) }
-                val radius = if (dense) 3.dp else 7.dp
-                val outline = remember { Path() }
                 Box(
-                    modifier = Modifier
+                    Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .drawBehind {
-                            if (bar.isFuture) return@drawBehind
-                            val minHeight = 4.dp.toPx()
-                            val shown = if (bar.seconds == 0L) minHeight else (size.height * fraction.value).coerceAtLeast(minHeight)
-                            val width = size.width.coerceAtMost(MaxBarWidth.toPx())
-                            val r = radius.toPx().coerceAtMost(shown / 2f).coerceAtLeast(2.dp.toPx())
-                            val left = (size.width - width) / 2f
-                            val top = size.height - shown
-                            outline.reset()
-                            outline.addRoundRect(RoundRect(Rect(Offset(left, top), Size(width, shown)), CornerRadius(r, r)))
-                            clipPath(outline) {
-                                // The day's main book stands at the bottom; a hair of page parts it from the next.
-                                var bottom = size.height
-                                fills.forEachIndexed { index, (color, share) ->
-                                    val height = shown * share
-                                    val gap = if (index == fills.lastIndex) 0f else 1.5.dp.toPx()
-                                    drawRect(color, Offset(left, bottom - height + gap), Size(width, height - gap))
-                                    bottom -= height
-                                }
-                            }
-                        },
+                        .selectable(
+                            selected = bar.date == picked,
+                            enabled = !bar.isFuture,
+                            role = Role.RadioButton,
+                            interactionSource = null,
+                            indication = null,
+                            onClick = { onPick(bar.date) },
+                        )
+                        .semantics { contentDescription = "${bar.spokenLabel}, ${speakReadingTime(bar.seconds)}" },
                 )
             }
         }
-        Box(Modifier.padding(end = scale.room)) { TrendLabels(bars = bars, wide = wide, dense = dense, gap = gap) }
     }
 }
 
-private val MaxBarWidth = 30.dp
-
-/** A bar's colours from the bottom up, each with its share of the bar. Time no book accounts for is neutral. */
-private fun barFills(bar: TrendBar, stack: StackColors): List<Pair<Color, Float>> {
-    if (bar.seconds == 0L) return listOf(stack.rule to 1f)
-    val known = bar.parts.sumOf { it.seconds }
-    if (known == 0L) return listOf(stack.ink to 1f)
-    val whole = maxOf(bar.seconds, known).toFloat()
-    // A book opened for a moment would only be a stray stripe: its time goes to the day's main book.
-    val (shown, slivers) = bar.parts.partition { it.seconds / whole >= MinPartShare }
-    val spare = if (shown.isEmpty()) 0L else slivers.sumOf { it.seconds }
-    val fills = shown.ifEmpty { bar.parts }.mapIndexed { index, part ->
-        val seconds = if (index == 0) part.seconds + spare else part.seconds
-        (part.tone?.let { CoverTone.mark(Color(it), stack.isDark) } ?: stack.track) to seconds / whole
-    }
-    val rest = 1f - fills.sumOf { it.second.toDouble() }.toFloat()
-    return if (rest > 0.01f) fills + (stack.track to rest) else fills
-}
-
-private const val MinPartShare = 0.08f
+private val MaxBarWidth = 24.dp
 
 /** The time the chart's top stands for: a round figure over the longest day, never under half an hour. */
 internal fun chartCeiling(longest: Long): Long {
@@ -312,7 +300,7 @@ private fun Modifier.chartScale(scale: ChartScale): Modifier = drawBehind {
 }.padding(end = scale.room)
 
 @Composable
-private fun TrendLabels(bars: List<TrendBar>, wide: Boolean, dense: Boolean, gap: Dp) {
+private fun TrendLabels(bars: List<TrendBar>, isMarked: (TrendBar) -> Boolean, wide: Boolean, dense: Boolean, gap: Dp) {
     val stack = YomuTheme.stack
     if (dense) {
         // Too many bars for a label each: one label a week, centred under its bar.
@@ -328,8 +316,8 @@ private fun TrendLabels(bars: List<TrendBar>, wide: Boolean, dense: Boolean, gap
                             Text(
                                 text = bar.label,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = labelColor(bar),
-                                fontWeight = if (bar.isCurrent) FontWeight.Bold else null,
+                                color = labelColor(bar, isMarked(bar)),
+                                fontWeight = if (isMarked(bar)) FontWeight.Bold else null,
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.wrapContentWidthUnbounded(),
@@ -350,8 +338,8 @@ private fun TrendLabels(bars: List<TrendBar>, wide: Boolean, dense: Boolean, gap
                 Text(
                     text = if (wide) bar.label else bar.shortLabel,
                     style = MaterialTheme.typography.bodySmall,
-                    color = labelColor(bar),
-                    fontWeight = if (bar.isCurrent) FontWeight.Bold else null,
+                    color = labelColor(bar, isMarked(bar)),
+                    fontWeight = if (isMarked(bar)) FontWeight.Bold else null,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
@@ -362,33 +350,25 @@ private fun TrendLabels(bars: List<TrendBar>, wide: Boolean, dense: Boolean, gap
 }
 
 @Composable
-private fun labelColor(bar: TrendBar): Color {
+private fun labelColor(bar: TrendBar, marked: Boolean): Color {
     val stack = YomuTheme.stack
     return when {
-        bar.isCurrent -> stack.ink
+        marked -> stack.ink
         bar.isFuture -> stack.faint
         else -> stack.muted
     }
 }
 
-/** Lets a label be wider than its bar's slot (it overhangs both neighbours, centred). */
-private fun Modifier.wrapContentWidthUnbounded(): Modifier = this.then(
+/** Lets a label be wider than its bar's slot (overhanging its neighbours). */
+internal fun Modifier.wrapContentWidthUnbounded(centered: Boolean = true): Modifier = this.then(
     Modifier.layout { measurable, constraints ->
         val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
         val width = constraints.maxWidth
         layout(width, placeable.height) {
-            placeable.place((width - placeable.width) / 2, 0)
+            placeable.place(if (centered) (width - placeable.width) / 2 else 0, 0)
         }
     },
 )
-
-private fun chartDescription(bars: List<TrendBar>, heading: String, dense: Boolean): String {
-    val past = bars.filter { !it.isFuture }
-    // Thirty bars read aloud one by one is noise; the month chart names only the days with reading.
-    val spoken = if (dense) past.filter { it.seconds > 0 } else past
-    if (spoken.isEmpty() || spoken.all { it.seconds == 0L }) return "$heading: no reading"
-    return heading + ": " + spoken.joinToString(", ") { "${it.spokenLabel} ${speakReadingTime(it.seconds)}" }
-}
 
 /** One fact: a value with its caption underneath. */
 @Composable
@@ -399,13 +379,30 @@ private fun StatFact(value: String, label: String, modifier: Modifier = Modifier
     }
 }
 
-/** The streak, the year's finished books and the longest day. */
+/** How you read, in short: runs of days, pace, the usual hour. What isn't known yet is left out. */
 @Composable
-internal fun FactsRow(stats: ReadingStats, bestDaySeconds: Long, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        StatFact(formatDays(stats.currentStreakDays), "in a row", Modifier.weight(1f))
-        StatFact(stats.booksFinishedThisYear.toString(), "finished", Modifier.weight(1f))
-        StatFact(formatReadingTime(bestDaySeconds, zero = "0 min"), "best day", Modifier.weight(1f))
+internal fun FactsSection(stats: ReadingStats, habits: ReadingHabits, year: YearReading, bestDaySeconds: Long, wide: Boolean, modifier: Modifier = Modifier) {
+    val facts = listOfNotNull(
+        formatDays(stats.currentStreakDays) to "in a row",
+        formatDays(stats.longestStreakDays) to "longest run",
+        habits.usualHour?.let { formatHour(it) to "usual reading time" },
+        formatReadingTime(bestDaySeconds, zero = "0 min") to "longest day",
+        habits.pagesPerHour?.let { plural(it, "page") to "an hour" },
+        year.pages?.let { "${formatGrouped(it.toLong())} ${if (it == 1) "page" else "pages"}" to "read in ${year.year}" },
+    )
+    val columns = when {
+        LocalDensity.current.fontScale > 1.3f -> 1
+        wide -> 3
+        else -> 2
+    }
+    Column(modifier.fillMaxWidth()) {
+        SectionHeading("How you read")
+        facts.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                row.forEach { (value, label) -> StatFact(value, label, Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 
@@ -430,17 +427,20 @@ internal fun StatsBookRow(
     // How this book compares with the one read most (0..1), as a bar in its cover's colour.
     share: Float? = null,
     tone: Int? = null,
+    coverWidth: Dp = 56.dp,
+    onClick: (() -> Unit)? = null,
 ) {
     val stack = YomuTheme.stack
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 104.dp)
+            .then(if (onClick != null) Modifier.yomuPressable(onClick = onClick, role = Role.Button, shape = RoundedCornerShape(16.dp), pressOutset = 8.dp, pressedScale = 1f) else Modifier)
+            .heightIn(min = coverWidth * 1.5f + 20.dp)
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (removed) RemovedBooksThumb(width = 56.dp) else CoverThumb(path = coverImagePath, title = title, width = 56.dp)
+        if (removed) RemovedBooksThumb(width = coverWidth) else CoverThumb(path = coverImagePath, title = title, width = coverWidth)
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = StackType.Row, color = stack.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -461,6 +461,12 @@ internal fun StatsBookRow(
         }
     }
 }
+
+/** Follows its content's height, with room at the sides for the covers' shadows, which the change of size clips. */
+@Composable
+internal fun Modifier.animateSizeUnclipped(): Modifier = bleedHorizontally(16.dp)
+    .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
+    .padding(horizontal = 16.dp)
 
 /** A section with nothing to show yet: one muted line where its rows would be. */
 @Composable

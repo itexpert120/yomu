@@ -17,36 +17,16 @@ data class ReadingSessionItem(
     val startedAt: Long,
     val seconds: Long,
     val sessionCount: Int = 1,
+    // Pages read on, or null where they weren't counted yet.
+    val pages: Double? = null,
 )
 
-/**
- * Reading time bucketed by day-of-week (Mon..Sun). [dayIndex] is 0 = Monday … 6 = Sunday so the
- * UI can order/label without re-deriving the calendar.
- */
-data class WeekdayReading(
-    val dayIndex: Int,
-    val seconds: Long,
-)
-
-/**
- * Reading time bucketed by hour-of-day (0..23, local time the session *started*). Drives the
- * "when do you read" distribution chart.
- */
-data class HourlyReading(
-    val hour: Int,
-    val seconds: Long,
-)
-
-/**
- * One cell of the activity heatmap: a calendar day and its reading intensity. [level] is a
- * pre-bucketed 0..4 intensity (0 = no reading) so the UI doesn't need the global max. [date] is
- * ISO `yyyy-MM-dd`; [inMonth] flags leading/trailing padding days from adjacent months.
- */
-data class HeatmapDay(
-    val date: String,
-    val seconds: Long,
-    val level: Int,
-    val inMonth: Boolean,
+/** A book read to its end, and when. */
+data class FinishedBook(
+    val bookId: String,
+    val title: String,
+    val coverImagePath: String?,
+    val finishedAt: Long,
 )
 
 /** Aggregate reading statistics surfaced on the Stats screen. */
@@ -61,8 +41,6 @@ data class ReadingStats(
     // Finished books whose finish falls in the current calendar year.
     val booksFinishedThisYear: Int = 0,
     val chaptersRead: Int = 0,
-    val estimatedWordsRead: Long = 0L,
-    val estimatedReadingSpeedWpm: Int = 0,
     val sessionCount: Int = 0,
     val averageSessionSeconds: Long = 0L,
     val longestSessionSeconds: Long = 0L,

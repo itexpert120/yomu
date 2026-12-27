@@ -2,7 +2,7 @@
 
 **Effective date:** 26 November 2026
 
-Open Reader is an offline-first EPUB reader developed by IT Expert 120. Privacy questions can be sent to [itexpert120@outlook.com](mailto:itexpert120@outlook.com).
+Open Reader is an offline-first EPUB reader developed by itexpert120. Privacy questions can be sent to [itexpert120@outlook.com](mailto:itexpert120@outlook.com).
 
 ## Data stored on your device
 

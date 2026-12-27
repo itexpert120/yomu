@@ -296,13 +296,13 @@ internal class SessionKind @Inject constructor(private val dao: SyncDao, private
 
     override suspend fun snapshot() = dao.unsyncedSessions().map { s ->
         val sha = checkNotNull(s.bookSha256)
-        record(checkNotNull(s.uuid), sha, SessionPayload(sha, s.startedAt, s.seconds), s.startedAt)
+        record(checkNotNull(s.uuid), sha, SessionPayload(sha, s.startedAt, s.seconds, s.pages), s.startedAt)
     }
 
     override suspend fun apply(id: String, payload: SessionPayload?, ctx: ApplyContext): Applied {
         val s = payload ?: return Applied(null)
         if (!dao.hasSession(id)) {
-            stats.applySyncedSession(id, ctx.bookId ?: placeholderId(s.sha256), s.sha256, s.startedAt, s.seconds)
+            stats.applySyncedSession(id, ctx.bookId ?: placeholderId(s.sha256), s.sha256, s.startedAt, s.seconds, s.pages)
         }
         return stored(s)
     }

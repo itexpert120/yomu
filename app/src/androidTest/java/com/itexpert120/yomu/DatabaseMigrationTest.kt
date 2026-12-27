@@ -43,6 +43,7 @@ class DatabaseMigrationTest {
             YomuDatabase.MIGRATION_16_17,
             YomuDatabase.MIGRATION_17_18,
             YomuDatabase.MIGRATION_18_19,
+            YomuDatabase.MIGRATION_19_20,
         ).close()
     }
 
@@ -113,6 +114,7 @@ class DatabaseMigrationTest {
             YomuDatabase.MIGRATION_16_17,
             YomuDatabase.MIGRATION_17_18,
             YomuDatabase.MIGRATION_18_19,
+            YomuDatabase.MIGRATION_19_20,
         ).use { database ->
             database.query("SELECT `title` FROM `books` WHERE `id` = 'book-id'").use {
                 check(it.moveToFirst())
@@ -163,6 +165,20 @@ class DatabaseMigrationTest {
                 check(it.isNull(3))
                 check(it.getString(4) == "highlight")
                 check(it.getLong(5) == 0L)
+            }
+        }
+    }
+
+    @Test fun sessionsKeepTheirTimeAndDontClaimPages() {
+        helper.createDatabase("migration-pages", 19).apply {
+            execSQL("INSERT INTO reading_sessions (bookId, startedAt, seconds) VALUES ('b1', 5, 60)")
+            close()
+        }
+        helper.runMigrationsAndValidate("migration-pages", 20, true, YomuDatabase.MIGRATION_19_20).use { db ->
+            db.query("SELECT seconds, pages FROM reading_sessions").use {
+                check(it.moveToFirst())
+                check(it.getLong(0) == 60L)
+                check(it.isNull(1))
             }
         }
     }

@@ -34,7 +34,14 @@ abstract class YomuDatabase : RoomDatabase() {
     abstract fun collectionDao(): CollectionDao
 
     companion object {
-        const val VERSION = 19
+        const val VERSION = 20
+
+        /** v20 counts the pages read in a session; earlier sessions only know their time. */
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `reading_sessions` ADD COLUMN `pages` REAL")
+            }
+        }
 
         /** v19 gives highlights a note, a drawing style and a last-edited time. */
         val MIGRATION_18_19 = object : Migration(18, 19) {

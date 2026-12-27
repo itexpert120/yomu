@@ -19,6 +19,9 @@ object BookPages {
     /** The pages in [totalKb] KB of chapter files; null when the size isn't known. */
     fun count(totalKb: Double?): Int? = totalKb?.takeIf { it > 0.0 }?.let { (it / KB_PER_PAGE).roundToInt().coerceAtLeast(1) }
 
+    /** How many pages [kb] KB of chapter files make, fractions kept. */
+    fun ofSize(kb: Double): Double = kb / KB_PER_PAGE
+
     /** The page [progress] (0..1) of the way through a book of [count] pages. */
     fun at(progress: Double, count: Int): Int = (progress * count).toInt().plus(1).coerceIn(1, count)
 

@@ -1,24 +1,17 @@
 package com.itexpert120.yomu.feature.stats
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,23 +20,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
-import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.BookReadingTime
-import kotlin.math.roundToInt
 
 private const val CollapsedBookCount = 5
 
@@ -56,16 +41,19 @@ internal data class BookTimeEntry(
     val seconds: Long,
     val sessionCount: Int,
     val removedBooks: Int = 0,
+    val bookId: String? = null,
+    // Pages an hour in this book, once enough of it has been counted.
+    val pace: Int? = null,
 )
 
 /**
  * Books still in the library keep a row each; every removed book (no id any more) folds into one
  * "Removed books" row, placed by its combined time like any other. Longest first.
  */
-internal fun foldRemovedBooks(books: List<BookReadingTime>): List<BookTimeEntry> {
+internal fun foldRemovedBooks(books: List<BookReadingTime>, paces: Map<String, Int> = emptyMap()): List<BookTimeEntry> {
     val (kept, removed) = books.partition { it.bookId != null }
     val rows = kept.mapTo(ArrayList(kept.size + 1)) {
-        BookTimeEntry(it.title, it.author, it.coverImagePath, it.seconds, it.sessionCount)
+        BookTimeEntry(it.title, it.author, it.coverImagePath, it.seconds, it.sessionCount, bookId = it.bookId, pace = paces[it.bookId])
     }
     if (removed.isNotEmpty()) {
         rows += BookTimeEntry(
@@ -84,9 +72,9 @@ internal fun foldRemovedBooks(books: List<BookReadingTime>): List<BookTimeEntry>
 
 /** Lifetime reading time for every book, longest first. The top few, then the rest in place. */
 @Composable
-internal fun BookTimeSection(books: List<BookReadingTime>, tones: Map<String, Int>, modifier: Modifier = Modifier) {
+internal fun BookTimeSection(books: List<BookReadingTime>, tones: Map<String, Int>, paces: Map<String, Int>, onOpenBook: ((String) -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
-        val rows = remember(books) { foldRemovedBooks(books) }
+        val rows = remember(books, paces) { foldRemovedBooks(books, paces) }
         SectionHeading("Time by book")
         if (books.isEmpty()) {
             SectionEmpty("The time you spend in each book will be here.")
@@ -97,17 +85,18 @@ internal fun BookTimeSection(books: List<BookReadingTime>, tones: Map<String, In
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                .animateSizeUnclipped(),
         ) {
             visible.forEach { book ->
                 StatsBookRow(
                     title = book.title,
-                    supporting = listOfNotNull(book.author),
+                    supporting = listOfNotNull(book.author, book.pace?.let { "${plural(it, "page")} an hour" }),
                     value = formatReadingTime(book.seconds),
                     share = book.seconds / rows.first().seconds.coerceAtLeast(1L).toFloat(),
                     tone = book.coverImagePath?.let(tones::get),
                     coverImagePath = book.coverImagePath,
                     removed = book.removedBooks > 0,
+                    onClick = book.bookId?.let { id -> onOpenBook?.let { open -> { open(id) } } },
                     spoken = "${book.title}, ${speakReadingTime(book.seconds)}",
                 )
             }

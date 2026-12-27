@@ -886,7 +886,7 @@ class ReadingExperienceTest {
         bookmarks = bookmarks,
         ownerScope = scope,
         finalWriteScope = scope,
-        recordReadingSession = recordWithId,
+        recordReadingSession = { book, start, seconds, id, _ -> recordWithId(book, start, seconds, id) },
         readingWrites = writes,
         nowMillis = nowMillis,
         elapsedMillis = elapsedMillis,

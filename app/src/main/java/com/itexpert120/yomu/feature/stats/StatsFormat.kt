@@ -69,3 +69,8 @@ internal fun formatDayHeader(day: LocalDate, today: LocalDate = LocalDate.now())
     today.minusDays(1) -> "Yesterday"
     else -> if (day.year == today.year) DayFormat.format(day) else DayWithYearFormat.format(day)
 }
+
+private val HourFormat = LocaleDateFormatter("h a")
+
+/** "9 PM". */
+internal fun formatHour(hour: Int): String = HourFormat.format(java.time.LocalTime.of(hour, 0))
