@@ -15,7 +15,7 @@ import com.itexpert120.yomu.feature.sync.SyncViewModel
 @Composable
 fun SettingsRoute(
     appViewModel: AppViewModel,
-    onBack: (() -> Unit)?,
+    onBack: () -> Unit,
     onOpenFontLibrary: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenReaderDefaults: () -> Unit,

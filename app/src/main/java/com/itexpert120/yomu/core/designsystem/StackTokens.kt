@@ -100,7 +100,7 @@ data class StackColors(
         val Dark = StackColors(
             desk = Color(0xFF131313),
             sheet = Color(0xFF1F1F1F),
-            raised = Color(0xFF2D2D2D),
+            raised = Color(0xFF2E2E2E),
             ink = Color(0xFFEEEEEE),
             onInk = Color(0xFF171717),
             body = Color(0xFFD4D4D4),

@@ -113,6 +113,8 @@ data class ReadingExperienceState(
     val chapterTitle: String? = null,
     val coverImagePath: String? = null,
     val settings: ReaderSettings = ReaderSettings(),
+    // False until the stored settings are read; [settings] are only the defaults before that.
+    val settingsLoaded: Boolean = false,
     val settingsPending: Boolean = false,
     val settingsError: String? = null,
     val annotationError: String? = null,
@@ -388,7 +390,10 @@ internal class ReadingExperience(
             }
         }
         scope.launch {
-            settings.collect(settingsEditor::observe)
+            settings.collect { stored ->
+                settingsEditor.observe(stored)
+                if (!_state.value.settingsLoaded) _state.update { it.copy(settings = settingsEditor.state.value.settings, settingsLoaded = true) }
+            }
         }
         scope.launch {
             settingsEditor.state.collect { edit ->

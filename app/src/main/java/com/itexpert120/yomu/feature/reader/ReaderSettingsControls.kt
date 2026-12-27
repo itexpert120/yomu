@@ -89,8 +89,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.itexpert120.yomu.core.designsystem.LocalYomuSheetPresentation
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuConnectedChoiceGroup
+import com.itexpert120.yomu.core.designsystem.YomuSheetPresentation
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuTogglePill
 import com.itexpert120.yomu.core.designsystem.bleedHorizontally
@@ -469,12 +471,15 @@ internal val ReaderThemeOrder = listOf(
 )
 
 private const val ThemeColumns = 3
+
+/** The floating card is wide enough for every page theme in one row. */
+private const val ThemeColumnsFloating = 6
 private val ThemeGap = 12.dp
 private val ThemeCardHeight = 84.dp
 private val ThemeCardCorner = 18.dp
 
 /**
- * The page themes as small pages, three to a row, each in its own colours and the reading font. Saved
+ * The page themes as small pages, three to a row (one row on the floating card), each in its own colours and the reading font. Saved
  * palettes are cards like the rest; Custom stands for colours that aren't saved. The last card opens
  * the theme editor.
  */
@@ -531,11 +536,12 @@ internal fun ReaderThemeGrid(
             }
         }
     }
+    val columns = if (LocalYomuSheetPresentation.current == YomuSheetPresentation.Floating) ThemeColumnsFloating else ThemeColumns
     Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ThemeGap)) {
-        cards.chunked(ThemeColumns).forEach { row ->
+        cards.chunked(columns).forEach { row ->
             Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(ThemeGap)) {
                 row.forEach { card -> card(Modifier.weight(1f).fillMaxHeight()) }
-                repeat(ThemeColumns - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

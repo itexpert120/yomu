@@ -178,20 +178,3 @@ fun YomuSurfaceTheme(colors: StackColors, content: @Composable () -> Unit) {
         CompositionLocalProvider(LocalStackColors provides colors, LocalIndication provides indication, content = content)
     }
 }
-
-/** The fold by a book's spine: a fine highlight and crease down the cover's binding edge. Clip first. */
-fun Modifier.coverSpine(): Modifier = drawWithCache {
-    val fold = Brush.horizontalGradient(
-        0f to Color.White.copy(alpha = 0.16f),
-        0.12f to Color.White.copy(alpha = 0.04f),
-        0.42f to Color.Black.copy(alpha = 0.05f),
-        0.56f to Color.Black.copy(alpha = 0.24f),
-        0.66f to Color.White.copy(alpha = 0.20f),
-        1f to Color.Transparent,
-        endX = size.width * 0.075f,
-    )
-    onDrawWithContent {
-        drawContent()
-        drawRect(fold, size = size.copy(width = size.width * 0.075f))
-    }
-}

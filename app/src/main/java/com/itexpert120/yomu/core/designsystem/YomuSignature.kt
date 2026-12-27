@@ -490,7 +490,7 @@ fun YomuDialogCard(
  * How the enclosing [YomuBottomSheet] is presented; lets shared headers adapt. [Side] is the side
  * sheet it becomes from medium widths; [Dialog] is kept for centred dialog-like surfaces.
  */
-enum class YomuSheetPresentation { Sheet, Dialog, Side }
+enum class YomuSheetPresentation { Sheet, Dialog, Side, Floating }
 
 val LocalYomuSheetPresentation = staticCompositionLocalOf { YomuSheetPresentation.Sheet }
 

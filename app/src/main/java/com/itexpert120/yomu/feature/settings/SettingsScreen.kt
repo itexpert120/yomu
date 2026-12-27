@@ -1,39 +1,23 @@
 package com.itexpert120.yomu.feature.settings
 
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.itexpert120.yomu.core.designsystem.StackCompactHeader
-import com.itexpert120.yomu.core.designsystem.StackHeaderFadeDistance
-import com.itexpert120.yomu.core.designsystem.StackHeaderSnap
-import com.itexpert120.yomu.core.designsystem.StackTitleRow
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuAppSurface
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
@@ -41,7 +25,6 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
-import com.itexpert120.yomu.core.designsystem.rememberStackHeaderFling
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.HeadingFont
 import com.itexpert120.yomu.core.model.ReaderSettings
@@ -78,39 +61,19 @@ internal fun ReaderSettings.defaultsSummary(): String = "${customFont?.family ?:
 
 /**
  * Settings: the page you read on, how the app looks, then the few places that have more. A page
- * behind Home's gear on a phone ([onBack]), a place of its own beside the rail or sidebar.
+ * behind the gear.
  */
 @Composable
 internal fun SettingsScreen(
     state: SettingsUiState,
     actions: SettingsActions,
-    onBack: (() -> Unit)?,
-    scroll: ScrollState = rememberScrollState(),
+    onBack: () -> Unit,
 ) {
     YomuAppSurface {
         val gutter = if (YomuWidthClass.fromWidth(maxWidth).isWide) 40.dp else 24.dp
-        if (onBack != null) {
-            SettingsSubpage(title = "Settings", onBack = onBack, contentPadding = gutter) {
-                Spacer(Modifier.height(12.dp))
-                SettingsCards(state, actions)
-            }
-            return@YomuAppSurface
-        }
-        val fade = with(LocalDensity.current) { StackHeaderFadeDistance.toPx() }
-        val progress = remember(scroll, fade) { { (scroll.value / fade).coerceIn(0f, 1f) } }
-        StackHeaderSnap(scroll)
-        Box(Modifier.fillMaxSize()) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scroll, flingBehavior = rememberStackHeaderFling(scroll))
-                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-                    .padding(bottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding() + 24.dp),
-            ) {
-                StackTitleRow(title = "Settings", gutter = gutter, collapse = progress)
-                Column(Modifier.padding(horizontal = gutter).padding(top = 16.dp)) { SettingsCards(state, actions) }
-            }
-            StackCompactHeader(title = "Settings", progress = progress, gutter = gutter)
+        SettingsSubpage(title = "Settings", onBack = onBack, contentPadding = gutter) {
+            Spacer(Modifier.height(12.dp))
+            SettingsCards(state, actions)
         }
     }
 }
@@ -192,5 +155,5 @@ private fun SettingsDarkPreview() {
 @Preview(widthDp = 1000, heightDp = 800)
 @Composable
 private fun SettingsTabletPreview() {
-    YomuDesignTheme(themeMode = YomuThemeMode.Oled) { SettingsScreen(PreviewState.copy(oledDark = true), PreviewActions, onBack = null) }
+    YomuDesignTheme(themeMode = YomuThemeMode.Oled) { SettingsScreen(PreviewState.copy(oledDark = true), PreviewActions, onBack = {}) }
 }

@@ -16,23 +16,16 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +35,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,17 +43,20 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.view.OnApplyWindowInsetsListener
@@ -72,12 +67,17 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import coil3.compose.AsyncImage
 import com.itexpert120.yomu.core.designsystem.StackType
+import com.itexpert120.yomu.core.designsystem.YomuBookCoverAspectRatio
 import com.itexpert120.yomu.core.designsystem.YomuButton
 import com.itexpert120.yomu.core.designsystem.YomuButtonEmphasis
+import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
+import com.itexpert120.yomu.core.designsystem.yomuOpeningCoverWidth
 import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.reader.ReaderNavigator
@@ -85,6 +85,7 @@ import com.itexpert120.yomu.core.reader.ReaderRenderState
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import java.io.File
 import kotlin.math.roundToInt
 
 // Intentionally colours the system bars to the reading theme via the (now-deprecated) window
@@ -296,7 +297,6 @@ fun ReaderScreen(
     val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val openingRise by rememberUpdatedState(LocalReaderOpeningRise.current)
     LaunchedEffect(reading.renderState) {
         when (val render = reading.renderState) {
             is ReaderRenderState.Transitioning -> {
@@ -306,8 +306,7 @@ fun ReaderScreen(
 
             !is ReaderRenderState.Ready -> {
                 reveal.snapTo(0f)
-                // The first page rises into place only when opened from a rising book sheet.
-                revealShift.snapTo(if (render is ReaderRenderState.Opening) openingRise / ChapterRevealTravel else 0f)
+                revealShift.snapTo(0f)
             }
 
             else -> if (!yomuAnimationsEnabled()) {
@@ -325,7 +324,7 @@ fun ReaderScreen(
     // Session creation changes which layer owns the opening scrim. Keep the indicator as movable
     // content so Compose transfers its animation state instead of disposing and restarting it.
     val openingContent = remember {
-        movableContentOf<Modifier, String> { modifier, title -> ReaderOpening(title, modifier) }
+        movableContentOf<Modifier, String, String?> { modifier, title, cover -> ReaderOpening(title, cover, modifier) }
     }
 
     Box(
@@ -358,7 +357,7 @@ fun ReaderScreen(
                         },
                 )
 
-                // Until the first page paints, cover the WebView with an opaque "Opening…" scrim.
+                // Until the first page paints, cover the WebView with the book's cover on the page's colour.
                 // The top bar is drawn after it, so Back stays usable during a slow open. It fades
                 // away once the page is ready, so a slow book's first page comes in instead of popping.
                 AnimatedVisibility(
@@ -372,7 +371,7 @@ fun ReaderScreen(
                             .fillMaxSize()
                             .background(background),
                     ) {
-                        openingContent(Modifier.align(Alignment.Center), reading.title)
+                        openingContent(Modifier.align(Alignment.Center), reading.title, reading.coverImagePath)
                     }
                 }
 
@@ -585,7 +584,7 @@ fun ReaderScreen(
                 }
             }
 
-            else -> openingContent(Modifier.align(Alignment.Center), reading.title)
+            else -> openingContent(Modifier.align(Alignment.Center), reading.title, reading.coverImagePath)
         }
     }
 }
@@ -641,19 +640,24 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-/** Only shows if the first page takes longer than a moment: the book's name, and that it is coming. */
+/** Until the first page is laid out: the book's cover in the middle of the page, or its name if it has none. */
 @Composable
-private fun ReaderOpening(title: String, modifier: Modifier = Modifier) {
-    val stack = YomuTheme.stack
-    Column(
-        modifier = modifier.padding(horizontal = 48.dp).semantics(mergeDescendants = true) {},
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (title.isNotBlank()) {
-            Text(text = title, color = stack.ink, style = StackType.Section, textAlign = TextAlign.Center)
+private fun ReaderOpening(title: String, coverPath: String?, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxSize().clearAndSetSemantics { contentDescription = "Opening $title" }, contentAlignment = Alignment.Center) {
+        if (coverPath != null) {
+            AsyncImage(
+                model = File(coverPath),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .width(yomuOpeningCoverWidth(maxWidth, maxHeight))
+                    .aspectRatio(YomuBookCoverAspectRatio)
+                    .stackCoverShadow()
+                    .clip(YomuShapeTokens.cover),
+            )
+        } else if (title.isNotBlank()) {
+            Text(title, Modifier.padding(horizontal = 48.dp), color = YomuTheme.stack.ink, style = StackType.Section, textAlign = TextAlign.Center)
         }
-        Text(text = "Opening…", color = stack.muted, style = StackType.Body)
     }
 }
 
@@ -688,12 +692,6 @@ private val ReaderFailureMaxWidth = 420.dp
 
 /** How far a newly revealed chapter travels into place. */
 private val ChapterRevealTravel = 40.dp
-
-/**
- * How far the book's first page rises into place as the reader opens: set by navigation while
- * the book sheet turns into the reader (Stack's Resume motion); 0 elsewhere, where it fades in.
- */
-val LocalReaderOpeningRise = compositionLocalOf { 0.dp }
 
 /**
  * Whether the reader may take the window over (hide and colour the system bars, cutout mode):

@@ -41,7 +41,7 @@ Four, and only one open at a time. A choice card over its own sheet is the one e
 
 - Close is always top right. The menu is always bottom right in the reader, top right elsewhere.
 - Nothing covers text unless the reader asked for it. Messages use the bottom margin.
-- Tablet: sheets become a panel 392 wide at the corner. The page is never covered edge to edge.
+- Tablet: laid out like Apple Books on iPad. Places in the middle of the top, the large title under them, the gear at the end; no sidebar. Sheets become a panel 392 wide at the end edge; what changes the reading page is a card 600 wide floating at the bottom. The page is never covered edge to edge.
 
 ## 4. Look
 

@@ -72,10 +72,10 @@ import com.itexpert120.yomu.core.designsystem.YomuButtonSize
 import com.itexpert120.yomu.core.designsystem.YomuProgressBar
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
-import com.itexpert120.yomu.core.designsystem.coverSpine
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
+import com.itexpert120.yomu.core.designsystem.yomuOpeningCover
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.BookPages
 import com.itexpert120.yomu.core.model.ShelfStatus
@@ -103,7 +103,13 @@ internal fun BookSheetHeader(
 ) {
     val stack = YomuTheme.stack
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = gutter), horizontalAlignment = Alignment.CenterHorizontally) {
-        DetailCover(book, onClick = onCoverClick, modifier = Modifier.width(BookCoverWidth))
+        DetailCover(
+            book,
+            onClick = onCoverClick,
+            modifier = Modifier
+                .width(BookCoverWidth)
+                .yomuOpeningCover(book.id) { DetailCover(book, onClick = {}, modifier = it) },
+        )
         Text(
             text = book.title,
             style = StackType.Title,
@@ -124,7 +130,7 @@ internal fun BookSheetHeader(
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        Column(Modifier.padding(top = 20.dp).widthIn(max = 360.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(top = 20.dp).widthIn(max = 420.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             val chapter = toc.currentTitle?.takeIf { book.canResume }
             if (book.progress > 0f && book.progress < 1f) {
                 YomuProgressBar(book.progress, Modifier.padding(bottom = 10.dp).clearAndSetSemantics { })
@@ -247,7 +253,6 @@ internal fun DetailCover(
             .stackCoverShadow(YomuShapeTokens.cover)
             .clip(YomuShapeTokens.cover)
             .background(YomuTheme.stack.raised)
-            .coverSpine()
             .then(if (clickable) Modifier.semantics { contentDescription = "View cover" } else Modifier),
     ) {
         if (book.coverImagePath != null) {

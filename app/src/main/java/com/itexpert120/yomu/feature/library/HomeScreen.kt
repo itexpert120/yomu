@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itexpert120.yomu.app.navigation.LocalYomuNavigationBarShown
+import com.itexpert120.yomu.core.designsystem.LocalStackPlacesHeight
 import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
 import com.itexpert120.yomu.core.designsystem.StackCompactHeader
 import com.itexpert120.yomu.core.designsystem.StackHeaderFadeDistance
@@ -72,6 +73,7 @@ import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.rememberStackHeaderFling
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
+import com.itexpert120.yomu.core.designsystem.yomuOpeningCover
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
 
@@ -85,7 +87,7 @@ fun HomeScreen(
     onImport: () -> Unit,
     onRetryImport: () -> Unit = {},
     onHaveSyncWords: (() -> Unit)? = null,
-    // The gear, where the navigation doesn't carry Settings itself (a phone).
+    // The gear; on a wide window it stands in the row of places instead.
     onOpenSettings: (() -> Unit)? = null,
 ) {
     val stack = YomuTheme.stack
@@ -99,7 +101,7 @@ fun HomeScreen(
             WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
         }
         val gear: @Composable () -> Unit = {
-            if (onOpenSettings != null) YomuIconButton(StackIcons.Settings, "Settings", onOpenSettings, tint = stack.ink)
+            if (onOpenSettings != null && LocalStackPlacesHeight.current == null) YomuIconButton(StackIcons.Settings, "Settings", onOpenSettings, tint = stack.ink)
         }
         val scroll = rememberScrollState()
 
@@ -241,7 +243,15 @@ private fun ContinueCard(
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        BookCoverImage(book, Modifier.align(Alignment.CenterVertically).width(coverWidth).stackCoverShadow(), described = false)
+        BookCoverImage(
+            book,
+            Modifier
+                .align(Alignment.CenterVertically)
+                .width(coverWidth)
+                .yomuOpeningCover(book.id) { BookCoverImage(book, it.stackCoverShadow(), described = false) }
+                .stackCoverShadow(),
+            described = false,
+        )
         // The words start at the cover's top and the button ends at its bottom.
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Text(

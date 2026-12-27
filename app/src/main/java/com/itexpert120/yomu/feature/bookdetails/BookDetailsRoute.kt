@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.feature.bookdetails
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,11 +19,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itexpert120.yomu.core.designsystem.YomuFloatingSurface
 import com.itexpert120.yomu.core.designsystem.YomuNotice
 import com.itexpert120.yomu.core.designsystem.YomuNoticeTone
+import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.yomuChromeEnter
 import com.itexpert120.yomu.core.designsystem.yomuChromeExit
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
@@ -42,7 +46,7 @@ fun BookDetailsRoute(
     onEdit: () -> Unit,
     onOpenChapter: (String) -> Unit,
     libraryBeside: Boolean = false,
-    resume: BookSheetResume? = null,
+    showing: Boolean = true,
 ) {
     val viewModel: BookDetailsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -71,7 +75,10 @@ fun BookDetailsRoute(
         viewModel.onAnnotationAction(AnnotationTransferAction.DismissNotice(result.key))
     }
 
-    // A book floats over the library on every screen.
+    // The page is in its cover's colour up to the top edge, so the status bar's icons are light on it.
+    if (showing && !libraryBeside && state.book?.tone != null) LightStatusBarIcons(restoreDark = !YomuTheme.stack.isDark)
+
+    // Its cards and sheets are the floating ones, also as a page.
     YomuFloatingSurface {
         Box(Modifier.fillMaxSize()) {
             BookDetailsScreen(
@@ -79,7 +86,6 @@ fun BookDetailsRoute(
                 bookLoaded = !state.loading,
                 toc = toc,
                 libraryBeside = libraryBeside,
-                resume = resume,
                 onBack = onBack,
                 onRead = onRead,
                 onEdit = onEdit,
@@ -132,5 +138,15 @@ fun BookDetailsRoute(
                 YomuNotice(text = text.value, tone = YomuNoticeTone.Floating, modifier = Modifier.fillMaxWidth())
             }
         }
+    }
+}
+
+@Composable
+private fun LightStatusBarIcons(restoreDark: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    LifecycleStartEffect(window, restoreDark) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.isAppearanceLightStatusBars = false
+        onStopOrDispose { bars.isAppearanceLightStatusBars = restoreDark }
     }
 }

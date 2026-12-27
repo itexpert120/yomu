@@ -10,13 +10,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,24 +32,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,36 +50,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
 import com.itexpert120.yomu.core.designsystem.YomuButton
@@ -113,7 +81,6 @@ import com.itexpert120.yomu.core.designsystem.yomuFadeThroughEnter
 import com.itexpert120.yomu.core.designsystem.yomuFadeThroughExit
 import com.itexpert120.yomu.core.designsystem.yomuFloatingPanel
 import com.itexpert120.yomu.core.designsystem.yomuFloatingPanelInsets
-import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
 import com.itexpert120.yomu.core.model.ManualStatus
 import com.itexpert120.yomu.core.model.ShelfStatus
 import com.itexpert120.yomu.data.collections.Organize
@@ -122,32 +89,24 @@ import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferMenuItems
 import com.itexpert120.yomu.feature.collections.OrganizeSheet
 import com.itexpert120.yomu.feature.contents.chapterTitle
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import androidx.compose.animation.core.AnimationSpec as CoreAnimationSpec
-import androidx.compose.animation.core.animate as animateValue
 
 /** Which whole-screen state is showing; drives the fade-through between them. */
 private enum class BookDetailsContentState { Loading, Missing, Ready }
-
-/** Wide windows without the library beside the book: the sheet starts just under the status bar. */
-private val WideSheetTopGap = 24.dp
 
 /** Width from which the book is a pane beside the library (spec: medium and up, landscape). */
 private val PaneMinWindowWidth = 600.dp
 
 private val ExpandedMinWindowWidth = 840.dp
 
+/** The page's column on a wide portrait screen. */
+private val PageMaxWidth = 640.dp
+
 /** Room kept clear at the end of a list for the selection toolbar. */
 private val FloatingActionClearance = 96.dp
 
 /** How far the header scrolls before its title has gone, and the bar takes it over. */
 private val TitleReveal = 340.dp
-
-/** A drag-down past this (or a downward fling) closes the phone sheet. */
-private val DismissDistance = 140.dp
-private const val DismissVelocityDp = 1100f
 
 /** The book panel's width beside the library: 392dp from expanded, half the window (with its margin) on medium. */
 fun bookPaneWidth(windowWidth: Dp): Dp = when {
@@ -158,16 +117,13 @@ fun bookPaneWidth(windowWidth: Dp): Dp = when {
 /**
  * Whether a window this size shows the book as a pane beside the library: medium width and up, in
  * landscape only. A portrait tablet (or an unfolded, near-square foldable) is too narrow for both a
- * useful library and a pane, so it gets the book sheet over the library, as a phone does.
+ * useful library and a pane, so there the book is a page, as on a phone.
  */
 fun bookPaneBesideLibrary(windowWidth: Dp, windowHeight: Dp): Boolean = windowWidth >= PaneMinWindowWidth && windowWidth > windowHeight
 
 /**
- * Book details as Stack's book sheet. On a phone the sheet stands over the dimmed library (drawn
- * by the navigation frame behind this screen), and drags down to close. With [libraryBeside] on a
- * wide window the book is a pane at the end edge with the library beside it; a wide window without
- * the library behind it (a restored page) gets one wide sheet with the contents in their own column.
- * On Resume, navigation moves the phone sheet on into the reader through [resume].
+ * The book's page, in its cover's colour from edge to edge, its column no wider than reading needs.
+ * With [libraryBeside] it is a pane at the end edge instead, with the library live beside it.
  */
 @Composable
 fun BookDetailsScreen(
@@ -191,7 +147,6 @@ fun BookDetailsScreen(
     onMarkSelectedChapters: (Boolean) -> Unit,
     onMarkPreviousRead: () -> Unit,
     libraryBeside: Boolean = false,
-    resume: BookSheetResume? = null,
     onStartChapterSelection: () -> Unit = {},
     organize: Organize = Organize(StatusChoice.Auto, emptyList()),
     onSetStatus: (ManualStatus?) -> Unit = {},
@@ -204,12 +159,10 @@ fun BookDetailsScreen(
     onAnnotationAction: (AnnotationTransferAction) -> Unit = {},
 ) {
     var showCover by remember { mutableStateOf(false) }
-    // The sheet's (and pane's) corner, echoing the display's (32dp where it reports none).
-    val SheetCorner = rememberBookSheetCorner()
     var showRemoveConfirm by remember { mutableStateOf(false) }
     var showTimeline by remember { mutableStateOf(false) }
     var showOrganize by remember { mutableStateOf(false) }
-    // Chapter selection is a local mode, so it consumes ordinary back before the sheet closes.
+    // Chapter selection is a local mode, so it consumes ordinary back before the page closes.
     BackHandler(enabled = toc.selectionMode) { onExitChapterSelection() }
 
     val contentState = when {
@@ -250,51 +203,33 @@ fun BookDetailsScreen(
     // The whole sheet is in the cover's colour; what opens over it (dialogs, sheets) is the app's own.
     BookSurface(book?.tone) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val statusTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
             val windowWidth = maxWidth
-            val wide = bookPaneBesideLibrary(windowWidth, maxHeight)
-            when {
-                !wide -> PhoneSheet(
-                    top = bookSheetTop(statusTop),
-                    onDismiss = onBack,
-                    resume = resume,
-                ) {
-                    SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp)
-                }
-
-                libraryBeside -> {
-                    // List-detail: the library beside the pane is live (navigation narrows it); this
-                    // page draws only the pane, so touches outside it reach the library.
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .yomuFloatingPanelInsets()
-                            .width(bookPaneWidth(windowWidth))
-                            .fillMaxHeight()
-                            .yomuFloatingPanel(YomuTheme.stack)
-                            // The pane swallows taps so they never reach the close area beneath it.
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
-                    ) {
-                        SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp)
-                    }
-                }
-
-                else -> Column(
+            if (libraryBeside) {
+                // List-detail: the library beside the pane is live (navigation narrows it); this
+                // page draws only the pane, so touches outside it reach the library.
+                Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = statusTop + WideSheetTopGap)
-                        .clip(RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner))
-                        .background(MaterialTheme.colorScheme.surface),
+                        .align(Alignment.TopEnd)
+                        .yomuFloatingPanelInsets()
+                        .width(bookPaneWidth(windowWidth))
+                        .fillMaxHeight()
+                        .yomuFloatingPanel(YomuTheme.stack)
+                        // The pane swallows taps so they never reach the library beneath it.
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
                 ) {
-                    WideBody(
-                        contentState = contentState,
-                        book = book,
-                        toc = toc,
-                        hasTimeline = hasTimeline,
-                        actions = actions,
-                        contents = contents,
-                        leadingWidth = bookPaneWidth(windowWidth),
-                    )
+                    SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp, pane = true)
+                }
+            } else {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(YomuTheme.stack.desk)
+                        .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Box(Modifier.widthIn(max = PageMaxWidth)) {
+                        SingleColumnBody(contentState, book, toc, hasTimeline, actions, contents, gutter = 24.dp, pane = false)
+                    }
                 }
             }
 
@@ -304,7 +239,7 @@ fun BookDetailsScreen(
                 exit = yomuChromeExit(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .then(if (wide && libraryBeside) Modifier.yomuFloatingPanelInsets().width(bookPaneWidth(maxWidth)) else Modifier.fillMaxWidth()),
+                    .then(if (libraryBeside) Modifier.yomuFloatingPanelInsets().width(bookPaneWidth(maxWidth)) else Modifier.fillMaxWidth()),
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                     ChapterSelectionToolbar(
@@ -408,176 +343,7 @@ private fun rememberListTocActions(actions: TocActions, listState: LazyListState
     }
 }
 
-/**
- * The phone sheet: starts [top] down, follows a drag down (from its bar, or from the top of its
- * list) and closes past [DismissDistance] or on a downward fling; otherwise it settles back.
- *
- * On Resume ([resume]) the sheet keeps rising until its top meets the window's top, squaring its
- * corners, while the book info scrolls up off it and fades: the sheet becomes the reader's page.
- * Its surface then runs taller than its box, so its bottom never lifts off the window's edge.
- */
-@Composable
-private fun PhoneSheet(
-    top: Dp,
-    onDismiss: () -> Unit,
-    resume: BookSheetResume?,
-    content: @Composable () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val settleSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val hold = LocalBookSheetHold.current
-    val drag = remember(scope) {
-        SheetDrag(
-            scope = scope,
-            dismissPx = with(density) { DismissDistance.toPx() },
-            flingPx = with(density) { DismissVelocityDp.dp.toPx() },
-            onDismiss = onDismiss,
-            isShown = { lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) },
-        )
-    }
-    drag.spec = settleSpec
-    drag.onDismiss = onDismiss
-    drag.hold = hold
-    val surface = MaterialTheme.colorScheme.surface
-    SideEffect { hold?.onSurface?.invoke(surface) }
-    val topPx = with(density) { top.toPx() }
-    val cornerPx = with(density) { rememberBookSheetCorner().toPx() }
-    val scrollPx = with(density) { BookSheetResumeScroll.toPx() }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(top = top)
-            .onSizeChanged { drag.height = it.height.toFloat() }
-            .graphicsLayer { translationY = drag.offset - topPx * (resume?.rise ?: 0f).coerceIn(0f, 1f) }
-            .drawBehind {
-                val lift = topPx * (resume?.rise ?: 0f).coerceIn(0f, 1f)
-                drawOutline(sheetOutline(Size(size.width, size.height + lift), cornerPx * (1f - (resume?.square ?: 0f)).coerceIn(0f, 1f)), surface)
-            }
-            .graphicsLayer {
-                shape = SheetTopShape(cornerPx * (1f - (resume?.square ?: 0f)).coerceIn(0f, 1f))
-                clip = true
-            }
-            .nestedScroll(drag.connection)
-            .draggable(
-                orientation = Orientation.Vertical,
-                state = rememberDraggableState { drag.dragBy(it) },
-                onDragStopped = { velocity -> drag.release(velocity) },
-            ),
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    if (resume == null) return@graphicsLayer
-                    translationY = -scrollPx * resume.rise
-                    alpha = (1f - resume.away).coerceIn(0f, 1f)
-                },
-        ) { content() }
-    }
-}
-
-/** The sheet's outline: its top corners rounded by [cornerPx], square at the bottom. */
-private fun sheetOutline(size: Size, cornerPx: Float): Outline = Outline.Rounded(
-    RoundRect(
-        rect = Rect(Offset.Zero, size),
-        topLeft = CornerRadius(cornerPx),
-        topRight = CornerRadius(cornerPx),
-    ),
-)
-
-private class SheetTopShape(private val cornerPx: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = sheetOutline(size, cornerPx)
-}
-
-@Stable
-private class SheetDrag(
-    private val scope: CoroutineScope,
-    private val dismissPx: Float,
-    private val flingPx: Float,
-    var onDismiss: () -> Unit,
-    private val isShown: () -> Boolean,
-) {
-    var offset by mutableFloatStateOf(0f)
-    var height = 0f
-    var spec: CoreAnimationSpec<Float>? = null
-
-    // Navigation's close motion, which a dismissal hands the sheet to (null in previews).
-    var hold: BookSheetHold? = null
-    private var dismissing = false
-    private var settle: Job? = null
-
-    fun dragBy(delta: Float) {
-        if (dismissing) return
-        settle?.cancel()
-        offset = (offset + delta).coerceAtLeast(0f)
-    }
-
-    fun release(velocity: Float) {
-        if (dismissing || offset <= 0f) return
-        val close = offset > dismissPx || velocity > flingPx
-        settle?.cancel()
-        val handOver = hold
-        if (close && handOver != null) {
-            // Navigation carries the sheet on from exactly here (and pops once the page has
-            // settled, if it is still opening), so it never animates away twice or comes back.
-            dismissing = true
-            handOver.offsetPx = offset
-            offset = 0f
-            onDismiss()
-            return
-        }
-        settle = scope.launch {
-            if (close) {
-                dismissing = true
-                onDismiss()
-                animateTo(height.coerceAtLeast(offset), velocity)
-                // Nothing popped (the page was still settling): bring the sheet back.
-                if (isShown()) {
-                    dismissing = false
-                    animateTo(0f, 0f)
-                }
-            } else {
-                animateTo(0f, velocity)
-            }
-        }
-    }
-
-    private suspend fun animateTo(target: Float, velocity: Float) {
-        val animation = spec
-        if (animation == null) {
-            offset = target
-            return
-        }
-        animateValue(offset, target, velocity, animation) { value, _ -> offset = value.coerceAtLeast(0f) }
-    }
-
-    // The list scrolls first; a pull past its top moves the sheet, and scrolling back up takes the
-    // sheet back to rest before the list moves again.
-    val connection = object : NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-            if (source != NestedScrollSource.UserInput || offset <= 0f || available.y >= 0f) return Offset.Zero
-            val used = available.y.coerceAtLeast(-offset)
-            dragBy(used)
-            return Offset(0f, used)
-        }
-
-        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-            if (source != NestedScrollSource.UserInput || available.y <= 0f || dismissing) return Offset.Zero
-            dragBy(available.y)
-            return Offset(0f, available.y)
-        }
-
-        override suspend fun onPreFling(available: Velocity): Velocity {
-            if (offset <= 0f) return Velocity.Zero
-            release(available.y)
-            return available
-        }
-    }
-}
-
-/** Bar + list: the phone sheet and the book pane beside the library. */
+/** Bar + list: the page, and the pane beside the library. */
 @Composable
 private fun SingleColumnBody(
     contentState: BookDetailsContentState,
@@ -587,6 +353,7 @@ private fun SingleColumnBody(
     actions: SheetActions,
     contents: TocActions,
     gutter: Dp,
+    pane: Boolean,
 ) {
     val listState = rememberLazyListState()
     // Item 0 is the book's header; the contents header follows it.
@@ -608,6 +375,7 @@ private fun SingleColumnBody(
             titleVisible = titleVisible,
             actions = actions,
             horizontalPadding = gutter - 12.dp,
+            pane = pane,
         )
         StateCrossfade(contentState, Modifier.weight(1f)) { state ->
             when (state) {
@@ -653,82 +421,6 @@ private fun SingleColumnBody(
     }
 }
 
-/** A wide window without the library beside it: the book on the left, its contents on the right. */
-@Composable
-private fun WideBody(
-    contentState: BookDetailsContentState,
-    book: BookDetailsUi?,
-    toc: TocUiState,
-    hasTimeline: Boolean,
-    actions: SheetActions,
-    contents: TocActions,
-    leadingWidth: Dp,
-) {
-    val gutter = 32.dp
-    val listState: LazyListState = rememberLazyListState()
-    // The contents header is the list's first item.
-    val tocActions = rememberListTocActions(contents, listState, headerIndex = 0)
-    val volumeMotion = rememberTocVolumeMotion(toc, listState)
-    val edge = remember(listState) { ContentsEdge(listState, headerIndex = 0) }
-    val detailsScroll: ScrollState = rememberScrollState()
-    val revealPx = with(LocalDensity.current) { TitleReveal.toPx() }
-    val titleVisible by remember(detailsScroll) { derivedStateOf { detailsScroll.value > revealPx } }
-    val navBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-    Column(Modifier.fillMaxSize()) {
-        SheetBar(
-            book = book,
-            toc = toc,
-            hasTimeline = hasTimeline,
-            titleVisible = titleVisible,
-            actions = actions,
-            horizontalPadding = gutter - 12.dp,
-        )
-        StateCrossfade(contentState, Modifier.weight(1f)) { state ->
-            when (state) {
-                BookDetailsContentState.Loading -> BookSheetSkeleton(gutter = gutter, modifier = Modifier.padding(top = 8.dp).width(leadingWidth + gutter))
-
-                BookDetailsContentState.Missing -> MissingBook(onBack = actions.onBack)
-
-                BookDetailsContentState.Ready -> if (book != null) {
-                    Row(Modifier.fillMaxSize()) {
-                        BookSheetHeader(
-                            book = book,
-                            toc = toc,
-                            gutter = gutter,
-                            onCoverClick = actions.onCover,
-                            onRead = actions.onRead,
-                            modifier = Modifier
-                                .width(leadingWidth)
-                                .fillMaxHeight()
-                                // The details slide under the sheet's bar: fade them at that edge.
-                                .yomuScrollEdgeRule(top = detailsScroll.canScrollBackward)
-                                .verticalScroll(detailsScroll)
-                                .padding(top = 8.dp, bottom = navBottom + 24.dp),
-                        )
-                        Box(Modifier.weight(1f).fillMaxHeight()) {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(bottom = navBottom + if (toc.selectionMode) FloatingActionClearance else 24.dp),
-                            ) {
-                                tocSection(toc = toc, gutter = gutter - 8.dp, actions = tocActions, motion = volumeMotion, edge = edge)
-                            }
-                            ContentsCurrentChapterPill(
-                                listState = listState,
-                                toc = toc,
-                                motion = volumeMotion,
-                                onToggleVolume = contents.onToggleVolume,
-                                firstRowIndex = 1,
-                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = navBottom + YomuTheme.space.md),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun StateCrossfade(
     state: BookDetailsContentState,
@@ -744,8 +436,8 @@ private fun StateCrossfade(
 }
 
 /**
- * The sheet's bar: the menu and close at the end; the book's title appears at the start once its
- * own title has scrolled away. While choosing chapters it becomes the
+ * The bar: back at the start and the menu at the end; a pane closes with × at the end instead. The
+ * book's title appears once its own title has scrolled away. While choosing chapters it becomes the
  * selection bar (exit, count, select all).
  */
 @Composable
@@ -756,6 +448,7 @@ private fun SheetBar(
     titleVisible: Boolean,
     actions: SheetActions,
     horizontalPadding: Dp,
+    pane: Boolean,
 ) {
     val animate = yomuAnimationsEnabled()
     val motion = MaterialTheme.motionScheme
@@ -793,7 +486,8 @@ private fun SheetBar(
                     onClick = if (all) actions.onDeselectAll else actions.onSelectAll,
                 )
             } else {
-                Box(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+                if (!pane) SheetIconButton(StackIcons.ArrowBack, "Back", actions.onBack)
+                Box(Modifier.weight(1f).padding(start = if (pane) 12.dp else 4.dp, end = 8.dp)) {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = titleVisible && book != null,
                         enter = if (animate) fadeIn(motion.fastEffectsSpec()) else EnterTransition.None,
@@ -808,8 +502,8 @@ private fun SheetBar(
                         )
                     }
                 }
-                if (book != null) BookOptions(hasTimeline = hasTimeline, actions = actions)
-                SheetIconButton(StackIcons.Close, "Close book", actions.onBack, disc = true)
+                if (book != null) BookOptions(hasTimeline = hasTimeline, actions = actions, disc = pane)
+                if (pane) SheetIconButton(StackIcons.Close, "Close book", actions.onBack, disc = true)
             }
         }
     }
@@ -817,7 +511,7 @@ private fun SheetBar(
 
 /** The book's menu. Taking highlights in and out opens in its place. */
 @Composable
-private fun BookOptions(hasTimeline: Boolean, actions: SheetActions) {
+private fun BookOptions(hasTimeline: Boolean, actions: SheetActions, disc: Boolean) {
     var expanded by remember { mutableStateOf(false) }
     var highlights by remember { mutableStateOf(false) }
     fun pick(action: () -> Unit) {
@@ -828,7 +522,7 @@ private fun BookOptions(hasTimeline: Boolean, actions: SheetActions) {
         SheetIconButton(
             icon = StackIcons.MoreHoriz,
             contentDescription = "Book options",
-            disc = true,
+            disc = disc,
             onClick = {
                 highlights = false
                 expanded = true
@@ -1016,34 +710,19 @@ private fun previewVolumesToc(): TocUiState {
     )
 }
 
-/** Stands in for the dimmed library the navigation frame draws behind the sheet. */
-@Composable
-private fun PreviewBackdrop(content: @Composable () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(YomuTheme.stack.desk),
-    ) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.2f)))
-        content()
-    }
-}
-
 @Composable
 private fun PreviewDetails(
     book: BookDetailsUi? = PreviewBook,
     loaded: Boolean = true,
     toc: TocUiState = previewToc(),
     libraryBeside: Boolean = false,
-    resume: BookSheetResume? = null,
 ) {
-    PreviewBackdrop {
+    Box(Modifier.fillMaxSize().background(YomuTheme.stack.desk)) {
         BookDetailsScreen(
             book = book,
             bookLoaded = loaded,
             toc = toc,
             libraryBeside = libraryBeside,
-            resume = resume,
             onBack = {},
             onRead = {},
             onEdit = {},
@@ -1134,46 +813,10 @@ private fun BookDetailsFoldPanePreview() {
     YomuDesignTheme(darkTheme = true) { PreviewDetails(libraryBeside = true) }
 }
 
-@Preview(name = "Details wide, restored", widthDp = 1280, heightDp = 800)
-@Composable
-private fun BookDetailsWidePreview() {
-    YomuDesignTheme(darkTheme = false) { PreviewDetails() }
-}
-
 @Preview(name = "Details medium pane", widthDp = 700, heightDp = 1000)
 @Composable
 private fun BookDetailsMediumPanePreview() {
     YomuDesignTheme(darkTheme = false) { PreviewDetails(libraryBeside = true) }
-}
-
-/** Three frames of Resume: just after the tap, halfway, and the sheet risen into a blank page. */
-@Composable
-private fun ResumeFrames() {
-    Row {
-        listOf(Triple(0.15f, 0.3f, 0.5f), Triple(0.5f, 0.8f, 0.95f), Triple(1f, 1f, 1f)).forEach { (rise, square, away) ->
-            Box(Modifier.width(390.dp)) {
-                PreviewDetails(
-                    resume = BookSheetResume(
-                        riseState = remember { mutableFloatStateOf(rise) },
-                        squareState = remember { mutableFloatStateOf(square) },
-                        awayState = remember { mutableFloatStateOf(away) },
-                    ),
-                )
-            }
-        }
-    }
-}
-
-@Preview(name = "Details resuming", widthDp = 1170, heightDp = 844)
-@Composable
-private fun BookDetailsResumePreview() {
-    YomuDesignTheme(darkTheme = false) { ResumeFrames() }
-}
-
-@Preview(name = "Details resuming dark", widthDp = 1170, heightDp = 844)
-@Composable
-private fun BookDetailsResumeDarkPreview() {
-    YomuDesignTheme(darkTheme = true) { ResumeFrames() }
 }
 
 // endregion

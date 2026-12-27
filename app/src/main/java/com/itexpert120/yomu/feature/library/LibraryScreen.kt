@@ -3,11 +3,9 @@
 package com.itexpert120.yomu.feature.library
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itexpert120.yomu.app.navigation.LocalYomuNavigationBarShown
-import com.itexpert120.yomu.app.navigation.LocalYomuSidebarShown
+import com.itexpert120.yomu.core.designsystem.LocalStackPlacesHeight
 import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
 import com.itexpert120.yomu.core.designsystem.StackCompactHeader
 import com.itexpert120.yomu.core.designsystem.StackHeaderFadeDistance
@@ -70,8 +68,6 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
-import com.itexpert120.yomu.core.designsystem.yomuFadeThroughEnter
-import com.itexpert120.yomu.core.designsystem.yomuFadeThroughExit
 import com.itexpert120.yomu.core.designsystem.yomuPinnedHeaderRule
 import com.itexpert120.yomu.core.designsystem.yomuSteadyAdaptiveCells
 import com.itexpert120.yomu.core.model.LibraryViewMode
@@ -130,7 +126,6 @@ fun LibraryScreen(
     // One scroll position per collection, so going back finds each where it was.
     val gridStates = remember { mutableMapOf<String, LazyGridState>() }
     val selecting = state.selectionMode
-    val sidebar = LocalYomuSidebarShown.current
 
     val bookActions = LibraryBookActions(
         onOpen = { onOpenDetails(it.id) },
@@ -145,7 +140,7 @@ fun LibraryScreen(
     YomuAppSurface {
         val fullExtra = with(LocalDensity.current) { LocalYomuWidthMove.current.fullExtra().toDp() }
         // From the full width, so the gutter and density are the same beside a book pane.
-        val wide = YomuWidthClass.fromWidth(maxWidth + fullExtra).isWide || sidebar
+        val wide = YomuWidthClass.fromWidth(maxWidth + fullExtra).isWide
         val gutter = if (wide) 40.dp else 24.dp
 
         val shelfPage: @Composable (String, Boolean) -> Unit = { key, child ->
@@ -161,15 +156,21 @@ fun LibraryScreen(
                 actions = bookActions,
                 onImport = onImport,
                 headerActions = {
-                    LibraryHeaderActions(
-                        state = state,
-                        onSearch = onOpenSearch,
-                        onImport = onImport,
-                        onSelect = onEnterSelection,
-                        onSortModeChange = onSortModeChange,
-                        onViewModeChange = onViewModeChange,
-                        onEditCollections = { editCollections = true },
-                    )
+                    // Picking books puts them aside: the selection header has its own.
+                    val fade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                    AnimatedVisibility(visible = !selecting, enter = fadeIn(fade), exit = fadeOut(fade)) {
+                        Row {
+                            LibraryHeaderActions(
+                                state = state,
+                                onSearch = onOpenSearch,
+                                onImport = onImport,
+                                onSelect = onEnterSelection,
+                                onSortModeChange = onSortModeChange,
+                                onViewModeChange = onViewModeChange,
+                                onEditCollections = { editCollections = true },
+                            )
+                        }
+                    }
                 },
             )
         }
@@ -178,15 +179,6 @@ fun LibraryScreen(
             !state.isLoading && state.totalCount == 0 -> Column(Modifier.fillMaxSize()) {
                 Box(Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) { StackTitleRow("Library", gutter = gutter) }
                 EmptyLibrary(onImport, onHaveSyncWords, Modifier.weight(1f))
-            }
-
-            sidebar -> {
-                BackHandler(enabled = shelf != null && shelf != LibraryTabKeys.DEFAULT) { onOpenShelf(LibraryTabKeys.DEFAULT) }
-                AnimatedContent(
-                    targetState = shelf ?: LibraryTabKeys.DEFAULT,
-                    transitionSpec = { yomuFadeThroughEnter() togetherWith yomuFadeThroughExit() },
-                    label = "librarySidebarShelf",
-                ) { shelfPage(it, false) }
             }
 
             else -> YomuPageStack(
@@ -444,8 +436,10 @@ private fun PageHeader(
             .fillMaxWidth()
             .yomuPinnedHeaderRule(scrolledUnder)
             .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-            .heightIn(min = 64.dp)
-            .padding(horizontal = 12.dp),
+            // Under the row of places on a wide window, which stays.
+            .padding(top = LocalStackPlacesHeight.current ?: 0.dp)
+            .heightIn(min = if (LocalStackPlacesHeight.current == null) 64.dp else 56.dp)
+            .padding(horizontal = if (LocalStackPlacesHeight.current == null) 12.dp else 28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         YomuBackButton(onClick = onBack)

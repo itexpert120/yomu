@@ -62,8 +62,8 @@ internal class BackMotion {
     // From a gesture's first event until its pop finishes or its cancel settles back to rest.
     var gestureInFlight = false
 
-    // The book page is opening over the library (not returning from the reader or the editor).
-    var sheetEnter = false
+    // The book is opening as a pane beside the library (not returning from the reader or the editor).
+    var paneEnter = false
 
     // A forward move is still animating; a back gesture can't be previewed until it settles.
     var opening by mutableStateOf(false)
@@ -92,7 +92,7 @@ internal class BackMotion {
      * ([gestureInFlight]). Returns whether the leaving page is kept to slide away.
      */
     fun recordPop(changesEntry: Boolean, motionEnabled: Boolean, rtl: Boolean): Boolean {
-        sheetEnter = false
+        paneEnter = false
         if (!changesEntry || !motionEnabled) {
             popping = false
             return false
@@ -108,7 +108,7 @@ internal class BackMotion {
 
     /** A back gesture's pop: both pages hold still and the frames draw it. */
     fun recordPredictivePop(swipeEdge: Int, motionEnabled: Boolean) {
-        sheetEnter = false
+        paneEnter = false
         popping = motionEnabled
         tapPop = false
         gestureInFlight = true
@@ -163,7 +163,7 @@ internal fun TrackBackMotion(motion: BackMotion, navController: NavHostControlle
  * finger 1:1; on release it completes on the default spatial spring from where it is, at the
  * finger's speed, or retraces on cancel ([BackSlide]). A tap plays the same commit from rest.
  * Forward moves are untouched (NavHost's push). [slides] false leaves the page to its own frame
- * (the book sheet slides down in [BookSheetFrame]). Every value is read while drawing.
+ * (a book pane slides out in [BookPaneFrame]). Every value is read while drawing.
  */
 @Composable
 internal fun AnimatedContentScope.BackPreviewFrame(

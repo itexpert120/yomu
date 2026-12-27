@@ -66,7 +66,6 @@ import com.itexpert120.yomu.core.designsystem.YomuMenuItem
 import com.itexpert120.yomu.core.designsystem.YomuProgressBar
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuTheme
-import com.itexpert120.yomu.core.designsystem.coverSpine
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
@@ -351,8 +350,7 @@ internal fun BookCoverImage(
         modifier = modifier
             .aspectRatio(YomuBookCoverAspectRatio)
             .clip(shape)
-            .background(book.coverColors.firstOrNull() ?: YomuTheme.stack.raised)
-            .then(if (showTitle) Modifier.coverSpine() else Modifier),
+            .background(book.coverColors.firstOrNull() ?: YomuTheme.stack.raised),
     ) {
         if (book.coverImagePath != null) {
             // Decoded at one fixed size (not the layout's), so a cell growing or shrinking — a

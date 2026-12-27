@@ -22,7 +22,7 @@ The package and Gradle-module layouts further down still describe the eventual d
 - Persistence: Room for structured app data, DataStore for app preferences/settings profiles where appropriate. (Built — `core/database` Room v14, Preferences DataStore.)
 - State: Kotlin coroutines, Flow, StateFlow, and immutable UI state. (Built.)
 - DI: Hilt. (Built — `YomuApplication`, `MainActivity`, and the `app/di` modules.)
-- Navigation: nested type-safe Navigation Compose hosts. `Home` owns Library, Statistics, Settings, and their adaptive Material `NavigationBar`/`NavigationRail`; the root host transitions that whole frame to focused details/editor/reader destinations. (Built — `app/navigation`.)
+- Navigation: nested type-safe Navigation Compose hosts. `Home` owns the Home, Library and Statistics tabs (a bottom bar on phones, a row along the top from 600dp); Settings is a page of its own; the root host transitions that whole frame to focused details/editor/reader destinations. (Built — `app/navigation`.)
 - Import: Android Storage Access Framework, then copy imported files into app-private storage. (Built — `domain/imports/ImportBooksUseCase` + `core/storage/FileStorage`.)
 
 ## Architecture Style
@@ -60,7 +60,7 @@ com.itexpert120.yomu
 |   |-- EdgeToEdge.kt
 |   |-- navigation
 |   |   |-- YomuDestinations.kt  # @Serializable root + nested top-level routes
-|   |   |-- YomuNavigationScaffold.kt # NavigationBar/NavigationRail Home shell
+|   |   |-- YomuNavigationScaffold.kt # bottom bar / top row of places
 |   |   `-- YomuNavHost.kt       # root screen transitions + nested top-level navigation
 |   |-- di
 |   |   |-- DataStoreModule.kt

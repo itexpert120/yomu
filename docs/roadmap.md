@@ -91,7 +91,7 @@ Deliverables:
 Acceptance criteria:
 
 - Library feels closer to a polished media app than a file picker.
-- Tablet layout has sidebar, main content, and optional inspector.
+- Tablet layout has its places along the top (no sidebar), full-width content, and an optional book pane.
 
 **Status: Complete (now backed by real data).** Library Comfortable/Compact/Cover-only grid and List modes, continue-reading hero, search, sort (Recent/Title/Author/Unread), group (None/Author), orientation-specific adaptive grid columns (Auto + 2–7), multi-select with bulk actions, and a full book-details screen are all implemented and backed by Room rather than fake data.
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -27,11 +28,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -158,6 +161,20 @@ fun StackHeaderSnap(scroll: ScrollState, fadeDistance: Dp = StackHeaderFadeDista
     }
 }
 
+/**
+ * Height of the row of places ([StackPlaces]) pinned across the top of a wide window, or null where
+ * there is none (a phone). There a screen's large title starts under the row and scrolls away
+ * beneath it, and [StackCompactHeader] is that row's ground: the place's name already stands in it,
+ * so only the screen's actions come in, beside the gear.
+ */
+val LocalStackPlacesHeight = compositionLocalOf<Dp?> { null }
+
+/** The gear's place at the end of the row of places. */
+private val StackPlacesGear = 52.dp
+
+/** From this width the row of places has room for a scrolled screen's actions too. */
+private val StackPlacesActionsWidth = 600.dp
+
 /** Height of the compact header's row under the status bar. */
 val StackCompactHeaderHeight: Dp = 52.dp
 
@@ -181,6 +198,7 @@ fun StackTitleRow(
     endPadding: Dp? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    val places = LocalStackPlacesHeight.current
     val stack = YomuTheme.stack
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     // The boards end an icon-button row 12dp in on a phone and 8dp in beside a rail.
@@ -191,7 +209,11 @@ fun StackTitleRow(
     } else {
         12.dp
     }
-    val top = if (wide) StackTitleRowTopWide else StackTitleRowTop
+    val top = when {
+        places != null -> places + 8.dp
+        wide -> StackTitleRowTopWide
+        else -> StackTitleRowTop
+    }
     FlowRow(
         modifier = modifier
             .fillMaxWidth()
@@ -244,6 +266,30 @@ fun StackCompactHeader(
     val stack = YomuTheme.stack
     val end = endPadding ?: if (actions != null) YomuTheme.space.xs else gutter
     val shown by remember(progress) { derivedStateOf { progress() > 0f } }
+    LocalStackPlacesHeight.current?.let { height ->
+        BoxWithConstraints(
+            modifier
+                .fillMaxWidth()
+                .background(background)
+                .yomuPinnedHeaderRule { progress() > 0f }
+                .pointerInput(Unit) { detectTapGestures { } }
+                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                .height(height),
+        ) {
+            if (shown && actions != null && maxWidth >= StackPlacesActionsWidth) {
+                Row(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .yomuFollowVisibleEnd()
+                        .padding(end = end + StackPlacesGear)
+                        .graphicsLayer { alpha = progress().coerceIn(0f, 1f) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = actions,
+                )
+            }
+        }
+        return
+    }
     Column(modifier.fillMaxWidth()) {
         Spacer(
             Modifier

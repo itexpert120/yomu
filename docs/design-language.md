@@ -41,7 +41,7 @@ The bottom controls have no border and join the visible footer as one reading-co
 
 The reader title bar uses native-height Material layout, compact title-medium chapter typography, and expressive tonal back/bookmark controls. The bookmark's checked state uses the reading palette's inverse pair. Non-immersive page padding follows its complete measured height, including the solid status/cutout area, immediately on phones, tablets, and font-size changes. Readium's additional native cutout padding is disabled because it reads the window inset directly and would duplicate that reservation. Immersive chrome still overlays the page without reflowing it.
 
-Home uses Material ShortNavigationBar and WideNavigationRail with primary-container selection indicators, stronger selected labels, and native navigation-item motion. Screen navigation retains the original short shared-axis X transition and fade-through timing in both directions, including the return from About. Tab/content swaps retain their original restrained spring. Material components use the expressive motion scheme, with reduced-motion handling preserved.
+Phones have a bottom bar; wide windows a row of places along the top, the current one on a raised pill that glides. Screen navigation retains the original short shared-axis X transition and fade-through timing in both directions, including the return from About. Tab/content swaps retain their original restrained spring. Material components use the expressive motion scheme, with reduced-motion handling preserved.
 
 Shared screen headers and Home navigation reserve system-bar insets regardless of bar visibility, including cutout clearance. Returning from the immersive reader therefore keeps the incoming Home layout stationary while Android restores the status and navigation bars.
 
@@ -323,7 +323,7 @@ Phone:
 
 Tablet:
 
-- Navigation rails activate at 600dp of available width; phone layouts remain unchanged below that breakpoint.
+- From 600dp of available width the tabs are a row of places along the top (`StackPlaces`) instead of a bottom bar; there is no rail or sidebar.
 - Shared two-pane layouts activate at 720dp of actual content width. Panes split 50/50 at medium; from expanded the leading pane is a fixed 360dp (412dp at large) and the trailing pane flexes; both panes own their scroll state and follow RTL layout direction.
 - Library, Settings, Book Details, and Statistics add context with side-by-side panes instead of stretching a phone column. Statistics gives the dashboard (hero total, metric tiles, time by book) the wide pane and session history the narrow one.
 - Width-capped single-pane content (720dp readable / 1040dp grids) is centred, and the screen title aligns to that column.

@@ -53,7 +53,9 @@ import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import com.itexpert120.yomu.app.AppViewModel
 import com.itexpert120.yomu.app.ExternalOpenViewModel
 import com.itexpert120.yomu.app.shortcuts.AppShortcut
+import com.itexpert120.yomu.core.designsystem.LocalYomuBookOpening
 import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
+import com.itexpert120.yomu.core.designsystem.YomuBookOpening
 import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelMargin
 import com.itexpert120.yomu.core.designsystem.YomuMotion
 import com.itexpert120.yomu.core.designsystem.YomuTheme
@@ -64,7 +66,6 @@ import com.itexpert120.yomu.core.reader.ReaderRenderState
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
 import com.itexpert120.yomu.feature.about.AboutRoute
 import com.itexpert120.yomu.feature.bookdetails.BookDetailsRoute
-import com.itexpert120.yomu.feature.bookdetails.bookPaneBesideLibrary
 import com.itexpert120.yomu.feature.bookdetails.bookPaneWidth
 import com.itexpert120.yomu.feature.bookedit.EditBookRoute
 import com.itexpert120.yomu.feature.library.HomeRoute
@@ -75,9 +76,11 @@ import com.itexpert120.yomu.feature.reader.FontLibraryRoute
 import com.itexpert120.yomu.feature.reader.ReaderDefaultsRoute
 import com.itexpert120.yomu.feature.reader.ReaderRoute
 import com.itexpert120.yomu.feature.reader.ReaderViewModel
+import com.itexpert120.yomu.feature.reader.pageColors
 import com.itexpert120.yomu.feature.settings.SettingsRoute
 import com.itexpert120.yomu.feature.stats.StatsRoute
 import com.itexpert120.yomu.feature.sync.SyncRoute
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -89,6 +92,8 @@ fun YomuNavHost(
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
+    // The covers on screen, one of which moves to the page when its book is opened.
+    val bookOpening = remember { YomuBookOpening() }
 
     // A Resume/chapter tap can arrive twice while Navigation is moving the current entry out. The
     // lifecycle check makes the first navigation win without queuing duplicate reader destinations.
@@ -96,6 +101,7 @@ fun YomuNavHost(
         val entry = navController.currentBackStackEntry
         if (entry?.lifecycle?.currentState != Lifecycle.State.RESUMED) return
         ReaderOpenTrace.mark("reader.tap.$reason")
+        bookOpening.prepare(destination.bookId)
         navController.navigate(destination)
     }
 
@@ -156,7 +162,7 @@ fun YomuNavHost(
     val readerEntrance = remember { ReaderEntranceSpace() }
     val captureScope = rememberCoroutineScope()
 
-    // A book opens over (phone) or beside (pane) the library. With a book pane already open,
+    // A book opens as a page, or as a pane beside the library. With a book pane already open,
     // another book swaps into it in place instead of stacking a second one.
     fun openDetails(bookId: String) {
         val top = navController.currentBackStackEntry ?: return
@@ -168,9 +174,9 @@ fun YomuNavHost(
         }
     }
 
-    // Every in-app back (a back button, the book sheet's close or drag, the library beside a book
+    // Every in-app back (a back button, a book pane's close, the library beside a book
     // pane): it pops now, or — while the page is still opening — as soon as it has settled, so a
-    // back is never dropped and a dragged-away sheet never comes back. Repeats are ignored.
+    // back is never dropped. Repeats are ignored.
     val pendingPops = remember { mutableSetOf<String>() }
     fun popWhenSettled(entry: NavBackStackEntry) {
         if (navController.currentBackStackEntry !== entry) return
@@ -189,177 +195,180 @@ fun YomuNavHost(
         }
     }
 
-    // Resume: opening the reader from a book's phone sheet, or from the library pile, plays Stack's
-    // Resume motion (the sheet rises into the page: BookSheetFrame + ReaderEntranceFrame) instead
-    // of the push. A book shown as a pane beside the library keeps the push.
-    val windowSize = LocalWindowInfo.current.containerSize
-    val bookIsPhoneSheet = with(LocalDensity.current) { !bookPaneBesideLibrary(windowSize.width.toDp(), windowSize.height.toDp()) }
-    fun readerEntrance(from: NavDestination?, to: NavDestination): ReaderEntrance? = readerEntrance(
+    // A window with room for both shows a book as a pane beside the library; elsewhere it is a page.
+    val bookIsPane = bookPaneInWindow()
+
+    // Opening the reader from Home or from a book plays the book opening (ReaderEntranceFrame)
+    // instead of the push.
+    fun opensFromCover(from: NavDestination?, to: NavDestination): Boolean = opensFromCover(
         toReader = to.hasRoute<Reader>(),
         fromLibrary = from?.hasRoute<Home>() == true,
         fromBook = from?.hasRoute<BookDetails>() == true,
-        bookIsPhoneSheet = bookIsPhoneSheet,
     )
 
     // The library (Home: the top-level shell with its tabs, bar or rail) is composed once, under the
     // NavHost, for the life of the app: Home is an empty page that only lets it show through. So the
     // library is never torn down while a book is open, and comes back exactly as it was — no
     // recreation work, no unsettled first frame — and a book pane can sit beside it, live.
-    Box(modifier) {
-        NavHost(
-            navController = navController,
-            startDestination = Home,
-            modifier = Modifier.fillMaxSize().zIndex(1f),
-            enterTransition = {
-                // A book opens as a sheet over the library (BookSheetFrame moves it); everything else pushes.
-                when {
-                    // Another book swapped into an open pane: the content crossfades in place.
-                    targetState.destination.hasRoute<BookDetails>() && initialState.destination.hasRoute<BookDetails>() -> {
-                        backMotion.sheetEnter = false
-                        if (motionEnabled && initialState.id != targetState.id) fadeIn(YomuMotion.scheme.defaultEffectsSpec()) else EnterTransition.None
+    CompositionLocalProvider(LocalYomuBookOpening provides bookOpening) {
+        Box(modifier) {
+            NavHost(
+                navController = navController,
+                startDestination = Home,
+                modifier = Modifier.fillMaxSize().zIndex(1f),
+                enterTransition = {
+                    // A book pane slides in beside the library (BookPaneFrame moves it); everything else pushes.
+                    when {
+                        // Another book swapped into an open pane: the content crossfades in place.
+                        targetState.destination.hasRoute<BookDetails>() && initialState.destination.hasRoute<BookDetails>() -> {
+                            backMotion.paneEnter = false
+                            if (motionEnabled && initialState.id != targetState.id) fadeIn(YomuMotion.scheme.defaultEffectsSpec()) else EnterTransition.None
+                        }
+
+                        bookIsPane && targetState.destination.hasRoute<BookDetails>() -> {
+                            backMotion.paneEnter = initialState.id != targetState.id
+                            EnterTransition.None
+                        }
+
+                        // ReaderEntranceFrame draws the book opening; with animations off it is a crossfade.
+                        initialState.id != targetState.id && opensFromCover(initialState.destination, targetState.destination) ->
+                            if (motionEnabled) EnterTransition.None else fadeIn(tween(ResumeCrossfadeMillis))
+
+                        else -> transitions.pushEnter(this)
                     }
+                },
+                exitTransition = {
+                    backMotion.forward(changesEntry = initialState.id != targetState.id)
+                    when {
+                        targetState.destination.hasRoute<BookDetails>() && initialState.destination.hasRoute<BookDetails>() ->
+                            if (motionEnabled && initialState.id != targetState.id) fadeOut(YomuMotion.scheme.fastEffectsSpec()) else ExitTransition.None
 
-                    targetState.destination.hasRoute<BookDetails>() -> {
-                        backMotion.sheetEnter = initialState.id != targetState.id
-                        EnterTransition.None
+                        // The library holds still beside an opening book; only the pane moves.
+                        bookIsPane && targetState.destination.hasRoute<BookDetails>() && initialState.id != targetState.id && motionEnabled ->
+                            ExitTransition.KeepUntilTransitionsFinished
+
+                        // The page underneath stays until the opening book has covered it.
+                        initialState.id != targetState.id && opensFromCover(initialState.destination, targetState.destination) ->
+                            ExitTransition.KeepUntilTransitionsFinished
+
+                        else -> transitions.pushExit(this)
                     }
-
-                    // ReaderEntranceFrame draws the Resume motion; with animations off it is a crossfade.
-                    initialState.id != targetState.id && readerEntrance(initialState.destination, targetState.destination) != null ->
-                        if (motionEnabled) EnterTransition.None else fadeIn(tween(ResumeCrossfadeMillis))
-
-                    else -> transitions.pushEnter(this)
-                }
-            },
-            exitTransition = {
-                backMotion.forward(changesEntry = initialState.id != targetState.id)
-                when {
-                    targetState.destination.hasRoute<BookDetails>() && initialState.destination.hasRoute<BookDetails>() ->
-                        if (motionEnabled && initialState.id != targetState.id) fadeOut(YomuMotion.scheme.fastEffectsSpec()) else ExitTransition.None
-
-                    // The library holds still under an opening book; only the sheet moves.
-                    targetState.destination.hasRoute<BookDetails>() && initialState.id != targetState.id && motionEnabled ->
-                        ExitTransition.KeepUntilTransitionsFinished
-
-                    // Resume: the page underneath stays until the reader has covered it.
-                    initialState.id != targetState.id && readerEntrance(initialState.destination, targetState.destination) != null ->
-                        ExitTransition.KeepUntilTransitionsFinished
-
-                    else -> transitions.pushExit(this)
-                }
-            },
-            // Every back is Stack's one slide (BackPreviewFrame; the book sheet's in BookSheetFrame):
-            // the page underneath holds still, the leaving page is kept until its slide has played.
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { backPopExit(backMotion, motionEnabled, layoutDirection) },
-            predictivePopEnterTransition = { EnterTransition.None },
-            predictivePopExitTransition = { swipeEdge -> backPredictivePopExit(backMotion, swipeEdge, motionEnabled) },
-        ) {
-            // The library shows through (LibraryLayer, below).
-            composable<Home> { Box(Modifier.fillMaxSize()) }
-            composable<BookDetails> { entry ->
-                BackPreviewFrame(backMotion, slides = false) {
-                    BookSheetFrame(
-                        motion = backMotion,
-                        pane = bookPane,
-                        entrance = readerEntrance,
-                        // Read while the page leaves: the reader it is leaving for is already on top.
-                        resuming = {
-                            val top = navController.currentBackStackEntry?.destination
-                            top != null && readerEntrance(entry.destination, top) == ReaderEntrance.BookSheet
-                        },
-                    ) { libraryBeside, resume ->
-                        val args = entry.toRoute<BookDetails>()
-                        BookDetailsRoute(
-                            onBack = { popWhenSettled(entry) },
-                            onRead = { navigateToReader(Reader(args.bookId), "details-resume") },
-                            onEdit = { navController.navigate(EditBook(args.bookId)) },
-                            onOpenChapter = { locator ->
-                                navigateToReader(Reader(args.bookId, locator), "chapter")
-                            },
-                            libraryBeside = libraryBeside,
-                            resume = resume,
-                        )
+                },
+                // Every back is Stack's one slide (BackPreviewFrame; a book pane's in BookPaneFrame):
+                // the page underneath holds still, the leaving page is kept until its slide has played.
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { backPopExit(backMotion, motionEnabled, layoutDirection) },
+                predictivePopEnterTransition = { EnterTransition.None },
+                predictivePopExitTransition = { swipeEdge -> backPredictivePopExit(backMotion, swipeEdge, motionEnabled) },
+            ) {
+                // The library shows through (LibraryLayer, below).
+                composable<Home> { Box(Modifier.fillMaxSize()) }
+                composable<BookDetails> { entry ->
+                    BackPreviewFrame(backMotion, slides = !bookIsPane) {
+                        BookPaneFrame(motion = backMotion, pane = bookPane) { libraryBeside, showing ->
+                            val args = entry.toRoute<BookDetails>()
+                            BookDetailsRoute(
+                                onBack = { popWhenSettled(entry) },
+                                onRead = { navigateToReader(Reader(args.bookId), "details-resume") },
+                                onEdit = { navController.navigate(EditBook(args.bookId)) },
+                                onOpenChapter = { locator ->
+                                    navigateToReader(Reader(args.bookId, locator), "chapter")
+                                },
+                                libraryBeside = libraryBeside,
+                                showing = showing,
+                            )
+                        }
                     }
                 }
-            }
-            composable<EditBook> { entry ->
-                BackPreviewFrame(backMotion) {
-                    EditBookRoute(onBack = { popWhenSettled(entry) })
+                composable<EditBook> { entry ->
+                    BackPreviewFrame(backMotion) {
+                        EditBookRoute(onBack = { popWhenSettled(entry) })
+                    }
                 }
-            }
-            composable<ReaderDefaults> { entry ->
-                BackPreviewFrame(backMotion) {
-                    ReaderDefaultsRoute(
-                        onBack = { popWhenSettled(entry) },
-                        onOpenFontLibrary = { navController.navigate(FontLibrary) },
-                    )
-                }
-            }
-            composable<FontLibrary> { entry ->
-                BackPreviewFrame(backMotion) {
-                    FontLibraryRoute(onBack = { popWhenSettled(entry) })
-                }
-            }
-            composable<About> { entry ->
-                BackPreviewFrame(backMotion) {
-                    AboutRoute(onBack = { popWhenSettled(entry) })
-                }
-            }
-            composable<Settings> { entry ->
-                BackPreviewFrame(backMotion) {
-                    SettingsRoute(
-                        appViewModel = appViewModel,
-                        onBack = { popWhenSettled(entry) },
-                        onOpenFontLibrary = { navController.navigate(FontLibrary) },
-                        onOpenAbout = { navController.navigate(About) },
-                        onOpenReaderDefaults = { navController.navigate(ReaderDefaults) },
-                        onOpenSync = { navController.navigate(Sync) },
-                    )
-                }
-            }
-            composable<Sync> { entry ->
-                BackPreviewFrame(backMotion) {
-                    SyncRoute(onBack = { popWhenSettled(entry) })
-                }
-            }
-            composable<Reader> { entry ->
-                // Where this reader was opened from, taken at its first frame (the page under it).
-                val entrance = remember { readerEntrance(navController.previousBackStackEntry?.destination, entry.destination) }
-                // The same ViewModel ReaderRoute uses (this entry owns it): its first page is laid out.
-                val reader: ReaderViewModel = hiltViewModel()
-                val pageReady = remember(reader) {
-                    reader.state.map { it.experience.failed || (it.experience.renderState is ReaderRenderState.Ready && !it.experience.loading) }
-                }
-                BackPreviewFrame(backMotion) {
-                    ReaderEntranceFrame(entrance = entrance, pageReady = pageReady, space = readerEntrance) {
-                        ReaderRoute(
+                composable<ReaderDefaults> { entry ->
+                    BackPreviewFrame(backMotion) {
+                        ReaderDefaultsRoute(
                             onBack = { popWhenSettled(entry) },
                             onOpenFontLibrary = { navController.navigate(FontLibrary) },
                         )
                     }
                 }
+                composable<FontLibrary> { entry ->
+                    BackPreviewFrame(backMotion) {
+                        FontLibraryRoute(onBack = { popWhenSettled(entry) })
+                    }
+                }
+                composable<About> { entry ->
+                    BackPreviewFrame(backMotion) {
+                        AboutRoute(onBack = { popWhenSettled(entry) })
+                    }
+                }
+                composable<Settings> { entry ->
+                    BackPreviewFrame(backMotion) {
+                        SettingsRoute(
+                            appViewModel = appViewModel,
+                            onBack = { popWhenSettled(entry) },
+                            onOpenFontLibrary = { navController.navigate(FontLibrary) },
+                            onOpenAbout = { navController.navigate(About) },
+                            onOpenReaderDefaults = { navController.navigate(ReaderDefaults) },
+                            onOpenSync = { navController.navigate(Sync) },
+                        )
+                    }
+                }
+                composable<Sync> { entry ->
+                    BackPreviewFrame(backMotion) {
+                        SyncRoute(onBack = { popWhenSettled(entry) })
+                    }
+                }
+                composable<Reader> { entry ->
+                    // Where this reader was opened from, and the cover it opens from, taken at its first frame.
+                    val opens = remember { opensFromCover(navController.previousBackStackEntry?.destination, entry.destination) }
+                    val flight = remember { bookOpening.take(entry.toRoute<Reader>().bookId).takeIf { opens } }
+                    // The same ViewModel ReaderRoute uses (this entry owns it): its first page is laid out.
+                    val reader: ReaderViewModel = hiltViewModel()
+                    val pageReady = remember(reader) {
+                        reader.state.map { it.experience.failed || (it.experience.renderState is ReaderRenderState.Ready && !it.experience.loading) }
+                    }
+                    val pageColor by remember(reader) {
+                        reader.state.map { state -> state.experience.takeIf { it.settingsLoaded }?.settings?.pageColors()?.desk }.distinctUntilChanged()
+                    }.collectAsStateWithLifecycle(null)
+                    BackPreviewFrame(backMotion) {
+                        ReaderEntranceFrame(
+                            opens = opens,
+                            flight = flight,
+                            opening = bookOpening,
+                            pageReady = pageReady,
+                            pageColor = pageColor,
+                            space = readerEntrance,
+                        ) {
+                            ReaderRoute(
+                                onBack = { popWhenSettled(entry) },
+                                onOpenFontLibrary = { navController.navigate(FontLibrary) },
+                            )
+                        }
+                    }
+                }
             }
-        }
-        // Composed after the NavHost (its graph is set by then, and the library's back handlers keep
-        // their place after the NavHost's), drawn beneath it.
-        LibraryLayer(navController, bookPane, readerEntrance, backMotion) {
-            TopLevelNavigationShell(
-                appViewModel = appViewModel,
-                onOpenReader = ::navigateToReader,
-                onOpenDetails = ::openDetails,
-                onOpenFontLibrary = { navController.navigate(FontLibrary) },
-                onOpenAbout = { navController.navigate(About) },
-                onOpenReaderDefaults = { navController.navigate(ReaderDefaults) },
-                onOpenSync = { navController.navigate(Sync) },
-                onOpenSettings = { navController.navigate(Settings) },
-                // A tab switch beside an open book pane closes the pane as the tab changes.
-                onLeaveLibrary = {
-                    navController.currentBackStackEntry?.takeIf { it.destination.hasRoute<BookDetails>() }?.let(::popWhenSettled)
-                },
-                shortcut = homeShortcut,
-                onShortcutShown = { homeShortcut = null },
-            )
+            // Composed after the NavHost (its graph is set by then, and the library's back handlers keep
+            // their place after the NavHost's), drawn beneath it.
+            LibraryLayer(navController, bookPane, readerEntrance, backMotion) {
+                TopLevelNavigationShell(
+                    appViewModel = appViewModel,
+                    onOpenReader = ::navigateToReader,
+                    onOpenDetails = ::openDetails,
+                    onOpenFontLibrary = { navController.navigate(FontLibrary) },
+                    onOpenAbout = { navController.navigate(About) },
+                    onOpenReaderDefaults = { navController.navigate(ReaderDefaults) },
+                    onOpenSync = { navController.navigate(Sync) },
+                    onOpenSettings = { navController.navigate(Settings) },
+                    // A tab switch beside an open book pane closes the pane as the tab changes.
+                    onLeaveLibrary = {
+                        navController.currentBackStackEntry?.takeIf { it.destination.hasRoute<BookDetails>() }?.let(::popWhenSettled)
+                    },
+                    shortcut = homeShortcut,
+                    onShortcutShown = { homeShortcut = null },
+                )
+            }
         }
     }
 }
@@ -392,14 +401,13 @@ private fun LibraryLayer(
     val backToHome = backMotion.backInProgress && navController.previousBackStackEntry?.destination?.hasRoute<Home>() == true
     val shown = backToHome ||
         readerEntrance.libraryUnder ||
-        visible.any { it.destination.hasRoute<Home>() || it.destination.hasRoute<BookDetails>() }
+        visible.any { it.destination.hasRoute<Home>() || (pane.openness != null && it.destination.hasRoute<BookDetails>()) }
     val besidePane = top?.hasRoute<BookDetails>() == true && pane.openness != null
     val back = rememberNavigationEventDispatcherOwner(enabled = homeOnTop)
     val density = LocalDensity.current
     // The library's lifecycle is its own, not the Home entry's (which Navigation stops whenever a
-    // book is on top): it follows the host's while the library is on screen — beside a book pane,
-    // or dimmed under a phone sheet — so it keeps collecting, its tabs keep switching and what it
-    // shows stays current, and drops to CREATED while another page covers it.
+    // book is on top): it follows the host's while the library is on screen, also beside a book
+    // pane, so it keeps collecting, its tabs keep switching and what it shows stays current, and drops to CREATED while another page covers it.
     val host = LocalLifecycleOwner.current
     val hostState by host.lifecycle.currentStateFlow.collectAsState()
     val lifecycle = remember { LibraryLifecycleOwner() }
@@ -508,11 +516,6 @@ private fun TopLevelNavigationShell(
         onLeaveLibrary()
     }
 
-    // On a phone Settings is a page behind Home's gear, not a tab: a window made narrow leaves it.
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val phone = !YomuWidthClass.fromWidth(windowWidth).isWide
-    LaunchedEffect(phone) { if (phone && selected == YomuTopLevelDestination.Settings) selected = YomuTopLevelDestination.Home }
-
     // A launcher quick action: Statistics is its tab; search and import are the library's to show.
     LaunchedEffect(shortcut) {
         when (shortcut) {
@@ -535,24 +538,16 @@ private fun TopLevelNavigationShell(
 
     var librarySelecting by remember { mutableStateOf(false) }
 
-    // Home's headings and the sidebar open a collection in the library.
+    // Home's headings open a collection in the library.
     fun openShelf(key: String) {
         library.onOpenShelf(key)
         if (selected != YomuTopLevelDestination.Library) select(YomuTopLevelDestination.Library)
     }
     YomuTopLevelNavigation(
         selected = selected,
-        onSelected = { destination ->
-            // The sidebar's Library is the whole library, also from another tab.
-            if (destination == YomuTopLevelDestination.Library && !phone) library.onLibraryBack()
-            select(destination)
-        },
+        onSelected = ::select,
+        onOpenSettings = onOpenSettings,
         barVisible = !librarySelecting,
-        collections = remember(libraryState.tabs) {
-            libraryState.collections.map { SidebarCollection(it.key, it.label, it.count) }
-        },
-        selectedCollection = libraryState.place.shelf?.takeIf { it != LibraryTabKeys.DEFAULT },
-        onCollection = ::openShelf,
     ) { hostModifier ->
         TopLevelTabs(
             selected = selected,
@@ -566,7 +561,7 @@ private fun TopLevelNavigationShell(
                     onOpenDetails = onOpenDetails,
                     onOpenShelf = ::openShelf,
                     onHaveSyncWords = onOpenSync,
-                    onOpenSettings = onOpenSettings.takeIf { phone },
+                    onOpenSettings = onOpenSettings,
                 )
 
                 YomuTopLevelDestination.Library -> LibraryRoute(
@@ -581,19 +576,10 @@ private fun TopLevelNavigationShell(
                 YomuTopLevelDestination.Statistics -> StatsRoute(
                     onOpenLibrary = { select(YomuTopLevelDestination.Library) },
                 )
-
-                YomuTopLevelDestination.Settings -> SettingsRoute(
-                    appViewModel = appViewModel,
-                    onBack = null,
-                    onOpenFontLibrary = onOpenFontLibrary,
-                    onOpenAbout = onOpenAbout,
-                    onOpenReaderDefaults = onOpenReaderDefaults,
-                    onOpenSync = onOpenSync,
-                )
             }
         }
     }
 }
 
-/** With animations off the Resume motion is a short crossfade into the reader. */
+/** With animations off the book opening is a short crossfade into the reader. */
 private const val ResumeCrossfadeMillis = 150

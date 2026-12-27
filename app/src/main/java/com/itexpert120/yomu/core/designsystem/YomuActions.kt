@@ -18,10 +18,6 @@ import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.WideNavigationRail
-import androidx.compose.material3.WideNavigationRailDefaults
-import androidx.compose.material3.WideNavigationRailItem
-import androidx.compose.material3.WideNavigationRailItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,53 +124,6 @@ fun YomuNavigationBarItem(
 @Composable
 private fun YomuNavigationLabel(label: String) {
     Text(text = label, style = StackType.Value.copy(fontWeight = FontWeight.Medium))
-}
-
-/**
- * Stack's rail (medium widths and up): no surface of its own — it stands straight on the desk, so
- * the desk shows through in every theme; muted items, the active one in ink with its filled icon.
- */
-@Composable
-fun YomuNavigationRail(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    WideNavigationRail(
-        windowInsets = yomuStableSystemBarInsets().only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
-        modifier = modifier,
-        // Items from the top, as on the tablet board.
-        arrangement = Arrangement.Top,
-        colors = WideNavigationRailDefaults.colors(containerColor = Color.Transparent),
-        content = content,
-    )
-}
-
-@Composable
-fun YomuNavigationRailItem(
-    selected: Boolean,
-    onClick: () -> Unit,
-    icon: ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-    selectedIcon: ImageVector = icon,
-) {
-    val stack = YomuTheme.stack
-    WideNavigationRailItem(
-        railExpanded = false,
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        icon = { Icon(if (selected) selectedIcon else icon, contentDescription = null) },
-        label = { YomuNavigationLabel(label) },
-        colors = WideNavigationRailItemDefaults.colors(
-            selectedIconColor = stack.ink,
-            selectedTextColorTopIconPosition = stack.ink,
-            selectedTextColorStartIconPosition = stack.ink,
-            selectedIndicatorColor = Color.Transparent,
-            unselectedIconColor = stack.muted,
-            unselectedTextColor = stack.muted,
-        ),
-    )
 }
 
 /** Small selected-state indicator for custom option rows that are not Material list items. */

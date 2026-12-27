@@ -25,8 +25,6 @@ import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
 import com.itexpert120.yomu.core.designsystem.YomuConnectedChoiceGroup
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
-import com.itexpert120.yomu.core.designsystem.YomuNavigationRail
-import com.itexpert120.yomu.core.designsystem.YomuNavigationRailItem
 import com.itexpert120.yomu.core.designsystem.YomuPressIndication
 import com.itexpert120.yomu.core.designsystem.YomuSectionLabel
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
@@ -116,15 +114,5 @@ private fun PressHighlightPreview() = Desk(YomuThemeMode.Light) {
                     .padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
-    }
-}
-
-@Preview(name = "Rail on the desk, dark", widthDp = 400, heightDp = 500)
-@Composable
-private fun RailPreview() = Desk(YomuThemeMode.Dark) {
-    YomuNavigationRail(Modifier.fillMaxHeight()) {
-        YomuNavigationRailItem(selected = true, onClick = {}, icon = StackIcons.ImportContacts, selectedIcon = StackIcons.ImportContactsFilled, label = "Library")
-        YomuNavigationRailItem(selected = false, onClick = {}, icon = StackIcons.Monitoring, label = "Statistics")
-        YomuNavigationRailItem(selected = false, onClick = {}, icon = StackIcons.Tune, label = "Settings")
     }
 }
