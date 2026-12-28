@@ -23,12 +23,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -146,7 +146,7 @@ internal fun ReaderControlsSheetContent(
             .fillMaxWidth()
             .yomuSheetHeight(fill = false),
     ) {
-        ReaderDisplayPages(path = path, onBack = { path = path.dropLast(1) }, modifier = Modifier.weight(1f, fill = false)) { shown, scroll ->
+        ReaderSheetPages(path = path, likely = LikelyDisplayPages, onBack = { path = path.dropLast(1) }, modifier = Modifier.weight(1f, fill = false)) { shown, scroll ->
             // The title is part of its page, and moves with it.
             YomuSheetHeader(
                 title = shown.title,
@@ -202,7 +202,7 @@ internal fun ReaderControlsSheetContent(
 }
 
 /**
- * The sheet's pages, each over the one it opened from. Customise and the fonts are composed and
+ * A sheet's pages, each over the one it opened from. The [likely] next ones are composed and
  * measured while the page before them rests, so going there only moves what is ready. One page fades
  * out, then the next fades in, both drifting the same short way on the sheet's plain colour, so their
  * words never lie over each other; back is the same in reverse, and a back gesture draws it with the
@@ -210,21 +210,24 @@ internal fun ReaderControlsSheetContent(
  * page out of sight isn't placed: nothing can touch or read it.
  */
 @Composable
-private fun ReaderDisplayPages(
-    path: List<ReaderDisplayPage>,
+internal fun <P : Any> ReaderSheetPages(
+    path: List<P>,
+    // The page most likely shown at each depth, as deep as the sheet goes.
+    likely: List<P>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.(ReaderDisplayPage, ScrollState) -> Unit,
+    content: @Composable ColumnScope.(P, ScrollState) -> Unit,
 ) {
+    val deepest = likely.lastIndex
     val depth = path.lastIndex
     val at = remember { Animatable(depth.toFloat()) }
     var composed by remember { mutableIntStateOf(depth) }
     // What was last at each depth: it stays while it leaves. Before that, the likeliest one, made ready.
-    val shown = remember { mutableStateListOf(ReaderDisplayPage.Main, ReaderDisplayPage.Customise, ReaderDisplayPage.Font) }
+    val shown = remember { likely.toMutableStateList() }
     path.forEachIndexed { index, page -> if (shown[index] != page) shown[index] = page }
-    val scrolls = List(DeepestPage + 1) { rememberScrollState() }
+    val scrolls = List(deepest + 1) { rememberScrollState() }
     // Each page's own height, set while it is measured; state, as a change inside a page the one before keeps tall is one only here.
-    val heights = remember { mutableStateListOf(0, 0, 0) }
+    val heights = remember { likely.map { 0 }.toMutableStateList() }
     val animate = yomuAnimationsEnabled()
     LaunchedEffect(path) {
         val target = depth.toFloat()
@@ -235,7 +238,7 @@ private fun ReaderDisplayPages(
         if (animate) at.animateTo(target, BackSpring, if (target > at.value) 4f else -backReleaseVelocity(0f)) else at.snapTo(target)
         // Each visit starts at the top; a page gone back to is where it was left.
         scrolls.drop(depth + 1).forEach { it.scrollTo(0) }
-        if (depth < DeepestPage) {
+        if (depth < deepest) {
             // Once this page has come to rest.
             delay(PrepareNextMillis)
             composed = maxOf(composed, depth + 1)
@@ -281,7 +284,7 @@ private fun ReaderDisplayPages(
     ) { measurables, constraints ->
         var tallest = 0
         val pages = measurables.mapIndexed { level, it -> it.measure(constraints.copy(minHeight = tallest)).also { tallest = maxOf(tallest, heights[level]) } }
-        val position = at.value.coerceIn(0f, DeepestPage.toFloat())
+        val position = at.value.coerceIn(0f, deepest.toFloat())
         val under = floor(position).toInt().coerceAtMost(pages.lastIndex)
         val height = lerp(heights[under], heights[(under + 1).coerceAtMost(pages.lastIndex)], position - under)
         layout(constraints.maxWidth, height) {
@@ -293,7 +296,7 @@ private fun ReaderDisplayPages(
     }
 }
 
-private const val DeepestPage = 2
+private val LikelyDisplayPages = listOf(ReaderDisplayPage.Main, ReaderDisplayPage.Customise, ReaderDisplayPage.Font)
 private val PageDrift = 40.dp
 
 /** Each page is gone just past half-way, so the two only meet when both are faint. */

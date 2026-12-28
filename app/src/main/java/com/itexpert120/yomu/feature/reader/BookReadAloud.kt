@@ -11,12 +11,18 @@ import com.itexpert120.yomu.data.readaloud.ReadAloudSleepTimer
 import com.itexpert120.yomu.data.readaloud.ReadAloudState
 import com.itexpert120.yomu.data.readaloud.ReadAloudVoice
 import com.itexpert120.yomu.data.readaloud.SleepTimerRequest
+import com.itexpert120.yomu.data.readaloud.isEnglish
+import com.itexpert120.yomu.data.readaloud.natural.NaturalVoices
+import com.itexpert120.yomu.data.readaloud.natural.NaturalVoicesState
+import com.itexpert120.yomu.data.readaloud.natural.PhononVoices
 import com.itexpert120.yomu.data.readaloud.readAloudVoiceKey
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -41,6 +47,10 @@ sealed interface ReadAloudCommand {
     data object CloseOptions : ReadAloudCommand
     data class SetRate(val rate: Float) : ReadAloudCommand
     data class SetVoice(val name: String?) : ReadAloudCommand
+    data class SetTemperature(val temperature: Float) : ReadAloudCommand
+    data object GetNaturalVoices : ReadAloudCommand
+    data object CancelNaturalVoices : ReadAloudCommand
+    data object RemoveNaturalVoices : ReadAloudCommand
     data class SetSleep(val option: SleepOption) : ReadAloudCommand
     data object DismissError : ReadAloudCommand
 }
@@ -100,10 +110,16 @@ data class ReadAloudUi(
     val voices: List<VoiceChoice> = emptyList(),
     /** The chosen voice's name; null for the engine's own choice. */
     val voice: String? = null,
+    /** Null where they can't be had: another language, or a device that can't run them. */
+    val natural: NaturalVoicesState? = null,
+    val temperature: Float = 0.3f,
     val chapter: SpokenChapter? = null,
     /** The sentence of [chapter] being read. */
     val sentence: Int = 0,
 )
+
+/** Hugh: British, soft and close, for a narrator. */
+internal val DefaultNaturalVoice: String = PhononVoices.first { it.name == "Hugh" }.key
 
 /** The installed [voices], named by where they are from and numbered: those of [language]'s own country first. */
 internal fun voiceChoices(voices: List<ReadAloudVoice>, language: String?, display: Locale = Locale.getDefault()): List<VoiceChoice> {
@@ -126,9 +142,11 @@ internal class BookReadAloud(
     private val source: () -> ReadAloudSource?,
     private val book: () -> ReadAloudBook,
     private val scope: CoroutineScope,
+    private val natural: NaturalVoices,
 ) {
     private val voices = MutableStateFlow<List<VoiceChoice>>(emptyList())
     private var started: ReadAloudSource? = null
+    private var waiting: Job? = null
 
     private var chapter: Pair<ReadAloudChapter, SpokenChapter>? = null
 
@@ -149,7 +167,9 @@ internal class BookReadAloud(
         player.sleepTimer,
         voices,
     ) { ui, settings, sleep, choices ->
-        ui.copy(rate = settings.rate, sleep = SleepOption.of(sleep), voices = choices, voice = settings.voices[readAloudVoiceKey(language)])
+        ui.copy(rate = settings.rate, temperature = settings.temperature, sleep = SleepOption.of(sleep), voices = choices, voice = settings.voices[readAloudVoiceKey(language)])
+    }.combine(natural.state) { ui, state ->
+        ui.copy(natural = state.takeIf { it != NaturalVoicesState.Unsupported && isEnglish(language) })
     }.combine(player.place) { ui, place ->
         if (place == null) ui else ui.copy(chapter = spoken(place.chapter), sentence = place.index)
     }.distinctUntilChanged()
@@ -212,6 +232,29 @@ internal class BookReadAloud(
             is ReadAloudCommand.SetRate -> player.setRate(command.rate)
 
             is ReadAloudCommand.SetVoice -> player.setVoice(language, command.name)
+
+            is ReadAloudCommand.SetTemperature -> player.setTemperature(command.temperature)
+
+            // Once it is all there, the book goes on in the first of them.
+            ReadAloudCommand.GetNaturalVoices -> {
+                val language = language
+                natural.download()
+                waiting?.cancel()
+                waiting = scope.launch {
+                    natural.state.first { it == NaturalVoicesState.Ready }
+                    player.setVoice(language, DefaultNaturalVoice)
+                }
+            }
+
+            ReadAloudCommand.CancelNaturalVoices -> {
+                waiting?.cancel()
+                natural.cancel()
+            }
+
+            ReadAloudCommand.RemoveNaturalVoices -> {
+                player.setVoice(language, null)
+                natural.remove()
+            }
 
             is ReadAloudCommand.SetSleep -> player.setSleepTimer(command.option.request)
 

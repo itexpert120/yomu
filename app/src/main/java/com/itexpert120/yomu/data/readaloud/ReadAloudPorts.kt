@@ -19,7 +19,13 @@ interface SpeechEngine {
 
     fun setRate(rate: Float)
 
+    /** Whether [setRate] is heard at once, in what is already queued too. */
+    val rateIsLive: Boolean get() = false
+
     fun setPitch(pitch: Float)
+
+    /** How much a natural voice varies, 0 to 1; the device's voices have no such thing. */
+    fun setTemperature(value: Float) = Unit
 
     /** Voices for [languageTag]'s language (all voices when null). */
     fun voices(languageTag: String?): List<ReadAloudVoice>
@@ -85,6 +91,8 @@ fun interface ReadAloudHost {
 data class ReadAloudSettings(
     val rate: Float = 1f,
     val pitch: Float = 1f,
+    /** How much a natural voice varies. */
+    val temperature: Float = 0.3f,
     /** Chosen voice name per primary language subtag ("en", "fr"). */
     val voices: Map<String, String> = emptyMap(),
 ) {
@@ -102,6 +110,8 @@ interface ReadAloudSettingsStore {
     suspend fun setRate(rate: Float)
 
     suspend fun setPitch(pitch: Float)
+
+    suspend fun setTemperature(temperature: Float)
 
     /** [voiceName] null returns the language to the engine's default voice. */
     suspend fun setVoice(language: String, voiceName: String?)

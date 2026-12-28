@@ -22,6 +22,7 @@ class ReadAloudSettingsRepository @Inject constructor(
         ReadAloudSettings(
             rate = (prefs[KeyRate] ?: 1f).coerceIn(ReadAloudSettings.MIN_RATE, ReadAloudSettings.MAX_RATE),
             pitch = (prefs[KeyPitch] ?: 1f).coerceIn(ReadAloudSettings.MIN_PITCH, ReadAloudSettings.MAX_PITCH),
+            temperature = (prefs[KeyTemperature] ?: 0.3f).coerceIn(0f, 1f),
             voices = decodeVoices(prefs[KeyVoices]),
         )
     }.distinctUntilChanged()
@@ -32,6 +33,10 @@ class ReadAloudSettingsRepository @Inject constructor(
 
     override suspend fun setPitch(pitch: Float) {
         dataStore.edit { it[KeyPitch] = pitch.coerceIn(ReadAloudSettings.MIN_PITCH, ReadAloudSettings.MAX_PITCH) }
+    }
+
+    override suspend fun setTemperature(temperature: Float) {
+        dataStore.edit { it[KeyTemperature] = temperature.coerceIn(0f, 1f) }
     }
 
     override suspend fun setVoice(language: String, voiceName: String?) {
@@ -45,6 +50,7 @@ class ReadAloudSettingsRepository @Inject constructor(
     private companion object {
         val KeyRate = floatPreferencesKey("read_aloud_rate")
         val KeyPitch = floatPreferencesKey("read_aloud_pitch")
+        val KeyTemperature = floatPreferencesKey("read_aloud_temperature")
         val KeyVoices = stringPreferencesKey("read_aloud_voices")
     }
 }

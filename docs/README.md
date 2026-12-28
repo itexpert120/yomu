@@ -15,7 +15,7 @@ Checked against the source on 28 December 2026.
 - **Look:** Stack, Open Reader's own design system: neutral greys and ink, colour only from covers and reading themes. Material 3 is used underneath for behaviour.
 - **Network:** the dictionary, Wikipedia, Google Fonts, and optional end-to-end-encrypted sync. Reading works offline.
 
-Not built: natural read-aloud voices (it speaks with the device's own), OPDS catalogues, and formats other than EPUB. See the [Roadmap](roadmap.md).
+Not built: OPDS catalogues, and formats other than EPUB. See the [Roadmap](roadmap.md).
 
 ## The documents
 

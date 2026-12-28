@@ -16,6 +16,7 @@ import com.itexpert120.yomu.data.fonts.FontRepository
 import com.itexpert120.yomu.data.fonts.ScriptFontOffers
 import com.itexpert120.yomu.data.readaloud.ReadAloudBook
 import com.itexpert120.yomu.data.readaloud.ReadAloudPlayer
+import com.itexpert120.yomu.data.readaloud.natural.NaturalVoices
 import com.itexpert120.yomu.data.reader.RecentBookSearches
 import com.itexpert120.yomu.data.settings.ReaderSettingsRepository
 import com.itexpert120.yomu.feature.annotations.AnnotationTransfer
@@ -77,6 +78,7 @@ class ReaderViewModel @Inject constructor(
     private val recentSearches: RecentBookSearches,
     readAloudPlayer: ReadAloudPlayer,
     coverTones: CoverTones,
+    naturalVoices: NaturalVoices,
 ) : ViewModel() {
     private val bookId = BookId(requireNotNull(savedStateHandle["bookId"]))
     private val readingExperience = experienceFactory.create(
@@ -95,6 +97,7 @@ class ReaderViewModel @Inject constructor(
             with(_state.value.experience) { ReadAloudBook(bookId, title, author = null, coverPath = coverImagePath, language = language) }
         },
         scope = viewModelScope,
+        natural = naturalVoices,
     )
 
     /** The book's highlights as files; its share sheets are started by the route. */

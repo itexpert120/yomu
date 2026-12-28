@@ -1,7 +1,7 @@
 package com.itexpert120.yomu.app.di
 
 import com.itexpert120.yomu.data.readaloud.AndroidAudioOutput
-import com.itexpert120.yomu.data.readaloud.AndroidSpeechEngine
+import com.itexpert120.yomu.data.readaloud.HybridSpeechEngine
 import com.itexpert120.yomu.data.readaloud.ReadAloudAudioOutput
 import com.itexpert120.yomu.data.readaloud.ReadAloudHost
 import com.itexpert120.yomu.data.readaloud.ReadAloudScope
@@ -23,7 +23,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 abstract class ReadAloudModule {
     @Binds
-    abstract fun bindSpeechEngineFactory(impl: AndroidSpeechEngine.Factory): SpeechEngine.Factory
+    abstract fun bindSpeechEngineFactory(impl: HybridSpeechEngine.Factory): SpeechEngine.Factory
 
     @Binds
     abstract fun bindAudioOutput(impl: AndroidAudioOutput): ReadAloudAudioOutput

@@ -272,6 +272,10 @@ class ReadAloudPlayer internal constructor(
         scope.launch { settingsStore.setPitch(pitch.coerceIn(ReadAloudSettings.MIN_PITCH, ReadAloudSettings.MAX_PITCH)) }
     }
 
+    fun setTemperature(temperature: Float) {
+        scope.launch { settingsStore.setTemperature(temperature) }
+    }
+
     /** Picks [voiceName] for [languageTag]'s language (null = the engine's default voice). */
     fun setVoice(languageTag: String?, voiceName: String?) {
         scope.launch { settingsStore.setVoice(readAloudVoiceKey(languageTag), voiceName) }
@@ -302,6 +306,7 @@ class ReadAloudPlayer internal constructor(
         }
         created.setRate(settingsValue.rate)
         created.setPitch(settingsValue.pitch)
+        created.setTemperature(settingsValue.temperature)
         languageApplied = false
         unavailableLanguages.clear()
         engine = created
@@ -468,6 +473,9 @@ class ReadAloudPlayer internal constructor(
         if (settings == old) return
         if (settings.rate != old.rate) engine.setRate(settings.rate)
         if (settings.pitch != old.pitch) engine.setPitch(settings.pitch)
+        if (settings.temperature != old.temperature) engine.setTemperature(settings.temperature)
+        // Heard already, without a sentence started again.
+        if (engine.rateIsLive && settings.copy(rate = old.rate) == old) return
         if (settings.voices != old.voices) {
             languageApplied = false
             unavailableLanguages.clear()

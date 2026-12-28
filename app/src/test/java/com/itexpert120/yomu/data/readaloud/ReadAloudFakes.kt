@@ -146,6 +146,8 @@ internal class FakeSettingsStore : ReadAloudSettingsStore {
 
     override suspend fun setPitch(pitch: Float) = settings.update { it.copy(pitch = pitch) }
 
+    override suspend fun setTemperature(temperature: Float) = settings.update { it.copy(temperature = temperature) }
+
     override suspend fun setVoice(language: String, voiceName: String?) = settings.update {
         it.copy(voices = if (voiceName == null) it.voices - language else it.voices + (language to voiceName))
     }

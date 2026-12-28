@@ -250,7 +250,9 @@ private val PrivacySections = listOf(
             "language code to Wikipedia for the article’s summary and picture. While you " +
             "browse the font library, it sends the names of the fonts on screen to Google " +
             "Fonts to show them in their own letters; when you install a font, it sends that " +
-            "font’s name and downloads its files from Google-hosted servers. " +
+            "font’s name and downloads its files from Google-hosted servers. When you download " +
+            "the natural voices for read aloud, their files come from Hugging Face; the speech is " +
+            "then made on your device, and the book’s text never leaves it. " +
             "Those services also receive ordinary connection information such as your IP " +
             "address and user agent. Open Reader does not control their server logs or retention. " +
             "When you choose “Search web,” Open Reader opens a Google search in your external " +
@@ -299,7 +301,8 @@ private val AcknowledgementSections = listOf(
         "EPUB files are read with the parser of the Readium Kotlin toolkit (BSD-3-Clause) " +
             "and shown with foliate-js (MIT). " +
             "Cover loading by Coil. Built with Jetpack Compose. Sync runs on Convex. " +
-            "Bundled reading fonts are used under the SIL Open Font License. Dictionary " +
+            "The natural voices are Gradium’s Phonon 31M and its voice catalog (Apache 2.0), run " +
+            "with its ptts library (MIT or Apache 2.0). Bundled reading fonts are used under the SIL Open Font License. Dictionary " +
             "definitions from freedictionaryapi.com, sourced from Wiktionary (CC BY-SA).",
     ),
 )

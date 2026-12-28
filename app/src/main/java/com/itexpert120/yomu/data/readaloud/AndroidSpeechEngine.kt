@@ -4,10 +4,8 @@ import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.Locale
-import javax.inject.Inject
 import kotlin.coroutines.resume
 
 /** [SpeechEngine] over the device's default `TextToSpeech` engine, speaking plain text. */
@@ -98,12 +96,6 @@ class AndroidSpeechEngine(
 
         // Interrupted by stop(): the player already dropped these utterances.
         override fun onStop(utteranceId: String, interrupted: Boolean) = Unit
-    }
-
-    class Factory @Inject constructor(
-        @ApplicationContext private val context: Context,
-    ) : SpeechEngine.Factory {
-        override fun create(listener: SpeechEngine.Listener): SpeechEngine = AndroidSpeechEngine(context, listener)
     }
 }
 

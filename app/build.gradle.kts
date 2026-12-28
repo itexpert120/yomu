@@ -140,6 +140,8 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.convex.android)
+    // PhononLibrary calls JNA itself; the library comes with Convex.
+    compileOnly(libs.jna)
     constraints {
         // Convex pulls JNA 5.14, whose x86_64 library isn't 16 KB page-aligned (Play requires it).
         implementation(libs.jna) { because("16 KB page-size alignment") }

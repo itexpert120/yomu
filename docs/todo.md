@@ -15,9 +15,9 @@ What to do next, in order. Written on 28 December 2026 from the code and docs; n
 
 ## 3. Features after that
 
-1. [ ] Natural voices for read aloud, each one another `SpeechEngine` behind `ReadAloudPlayer`. The device's own voice stays the default.
-   - [ ] A downloaded model: Phonon 31M (Apache 2.0, English, 64.5 MB). Its ready-made voices only (no cloning or adding files), each with a sample to play. Speed, pace and temperature can be changed while it reads. Downloaded once from Hugging Face when chosen (pinned version, checked), never shipped in the app. On the processor first; try Vulkan and the NPU only if a Galaxy S24 needs it.
-   - [ ] An online service with the reader's own key.
+1. [ ] Natural voices for read aloud. The device's own voice stays the default.
+   - [x] A downloaded model: Phonon 31M (Apache 2.0, English, 64.5 MB). Its ready-made voices only (no cloning or adding files). Speed and expression can be changed while it reads. Downloaded once from Hugging Face when chosen (pinned version, checked), never shipped in the app. On the processor first; try Vulkan and the NPU only if a Galaxy S24 needs it.
+   - An online service with the reader's own key: dropped for now.
    - [ ] Later: a second voice for dialogue, then a voice per character.
 2. [ ] Fonts from the reader's own files, and importing a folder.
 3. [ ] An offline dictionary. Look-ups need a connection today.

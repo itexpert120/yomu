@@ -46,7 +46,12 @@ import com.itexpert120.yomu.R
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBookCoverAspectRatio
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
+import com.itexpert120.yomu.core.designsystem.YomuButton
+import com.itexpert120.yomu.core.designsystem.YomuButtonEmphasis
+import com.itexpert120.yomu.core.designsystem.YomuButtonSize
 import com.itexpert120.yomu.core.designsystem.YomuConnectedChoiceGroup
+import com.itexpert120.yomu.core.designsystem.YomuProgressBar
+import com.itexpert120.yomu.core.designsystem.YomuSectionLabel
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
 import com.itexpert120.yomu.core.designsystem.YomuSlider
@@ -59,6 +64,10 @@ import com.itexpert120.yomu.data.readaloud.ReadAloudError
 import com.itexpert120.yomu.data.readaloud.ReadAloudSettings
 import com.itexpert120.yomu.data.readaloud.canInstallVoiceData
 import com.itexpert120.yomu.data.readaloud.messageRes
+import com.itexpert120.yomu.data.readaloud.natural.NATURAL_VOICES_MEGABYTES
+import com.itexpert120.yomu.data.readaloud.natural.NaturalVoicesState
+import com.itexpert120.yomu.data.readaloud.natural.PhononVoice
+import com.itexpert120.yomu.data.readaloud.natural.PhononVoices
 import com.itexpert120.yomu.data.readaloud.readAloudInstallVoiceDataIntent
 import com.itexpert120.yomu.data.readaloud.readAloudTtsSettingsIntent
 import java.io.File
@@ -132,81 +141,6 @@ private fun CapsuleButton(description: String, onClick: () -> Unit, content: @Co
 internal fun rateLabel(rate: Float): String {
     val tenths = (rate * 10).roundToInt()
     return if (tenths % 10 == 0) "${tenths / 10}×" else String.format(Locale.getDefault(), "%.1f×", tenths / 10f)
-}
-
-/** Speed, the sleep timer and the voice; what is chosen is heard at once. */
-@Composable
-internal fun ReadAloudSheet(visible: Boolean, state: ReadAloudUi, onCommand: (ReadAloudCommand) -> Unit) {
-    YomuBottomSheet(visible = visible, onDismiss = { onCommand(ReadAloudCommand.CloseOptions) }, dim = false) { dismiss ->
-        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            YomuSheetHeader(title = "Read aloud", onClose = dismiss)
-            ReadAloudOptions(state, onCommand)
-        }
-    }
-}
-
-@Composable
-internal fun ReadAloudOptions(state: ReadAloudUi, onCommand: (ReadAloudCommand) -> Unit) {
-    var rate by remember(state.rate) { mutableFloatStateOf(state.rate) }
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column {
-            OptionTitle("Speed") { Text(rateLabel(rate), color = YomuTheme.stack.muted, style = StackType.Value) }
-            YomuSlider(
-                value = rate,
-                onValueChange = { rate = (it * 10).roundToInt() / 10f },
-                onValueChangeFinished = { onCommand(ReadAloudCommand.SetRate(rate)) },
-                valueRange = ReadAloudSettings.MIN_RATE..ReadAloudSettings.MAX_RATE,
-                modifier = Modifier.semantics {
-                    contentDescription = "Speed"
-                    stateDescription = rateLabel(rate)
-                },
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OptionTitle("Stop after")
-            YomuConnectedChoiceGroup(
-                options = SleepOption.entries,
-                selected = state.sleep,
-                label = { it.label },
-                onSelect = { onCommand(ReadAloudCommand.SetSleep(it)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        Column(Modifier.selectableGroup()) {
-            OptionTitle("Voice")
-            VoiceRow("Automatic", chosen = state.voices.none { it.name == state.voice }) { onCommand(ReadAloudCommand.SetVoice(null)) }
-            state.voices.forEach { voice ->
-                VoiceRow(voice.label, chosen = voice.name == state.voice, detail = if (voice.online) "Online" else null) {
-                    onCommand(ReadAloudCommand.SetVoice(voice.name))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OptionTitle(text: String, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = YomuTheme.stack.ink, style = StackType.Heading, modifier = Modifier.weight(1f).semantics { heading() })
-        trailing()
-    }
-}
-
-@Composable
-private fun VoiceRow(label: String, chosen: Boolean, detail: String? = null, onClick: () -> Unit) {
-    val stack = YomuTheme.stack
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .yomuPressable(onClick = onClick, role = Role.RadioButton, pressedScale = 1f, shape = RoundedCornerShape(12.dp), pressOutset = 10.dp)
-            .semantics(mergeDescendants = true) { selected = chosen },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, color = stack.ink, style = StackType.Row, modifier = Modifier.weight(1f))
-        if (detail != null) Text(detail, color = stack.muted, style = StackType.Value, modifier = Modifier.padding(end = 12.dp))
-        Box(Modifier.size(24.dp)) { if (chosen) Icon(StackIcons.Check, contentDescription = null, tint = stack.ink) }
-    }
 }
 
 /** Why it stopped; a voice that is missing can be fetched. */
