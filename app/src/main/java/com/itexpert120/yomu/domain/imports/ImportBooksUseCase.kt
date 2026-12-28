@@ -93,7 +93,7 @@ class ImportBooksUseCase @Inject constructor(
                 description = metadata?.description,
                 language = metadata?.language,
                 publisher = metadata?.publisher,
-                series = null,
+                series = metadata?.series,
                 coverImagePath = coverPath,
                 storagePath = staged.file.absolutePath,
                 originalUri = uri.toString(),

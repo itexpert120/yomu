@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
@@ -45,7 +47,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -69,6 +73,9 @@ import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import java.io.File
 
+/** Room for "12.5" and for what a wrong number says under it. */
+private val SeriesNumberWidth = 120.dp
+
 /** The edit sheet starts this far below the status bar, stacked on the book. */
 private val SheetTopGap = 18.dp
 
@@ -86,6 +93,8 @@ fun EditBookScreen(
     onTitleChange: (String) -> Unit,
     onSubtitleChange: (String) -> Unit,
     onAuthorChange: (String) -> Unit,
+    onSeriesChange: (String) -> Unit,
+    onSeriesNumberChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onChangeCover: () -> Unit,
     onSave: () -> Unit,
@@ -147,7 +156,7 @@ fun EditBookScreen(
                                 EditCover(state.coverImagePath, Modifier.fillMaxWidth())
                                 CoverControls(state.editable, onChangeCover)
                             }
-                            Column(Modifier.weight(1f)) { EditFields(state, onTitleChange, onSubtitleChange, onAuthorChange, onDescriptionChange) }
+                            Column(Modifier.weight(1f)) { EditFields(state, onTitleChange, onSubtitleChange, onAuthorChange, onSeriesChange, onSeriesNumberChange, onDescriptionChange) }
                         }
                     } else {
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -155,7 +164,7 @@ fun EditBookScreen(
                             Column(Modifier.weight(1f)) { CoverControls(state.editable, onChangeCover) }
                         }
                         Spacer(Modifier.height(2.dp))
-                        EditFields(state, onTitleChange, onSubtitleChange, onAuthorChange, onDescriptionChange)
+                        EditFields(state, onTitleChange, onSubtitleChange, onAuthorChange, onSeriesChange, onSeriesNumberChange, onDescriptionChange)
                     }
                 }
             }
@@ -191,7 +200,7 @@ private fun EditBar(state: EditBookUiState, onBack: () -> Unit, onSave: () -> Un
             maxLines = 1,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        if (state.available) SaveButton(busy = state.busy, enabled = state.editable && state.title.isNotBlank(), onClick = onSave)
+        if (state.available) SaveButton(busy = state.busy, enabled = state.canSave, onClick = onSave)
     }
 }
 
@@ -258,6 +267,8 @@ private fun ColumnScope.EditFields(
     onTitleChange: (String) -> Unit,
     onSubtitleChange: (String) -> Unit,
     onAuthorChange: (String) -> Unit,
+    onSeriesChange: (String) -> Unit,
+    onSeriesNumberChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
 ) {
     state.error?.let { message ->
@@ -292,6 +303,30 @@ private fun ColumnScope.EditFields(
             label = "Author",
             capitalization = KeyboardCapitalization.Words,
         )
+        val focusManager = LocalFocusManager.current
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            YomuTextField(
+                value = state.series,
+                onValueChange = onSeriesChange,
+                label = "Series",
+                placeholder = "Optional",
+                capitalization = KeyboardCapitalization.Words,
+                // Along the row, not down to the description.
+                onImeAction = { focusManager.moveFocus(FocusDirection.Next) },
+                modifier = Modifier.weight(1f),
+            )
+            YomuTextField(
+                value = state.seriesNumber,
+                onValueChange = onSeriesNumberChange,
+                label = "Number",
+                isError = state.numberInvalid,
+                supportingText = if (state.numberInvalid) "Such as 2 or 1.5" else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                enabled = state.series.isNotBlank(),
+                trailingIcon = {},
+                modifier = Modifier.width(SeriesNumberWidth),
+            )
+        }
         YomuTextField(
             value = state.description,
             onValueChange = onDescriptionChange,
@@ -351,6 +386,8 @@ private val PreviewState = EditBookUiState(
     available = true,
     title = "The Wind in the Willows",
     author = "Kenneth Grahame",
+    series = "Tales of the Riverbank",
+    seriesNumber = "1",
     description = "Mole leaves his spring-cleaning for the river, and with the Water Rat, Badger and the irrepressible Toad finds a life of boats, picnics and motor-cars.",
 )
 
@@ -392,6 +429,8 @@ private fun EditBookPreview(state: EditBookUiState, dark: Boolean) {
             onTitleChange = {},
             onSubtitleChange = {},
             onAuthorChange = {},
+            onSeriesChange = {},
+            onSeriesNumberChange = {},
             onDescriptionChange = {},
             onChangeCover = {},
             onSave = {},

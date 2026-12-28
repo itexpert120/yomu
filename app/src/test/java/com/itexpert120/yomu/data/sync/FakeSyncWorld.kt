@@ -95,6 +95,8 @@ internal class FakeSyncWorld {
 
         override suspend fun applyMetadata(sha256: String, title: String, subtitle: String?, author: String, description: String?, editedAt: Long) = updateBook(sha256) { copy(title = title, subtitle = subtitle, author = author, description = description, metadataEditedAt = editedAt) }
 
+        override suspend fun applySeries(sha256: String, series: String?, number: Double?) = updateBook(sha256) { copy(series = series, seriesNumber = number, seriesEdited = true) }
+
         override suspend fun applyProgress(
             sha256: String,
             progress: Float,

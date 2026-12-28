@@ -1,6 +1,7 @@
 package com.itexpert120.yomu.feature.bookedit
 
 import com.itexpert120.yomu.core.model.Book
+import com.itexpert120.yomu.core.model.BookSeries
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -40,6 +41,9 @@ internal class BookEditor(
                         title = book.title,
                         subtitle = book.subtitle.orEmpty(),
                         author = book.author,
+                        series = book.series?.name.orEmpty(),
+                        seriesNumber = book.series?.number?.let(BookSeries::numberText).orEmpty(),
+                        savedSeries = book.series,
                         description = book.description.orEmpty(),
                         coverImagePath = book.coverImagePath,
                     )

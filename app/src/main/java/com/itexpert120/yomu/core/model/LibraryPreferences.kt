@@ -5,6 +5,7 @@ enum class SortMode(val label: String) {
     Recent("Recent"),
     Title("Title"),
     Author("Author"),
+    Series("Series"),
     Unread("Unread"),
 }
 
@@ -17,6 +18,9 @@ enum class LibraryViewMode(val label: String) {
 
 data class LibraryPreferences(
     val sortMode: SortMode = SortMode.Recent,
+    // The sort other devices are told: the last one every version knows. Sorting by series stays on
+    // this device, since an older version would answer with its own sort and undo it.
+    val syncedSort: SortMode = SortMode.Recent,
     val viewMode: LibraryViewMode = LibraryViewMode.ComfortableGrid,
     // 0 = Automatic: columns adapt to the active window. A positive value forces that exact count.
     val portraitGridColumns: Int = AUTO_COLUMNS,

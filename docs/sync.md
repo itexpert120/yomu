@@ -88,7 +88,7 @@ when that file is imported.
 
 | Logical record | Contents |
 |---|---|
-| `meta/<sha>` | User-edited title, subtitle, author, description (written only on edit, so a fresh import can't overwrite an edit). Cover images are files and don't sync. |
+| `meta/<sha>` | User-edited title, subtitle, author, description (written only on edit, so a fresh import can't overwrite an edit). `series` ("" = cleared) and `seriesNumber` are present only when the series was set by hand; without them, as from an older version, the receiver keeps its own. Cover images are files and don't sync. |
 | `progress/<sha>` | Portable locator, book/total progression, current chapter, started/finished/last-opened times, and the device label for the prompt (the user's device name, falling back to the hardware model). |
 | `chapter/<sha>\|<chapterId>` | One chapter's read mark and progress (progress, updated time, manual flag); a chapter with neither is a tombstone. One record per chapter, so two devices changing different chapters of the same book both keep their changes. On first contact, pre-sync state merges (read on either side, furthest progress). |
 | `bookmark/<id>`, `highlight/<id>` | One record each (ids are UUIDs), highlights with their colour, style and note; deletions sync as tombstones. |
@@ -98,7 +98,7 @@ when that file is imported.
 | `session/<id>` | One reading session (book, start, seconds, and the pages read where they were counted). Rollups (days, totals) are rebuilt from sessions on each device. |
 | `settings/readerDefaults` | Global reader defaults, minus device-specific fields. |
 | `settings/app` | Theme mode (and the unused colour style). |
-| `settings/library` | Sort, view mode, cover crop. A fixed `group` value is still sent for older versions. |
+| `settings/library` | Sort, view mode, cover crop. Sorting by series is not sent (the last other sort is), as older versions would answer with their own. A fixed `group` value is still sent for older versions. |
 | `theme/<id>` | Saved custom reader themes. |
 | `font/<family>` | Installed Google Fonts; each device downloads the files itself. |
 

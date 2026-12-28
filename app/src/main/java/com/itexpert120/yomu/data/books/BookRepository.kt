@@ -2,6 +2,7 @@ package com.itexpert120.yomu.data.books
 
 import com.itexpert120.yomu.core.model.Book
 import com.itexpert120.yomu.core.model.BookId
+import com.itexpert120.yomu.core.model.BookSeries
 import kotlinx.coroutines.flow.Flow
 
 /** What the reader needs to open a book: its file, last position, and title. */
@@ -31,6 +32,9 @@ data class ReadingProgressSnapshot(
     val finishedAt: Long = 0L,
 )
 
+/** A series set by hand, or cleared (null). */
+data class SeriesEdit(val series: BookSeries?)
+
 /**
  * Library data source backed by Room ([RoomBookRepository]): book rows and reading progress. The
  * import pipeline inserts via [insert]/[isDuplicate]; the UI reads via the observe* flows and
@@ -53,6 +57,8 @@ interface BookRepository {
         ids.forEach { markUnread(it) }
     }
     suspend fun remove(ids: List<BookId>)
+
+    /** [series] null leaves the series as it is. */
     suspend fun updateMetadata(
         id: BookId,
         title: String,
@@ -60,6 +66,7 @@ interface BookRepository {
         author: String,
         description: String?,
         coverImagePath: String?,
+        series: SeriesEdit? = null,
     )
 
     suspend fun isDuplicate(sha256: String): Boolean

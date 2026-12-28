@@ -34,7 +34,15 @@ abstract class YomuDatabase : RoomDatabase() {
     abstract fun collectionDao(): CollectionDao
 
     companion object {
-        const val VERSION = 20
+        const val VERSION = 21
+
+        /** v21 numbers a book in its series, and marks a series set by hand. */
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `books` ADD COLUMN `seriesNumber` REAL")
+                db.execSQL("ALTER TABLE `books` ADD COLUMN `seriesEdited` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         /** v20 counts the pages read in a session; earlier sessions only know their time. */
         val MIGRATION_19_20 = object : Migration(19, 20) {

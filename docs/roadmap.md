@@ -7,7 +7,6 @@ What has been built, phase by phase, and what hasn't. The goals and deliverables
 **Known gaps**
 
 - Whole-book read-aloud has a player and a media service but no controls, so nobody can start it.
-- `books.series` is never filled in at import.
 
 ## Phase 0: Project Baseline
 
@@ -98,7 +97,7 @@ Acceptance criteria:
 - Library feels closer to a polished media app than a file picker.
 - Tablet layout has its places along the top (no sidebar), full-width content, and an optional book pane.
 
-**Status: Complete (real data).** Home with the books in progress; the Library page with four views, search, sort (Recent, Title, Author, Unread), automatic or fixed columns, selection and collections; and Book details as a page of its own.
+**Status: Complete (real data).** Home with the books in progress; the Library page with four views, search, sort (Recent, Title, Author, Series, Least read), automatic or fixed columns, selection and collections; and Book details as a page of its own.
 
 ## Phase 4: Settings And Theme Model
 
@@ -244,7 +243,7 @@ Acceptance criteria:
 
 - User can manage a large local EPUB collection without feeling like they are managing files manually.
 
-**Status: Mostly complete.** Done: sort, search, bulk actions, metadata editing, and synced collections with On hold and Dropped. Author grouping was replaced by collections. Not built: series (the field exists but import leaves it empty), nested groups, folder import, and Room FTS.
+**Status: Mostly complete.** Done: sort (by series too), search, bulk actions, metadata editing, series names and numbers, and synced collections with On hold and Dropped. Author grouping was replaced by collections. Not built: series pages (left out on purpose), nested groups, folder import, and Room FTS.
 
 ## Phase 10: Advanced Reading Modes
 
@@ -310,7 +309,7 @@ Acceptance criteria:
 
 1. Turn pages with volume keys, page-turner remotes and keyboards. **Built.**
 2. Let a book finish at the end of the story, not its last file. **Built.**
-3. Read series and volume number at import, and sort by them.
+3. Read series and volume number at import, and sort by them. **Built.**
 4. Controls for whole-book read-aloud.
 5. Fonts from the reader's own files, and importing a folder.
 6. An offline dictionary, and a list of looked-up words.

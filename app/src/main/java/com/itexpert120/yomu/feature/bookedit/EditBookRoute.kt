@@ -29,6 +29,8 @@ fun EditBookRoute(onBack: () -> Unit) {
         onTitleChange = viewModel::onTitleChange,
         onSubtitleChange = viewModel::onSubtitleChange,
         onAuthorChange = viewModel::onAuthorChange,
+        onSeriesChange = viewModel::onSeriesChange,
+        onSeriesNumberChange = viewModel::onSeriesNumberChange,
         onDescriptionChange = viewModel::onDescriptionChange,
         onChangeCover = { coverPicker.launch("image/*") },
         onSave = viewModel::save,

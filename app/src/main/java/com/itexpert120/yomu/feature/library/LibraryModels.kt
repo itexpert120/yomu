@@ -11,6 +11,7 @@ import com.itexpert120.yomu.data.collections.LibraryTab
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
 import com.itexpert120.yomu.data.collections.Organize
 import com.itexpert120.yomu.data.collections.StatusChoice
+import java.text.CollationKey
 import java.text.Collator
 
 /**
@@ -27,7 +28,6 @@ data class LibraryBook(
     val coverImagePath: String?,
     val coverColors: List<Color>,
     val lastOpenedAt: Long,
-    val series: String?,
     // The one shelf the book sits on (manual On hold / Dropped win over progress).
     val shelf: ShelfStatus = ShelfStatus.of(progress, null),
     // The cover's own colour, for the card a book in progress sits on.
@@ -46,7 +46,6 @@ fun Book.toLibraryBook(tone: Int? = null, pageCount: Int? = null): LibraryBook =
     coverImagePath = coverImagePath,
     coverColors = coverPalette.map { Color(it) },
     lastOpenedAt = lastOpenedAt,
-    series = series,
     shelf = shelfStatus,
     pageCount = pageCount,
 ).let { if (tone == null) it else it.copy(tone = Color(tone)) }
@@ -174,7 +173,22 @@ fun List<CatalogEntry>.sortedBy(mode: SortMode): List<CatalogEntry> = when (mode
 
     SortMode.Author -> sortedByCollated { it.book.author.lastNameKey() }
 
+    SortMode.Series -> sortedBySeries()
+
     SortMode.Unread -> sortedBy { it.book.progress }
+}
+
+/** By series, then number, a book without one after its numbered ones; books in no series last, by title. */
+private fun List<CatalogEntry>.sortedBySeries(): List<CatalogEntry> {
+    val collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
+    class Row(val entry: CatalogEntry) {
+        val series = entry.book.series?.let { collator.getCollationKey(it.name) }
+        val number = entry.book.series?.number
+        val title = collator.getCollationKey(entry.book.title)
+    }
+    return map(::Row)
+        .sortedWith(compareBy<Row, CollationKey?>(nullsLast()) { it.series }.thenBy(nullsLast()) { it.number }.thenBy { it.title })
+        .map { it.entry }
 }
 
 /**

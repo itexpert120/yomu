@@ -3,6 +3,7 @@ package com.itexpert120.yomu.data.reader.readium
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import com.itexpert120.yomu.core.model.BookSeries
 import com.itexpert120.yomu.core.reader.ReaderPublicationCache
 import com.itexpert120.yomu.core.reader.ReaderTocItem
 import com.itexpert120.yomu.core.reader.isContentsFile
@@ -48,6 +49,7 @@ class ReadiumEpubParser @Inject constructor(
         val description: String?,
         val language: String?,
         val publisher: String?,
+        val series: BookSeries?,
         val cover: Bitmap?,
         val publicationCache: ReaderPublicationCache,
     )
@@ -79,6 +81,8 @@ class ReadiumEpubParser @Inject constructor(
             description = metadata.description,
             language = metadata.languages.firstOrNull(),
             publisher = metadata.publishers.mapNotNull { it.name }.firstOrNull(),
+            series = own?.series
+                ?: metadata.belongsToSeries.firstOrNull()?.let { BookSeries(it.name, it.position) }?.takeIf { it.name.isNotBlank() },
             cover = publication.cover(),
             publicationCache = publication.index(file),
         )

@@ -1,5 +1,7 @@
 package com.itexpert120.yomu.data.books
 
+import com.itexpert120.yomu.core.model.BookSeries
+
 /** Payload produced by the import pipeline and inserted into the library. */
 data class ImportedBook(
     val id: String,
@@ -9,7 +11,7 @@ data class ImportedBook(
     val description: String?,
     val language: String?,
     val publisher: String?,
-    val series: String?,
+    val series: BookSeries?,
     val coverImagePath: String?,
     val storagePath: String,
     val originalUri: String?,

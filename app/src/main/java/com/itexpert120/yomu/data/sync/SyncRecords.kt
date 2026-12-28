@@ -26,7 +26,16 @@ internal data class LocalRecord(
 internal data class SyncEnvelope(val name: String, val payload: String? = null, val device: String? = null)
 
 @Serializable
-internal data class MetaPayload(val title: String, val subtitle: String?, val author: String, val description: String?)
+internal data class MetaPayload(
+    val title: String,
+    val subtitle: String?,
+    val author: String,
+    val description: String?,
+    // The series, when it was set by hand ("" = cleared). Absent from older versions and for books
+    // whose series came from the file, which leaves the receiver's alone.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val series: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val seriesNumber: Double? = null,
+)
 
 @Serializable
 internal data class ProgressPayload(

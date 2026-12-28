@@ -52,6 +52,18 @@ class SyncWireGoldenTest {
     )
 
     @Test
+    fun metaWithASeriesSetByHand() {
+        assertRoundTrip(
+            MetaPayload.serializer(),
+            """{"title":"Dune","subtitle":null,"author":"Frank Herbert","description":"Spice.","series":"Dune Chronicles","seriesNumber":1.5}""",
+        )
+        assertRoundTrip(
+            MetaPayload.serializer(),
+            """{"title":"Dune","subtitle":null,"author":"Frank Herbert","description":null,"series":""}""",
+        )
+    }
+
+    @Test
     fun progress() = assertRoundTrip(
         ProgressPayload.serializer(),
         """{"locator":"{\"href\":\"ch1.xhtml\"}","progress":0.25,"totalProgression":0.2512,"chapterId":"ch1","lastOpenedAt":1700000000000,"startedAt":1690000000000,"finishedAt":0}""",

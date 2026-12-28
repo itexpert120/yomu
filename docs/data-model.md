@@ -2,7 +2,7 @@
 
 What the app stores, and where. Room holds the library and everything read or written in a book; Preferences DataStore (`yomu_prefs`) holds settings; files hold EPUBs, covers and fonts.
 
-Room is at **schema version 20** (`core/database/YomuDatabase`). Schemas are exported to `app/schemas`.
+Room is at **schema version 21** (`core/database/YomuDatabase`). Schemas are exported to `app/schemas`.
 
 ## Tables
 
@@ -10,13 +10,13 @@ Room is at **schema version 20** (`core/database/YomuDatabase`). Schemas are exp
 
 One row per imported book. `id` is a UUID string; `sha256` has a unique index, which is how duplicates are found and how a book is matched between devices.
 
-- About the book: `title`, `subtitle`, `author`, `description`, `language`, `publisher`, `series`
+- About the book: `title`, `subtitle`, `author`, `description`, `language`, `publisher`, `series`, `seriesNumber` (can be a decimal, such as 1.5)
 - Its files: `coverImagePath`, `storagePath`, `originalUri`, `originalDisplayName`, `sha256`, `fileSizeBytes`
 - Where the reader is: `progress` (0..1), `totalProgression`, `locatorJson`, `currentChapterId`, `syncLocatorJson` (a position that survives another screen size, for sync)
 - Times: `addedAt`, `lastOpenedAt`, `startedAt`, `finishedAt` (0 = not yet)
-- Set by hand: `manualStatus` (On hold / Dropped, or null to follow progress), `metadataEditedAt`, `shelfEditedAt`
+- Set by hand: `manualStatus` (On hold / Dropped, or null to follow progress), `metadataEditedAt`, `shelfEditedAt`, `seriesEdited`
 
-`author` and `series` are plain text, with no tables of their own. **`series` is never filled in:** import always writes null, though Book details would show it.
+`author` and `series` are plain text, with no tables of their own. The series is read from the EPUB at import (`data/reader/OpfSeries`); books imported before schema 21 had theirs read once from their stored files (`SeriesFill`). One set or cleared by hand (`seriesEdited`) is never read over, and only those sync.
 
 `Book.shelfStatus` (`core/model`) is the only place that decides whether a book is To read, Reading, Finished, On hold or Dropped.
 
@@ -98,7 +98,7 @@ Every field must be declared synced or device-local in `ReaderSettingsSync`; a t
 
 `core/model/LibraryPreferences`, in DataStore:
 
-- `sortMode`: Recent, Title, Author, Unread
+- `sortMode`: Recent, Title, Author, Series, Unread. `syncedSort` is the one other devices are told: Series stays on this device, because older versions would undo it.
 - `viewMode`: Comfortable, Compact, Covers, List
 - `portraitGridColumns`, `landscapeGridColumns`: 0 = automatic, or 2 to 7
 - `coverCrop`

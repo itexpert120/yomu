@@ -6,8 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.itexpert120.yomu.app.di.ApplicationScope
 import com.itexpert120.yomu.core.model.BookId
+import com.itexpert120.yomu.core.model.BookSeries
 import com.itexpert120.yomu.core.storage.BookFiles
 import com.itexpert120.yomu.data.books.BookRepository
+import com.itexpert120.yomu.data.books.SeriesEdit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -22,10 +24,26 @@ data class EditBookUiState(
     val title: String = "",
     val subtitle: String = "",
     val author: String = "",
+    val series: String = "",
+    val seriesNumber: String = "",
+    // As it was when the page opened.
+    val savedSeries: BookSeries? = null,
     val description: String = "",
     val coverImagePath: String? = null,
 ) {
     val editable: Boolean get() = loaded && available && !busy && !saved
+
+    /** Something is in the number field that isn't a number. */
+    val numberInvalid: Boolean get() = series.isNotBlank() && seriesNumber.isNotBlank() && BookSeries.parseNumber(seriesNumber) == null
+
+    val canSave: Boolean get() = editable && title.isNotBlank() && !numberInvalid
+
+    /** What to store as the series, or null when it wasn't touched. */
+    val seriesEdit: SeriesEdit?
+        get() {
+            val edited = series.trim().takeIf { it.isNotEmpty() }?.let { BookSeries(it, BookSeries.parseNumber(seriesNumber)) }
+            return SeriesEdit(edited).takeIf { edited != savedSeries }
+        }
 }
 
 @HiltViewModel
@@ -48,6 +66,7 @@ class EditBookViewModel @Inject constructor(
                 s.author.ifBlank { "Unknown author" },
                 s.description.ifBlank { null },
                 s.coverImagePath,
+                s.seriesEdit,
             )
         },
         deleteCover = bookFiles::deleteCover,
@@ -56,6 +75,8 @@ class EditBookViewModel @Inject constructor(
     fun onTitleChange(value: String) = editor.edit { it.copy(title = value) }
     fun onSubtitleChange(value: String) = editor.edit { it.copy(subtitle = value) }
     fun onAuthorChange(value: String) = editor.edit { it.copy(author = value) }
+    fun onSeriesChange(value: String) = editor.edit { it.copy(series = value) }
+    fun onSeriesNumberChange(value: String) = editor.edit { it.copy(seriesNumber = value) }
     fun onDescriptionChange(value: String) = editor.edit { it.copy(description = value) }
     fun onCoverPicked(uri: Uri, stamp: Long) {
         editor.pickCover { bookFiles.stageCover(bookId, uri, stamp).path }

@@ -28,6 +28,7 @@ import com.itexpert120.yomu.data.books.InMemoryPublicationStore
 import com.itexpert120.yomu.data.books.PublicationIndex
 import com.itexpert120.yomu.data.books.ReadingProgressSnapshot
 import com.itexpert120.yomu.data.books.ReadingTarget
+import com.itexpert120.yomu.data.books.SeriesEdit
 import com.itexpert120.yomu.data.dictionary.DictionaryResult
 import com.itexpert120.yomu.data.encyclopedia.WikipediaResult
 import com.itexpert120.yomu.data.highlights.HighlightRepository
@@ -1286,6 +1287,7 @@ class ReadingExperienceTest {
             author: String,
             description: String?,
             coverImagePath: String?,
+            series: SeriesEdit?,
         ) = Unit
 
         override suspend fun isDuplicate(sha256: String): Boolean = false

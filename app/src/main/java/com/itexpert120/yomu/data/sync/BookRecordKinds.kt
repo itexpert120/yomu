@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** A book's edited title, subtitle, author and description. Only user edits sync. */
+/** A book's edited title, subtitle, author, description and series. Only user edits sync. */
 @Singleton
 internal class MetaKind @Inject constructor(private val dao: SyncDao) : RecordKind<MetaPayload> {
     override val key = "meta"
@@ -31,12 +31,22 @@ internal class MetaKind @Inject constructor(private val dao: SyncDao) : RecordKi
 
     // A fresh import's extracted metadata never overwrites an edit made elsewhere.
     override suspend fun snapshot() = dao.books().filter { it.metadataEditedAt > 0L }.map { book ->
-        record(book.sha256, book.sha256, MetaPayload(book.title, book.subtitle, book.author, book.description), book.metadataEditedAt)
+        val meta = MetaPayload(
+            title = book.title,
+            subtitle = book.subtitle,
+            author = book.author,
+            description = book.description,
+            series = if (book.seriesEdited) book.series.orEmpty() else null,
+            seriesNumber = if (book.seriesEdited) book.seriesNumber else null,
+        )
+        record(book.sha256, book.sha256, meta, book.metadataEditedAt)
     }
 
     override suspend fun apply(id: String, payload: MetaPayload?, ctx: ApplyContext): Applied {
         val meta = payload ?: return Applied(null)
         dao.applyMetadata(id, meta.title, meta.subtitle, meta.author, meta.description, editedAt = maxOf(ctx.hlc.physical, 1))
+        // An older version says nothing about the series: one set here stays, and is sent back.
+        if (meta.series != null) dao.applySeries(id, meta.series.ifEmpty { null }, meta.seriesNumber)
         return stored(meta)
     }
 }

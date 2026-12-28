@@ -37,7 +37,7 @@ internal class SettingsKind @Inject constructor(
     // The payloads below carry exactly APP_FIELDS and LIBRARY_FIELDS (SyncedFieldsTest checks).
     override suspend fun snapshot(): List<LocalRecord> {
         val app = AppSettingsPayload(appSettings.themePreference.first().name, appSettings.colorStyle.first().name)
-        val library = libraryPrefs.preferences.first().let { LibraryPayload(sort = it.sortMode.name, view = it.viewMode.name, coverCrop = it.coverCrop) }
+        val library = libraryPrefs.preferences.first().let { LibraryPayload(sort = it.syncedSort.name, view = it.viewMode.name, coverCrop = it.coverCrop) }
         return listOf(
             LocalRecord(key, SettingsId.APP, null, SyncJson.encodeToString(AppSettingsPayload.serializer(), app), 1),
             LocalRecord(key, SettingsId.LIBRARY, null, SyncJson.encodeToString(LibraryPayload.serializer(), library), 1),
@@ -56,7 +56,11 @@ internal class SettingsKind @Inject constructor(
 
             SettingsId.LIBRARY -> {
                 val library = SyncJson.decodeFromJsonElement(LibraryPayload.serializer(), payload)
-                SortMode.entries.firstOrNull { it.name == library.sort }?.let { libraryPrefs.setSortMode(it) }
+                // Only a change of it: a library sorted by series here would otherwise fall back to the
+                // sort it sends in its place.
+                SortMode.entries.firstOrNull { it.name == library.sort }
+                    ?.takeIf { it != libraryPrefs.preferences.first().syncedSort }
+                    ?.let { libraryPrefs.setSortMode(it) }
                 // library.group is a retired setting (superseded by library tabs); ignored on apply.
                 LibraryViewMode.entries.firstOrNull { it.name == library.view }?.let { libraryPrefs.setViewMode(it) }
                 libraryPrefs.setCoverCrop(library.coverCrop)
@@ -80,8 +84,8 @@ internal class SettingsKind @Inject constructor(
 
         /** LibraryPreferences; columns and tabs are per device. */
         val LIBRARY_FIELDS = SyncedFields(
-            synced = mapOf("sortMode" to "sort", "viewMode" to "view", "coverCrop" to "coverCrop"),
-            deviceLocal = setOf("portraitGridColumns", "landscapeGridColumns", "lastTab", "tabOrder", "hiddenTabs"),
+            synced = mapOf("syncedSort" to "sort", "viewMode" to "view", "coverCrop" to "coverCrop"),
+            deviceLocal = setOf("sortMode", "portraitGridColumns", "landscapeGridColumns", "lastTab", "tabOrder", "hiddenTabs"),
             legacy = setOf("group"),
         )
     }

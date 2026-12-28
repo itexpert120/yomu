@@ -16,6 +16,7 @@ import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderThemeMode
 import com.itexpert120.yomu.core.model.SortMode
 import com.itexpert120.yomu.core.model.ThemePreference
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -72,6 +73,52 @@ class RecordKindsTest {
         a.addBook("a1", "sha") { copy(title = "Dune", subtitle = "Book one", description = "Spice.", metadataEditedAt = 5) }
         assertFixedPoint("meta")
         assertEquals("Dune", b.books.getValue("b1").title)
+    }
+
+    @Test
+    fun aSeriesSetOrClearedByHandSyncs() {
+        a.addBook("a1", "sha") { copy(series = "Dune Chronicles", seriesNumber = 1.5, seriesEdited = true, metadataEditedAt = 5) }
+        b.addBook("b1", "sha") { copy(series = "From the file", seriesNumber = 9.0) }
+        assertFixedPoint("meta")
+        assertEquals("Dune Chronicles" to 1.5, b.books.getValue("b1").let { it.series to it.seriesNumber })
+
+        a.addBook("a1", "sha") { copy(seriesEdited = true, metadataEditedAt = 6) }
+        assertFixedPoint("meta")
+        assertEquals(null to null, b.books.getValue("b1").let { it.series to it.seriesNumber })
+    }
+
+    @Test
+    fun aSeriesFromTheFileStaysOffTheWireAndIsLeftAloneByOlderVersions() = runBlocking {
+        a.addBook("a1", "sha") { copy(title = "Dune", series = "Dune Chronicles", seriesNumber = 1.0, metadataEditedAt = 5) }
+        val record = a.kinds.byKey("meta")!!.snapshot().single()
+        assertFalse("series" in record.payload)
+
+        b.addBook("b1", "sha") { copy(series = "Set by hand", seriesNumber = 2.0, seriesEdited = true, metadataEditedAt = 3) }
+        val kind = b.kinds.byKey("meta")!!
+        val applied = b.kinds.apply(kind, record.entityId, record.payload, false, null, hlc)
+        assertEquals("Dune" to "Set by hand", b.books.getValue("b1").let { it.title to it.series })
+        // It differs from what came in, so the next diff sends the series back out.
+        assertFalse(applied.ledgerPayload == kind.snapshot().single().payload)
+    }
+
+    @Test
+    fun sortingBySeriesStaysOnThisDevice() = runBlocking {
+        val kind = b.kinds.byKey("settings")!!
+        b.libraryPrefs.setSortMode(SortMode.Title)
+        val before = kind.snapshot()
+        b.libraryPrefs.setSortMode(SortMode.Series)
+        assertEquals(before, kind.snapshot())
+
+        // Another device changing something else keeps it; a new sort there replaces it.
+        a.libraryPrefs.setSortMode(SortMode.Title)
+        a.libraryPrefs.setCoverCrop(false)
+        suspend fun send() = a.kinds.byKey("settings")!!.snapshot().first { it.entityId == SettingsId.LIBRARY }
+            .let { b.kinds.apply(kind, it.entityId, it.payload, false, null, hlc) }
+        send()
+        assertEquals(SortMode.Series, b.libraryPrefs.preferences.first().sortMode)
+        a.libraryPrefs.setSortMode(SortMode.Author)
+        send()
+        assertEquals(SortMode.Author, b.libraryPrefs.preferences.first().sortMode)
     }
 
     @Test

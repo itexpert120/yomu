@@ -17,7 +17,7 @@ data class Book(
     val description: String? = null,
     val language: String? = null,
     val publisher: String? = null,
-    val series: String? = null,
+    val series: BookSeries? = null,
     val coverImagePath: String? = null,
     val coverPalette: List<Long> = emptyList(),
     val progress: Float = 0f,

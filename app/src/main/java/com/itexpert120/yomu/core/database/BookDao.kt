@@ -65,6 +65,16 @@ interface BookDao {
         editedAt: Long,
     )
 
+    @Query("UPDATE books SET series = :series, seriesNumber = :number, seriesEdited = 1 WHERE id = :id")
+    suspend fun editSeries(id: String, series: String?, number: Double?)
+
+    /** Books whose series was never read or set ([com.itexpert120.yomu.data.books.SeriesFill]). */
+    @Query("SELECT id, storagePath FROM books WHERE series IS NULL AND seriesEdited = 0")
+    suspend fun booksWithoutSeries(): List<BookFileRow>
+
+    @Query("UPDATE books SET series = :series, seriesNumber = :number WHERE id = :id AND series IS NULL AND seriesEdited = 0")
+    suspend fun fillSeries(id: String, series: String, number: Double?)
+
     /** Reading moved the book on: an unpinned manual status (To read / Reading / Finished) lapses. */
     @Query(
         "UPDATE books SET manualStatus = NULL, shelfEditedAt = :editedAt WHERE id = :id " +
@@ -247,6 +257,8 @@ interface BookDao {
 
     // endregion
 }
+
+data class BookFileRow(val id: String, val storagePath: String)
 
 /** Raw Room projection for the reader's single database lookup. */
 data class ReadingTargetRow(

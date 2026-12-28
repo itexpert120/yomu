@@ -114,6 +114,9 @@ interface SyncDao {
     )
     suspend fun applyMetadata(sha256: String, title: String, subtitle: String?, author: String, description: String?, editedAt: Long)
 
+    @Query("UPDATE books SET series = :series, seriesNumber = :number, seriesEdited = 1 WHERE sha256 = :sha256")
+    suspend fun applySeries(sha256: String, series: String?, number: Double?)
+
     @Query(
         "UPDATE books SET progress = :progress, totalProgression = :totalProgression, " +
             "locatorJson = :locatorJson, syncLocatorJson = :locatorJson, currentChapterId = :chapterId, " +

@@ -125,7 +125,8 @@ internal fun BookSheetHeader(
                 style = StackType.Body,
                 color = stack.muted,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                // The number is at the end of the series' line.
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
             )

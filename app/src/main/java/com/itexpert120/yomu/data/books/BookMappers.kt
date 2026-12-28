@@ -3,6 +3,7 @@ package com.itexpert120.yomu.data.books
 import com.itexpert120.yomu.core.database.BookEntity
 import com.itexpert120.yomu.core.model.Book
 import com.itexpert120.yomu.core.model.BookId
+import com.itexpert120.yomu.core.model.BookSeries
 import com.itexpert120.yomu.core.model.ManualStatus
 import org.json.JSONObject
 import kotlin.math.absoluteValue
@@ -18,7 +19,7 @@ internal fun BookEntity.toBook(): Book {
         description = description,
         language = language,
         publisher = publisher,
-        series = series,
+        series = series?.let { BookSeries(it, seriesNumber) },
         coverImagePath = coverImagePath,
         coverPalette = paletteFor(id),
         progress = progress,
@@ -44,7 +45,8 @@ internal fun ImportedBook.toEntity(): BookEntity = BookEntity(
     description = description,
     language = language,
     publisher = publisher,
-    series = series,
+    series = series?.name,
+    seriesNumber = series?.number,
     coverImagePath = coverImagePath,
     storagePath = storagePath,
     originalUri = originalUri,

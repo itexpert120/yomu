@@ -19,7 +19,6 @@ private fun book(id: Int, title: String, author: String, progress: Float, color:
     coverImagePath = null,
     coverColors = listOf(Color(color)),
     lastOpenedAt = 0,
-    series = null,
 )
 
 private val Books = listOf(

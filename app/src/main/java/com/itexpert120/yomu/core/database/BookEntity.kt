@@ -44,4 +44,8 @@ data class BookEntity(
     val manualStatus: String? = null,
     // When the book's collections or manual status last changed here; 0 = never (dates sync records).
     val shelfEditedAt: Long = 0,
+    // Which book of the series this is; null when the series doesn't say, or there is none.
+    val seriesNumber: Double? = null,
+    // The series was set or cleared by hand: only then does it sync, and no file overwrites it.
+    val seriesEdited: Boolean = false,
 )

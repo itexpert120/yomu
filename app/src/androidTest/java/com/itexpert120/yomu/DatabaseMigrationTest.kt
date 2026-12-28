@@ -44,6 +44,7 @@ class DatabaseMigrationTest {
             YomuDatabase.MIGRATION_17_18,
             YomuDatabase.MIGRATION_18_19,
             YomuDatabase.MIGRATION_19_20,
+            YomuDatabase.MIGRATION_20_21,
         ).close()
     }
 
@@ -115,6 +116,7 @@ class DatabaseMigrationTest {
             YomuDatabase.MIGRATION_17_18,
             YomuDatabase.MIGRATION_18_19,
             YomuDatabase.MIGRATION_19_20,
+            YomuDatabase.MIGRATION_20_21,
         ).use { database ->
             database.query("SELECT `title` FROM `books` WHERE `id` = 'book-id'").use {
                 check(it.moveToFirst())
@@ -179,6 +181,30 @@ class DatabaseMigrationTest {
                 check(it.moveToFirst())
                 check(it.getLong(0) == 60L)
                 check(it.isNull(1))
+            }
+        }
+    }
+
+    @Test fun booksKeepTheirDataAndGainASeriesNumber() {
+        helper.createDatabase("migration-series", 20).apply {
+            execSQL(
+                "INSERT INTO books (id, title, author, series, storagePath, sha256, fileSizeBytes, progress, locatorJson, addedAt, lastOpenedAt, " +
+                    "startedAt, finishedAt, metadataEditedAt, manualStatus, shelfEditedAt) " +
+                    "VALUES ('b1', 'Dune', 'Frank Herbert', NULL, 'dune.epub', 'sha', 7, 0.4, '{}', 1, 2, 3, 4, 5, 'OnHold', 6)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate("migration-series", 21, true, YomuDatabase.MIGRATION_20_21).use { db ->
+            db.query("SELECT title, progress, locatorJson, finishedAt, metadataEditedAt, manualStatus, series, seriesNumber, seriesEdited FROM books").use {
+                check(it.moveToFirst())
+                check(it.getString(0) == "Dune")
+                check(it.getFloat(1) == 0.4f)
+                check(it.getString(2) == "{}")
+                check(it.getLong(3) == 4L)
+                check(it.getLong(4) == 5L)
+                check(it.getString(5) == "OnHold")
+                check(it.isNull(6) && it.isNull(7))
+                check(it.getInt(8) == 0)
             }
         }
     }

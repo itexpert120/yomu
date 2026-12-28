@@ -23,6 +23,7 @@ class LibraryPrefsRepository @Inject constructor(
         val legacyColumns = prefs[KeyColumns]?.coerceColumns()
         LibraryPreferences(
             sortMode = prefs[KeySort].toEnum(SortMode.entries, SortMode.Recent),
+            syncedSort = prefs.syncedSort(),
             viewMode = prefs[KeyView].toLibraryViewMode(),
             portraitGridColumns = resolveLibraryColumns(
                 value = prefs[KeyPortraitColumns],
@@ -41,7 +42,15 @@ class LibraryPrefsRepository @Inject constructor(
         )
     }
 
-    suspend fun setSortMode(mode: SortMode) = edit(KeySort, mode.name)
+    suspend fun setSortMode(mode: SortMode) {
+        dataStore.edit { prefs ->
+            prefs[KeySyncedSort] = (if (mode == SortMode.Series) prefs.syncedSort() else mode).name
+            prefs[KeySort] = mode.name
+        }
+    }
+
+    private fun Preferences.syncedSort(): SortMode = (this[KeySyncedSort] ?: this[KeySort]).toEnum(SortMode.entries, SortMode.Recent)
+
     suspend fun setViewMode(mode: LibraryViewMode) = edit(KeyView, mode.name)
 
     suspend fun setPortraitGridColumns(columns: Int) {
@@ -82,6 +91,7 @@ class LibraryPrefsRepository @Inject constructor(
 
     private companion object {
         val KeySort = stringPreferencesKey("library_sort")
+        val KeySyncedSort = stringPreferencesKey("library_sort_synced")
         val KeyView = stringPreferencesKey("library_view")
         val KeyColumns = intPreferencesKey("library_columns")
         val KeyPortraitColumns = intPreferencesKey("library_columns_portrait")

@@ -82,7 +82,8 @@ A book's highlights, notes and bookmarks go out through the share sheet as Markd
 ## Library
 
 - **Home:** books in progress, each on a card in its cover's colour, then what is next.
-- **Library:** books in no collection first, then a row for each collection. Holding a book selects it. Search covers every book. Sort by Recent, Title, Author or Unread.
+- **Library:** books in no collection first, then a row for each collection. Holding a book selects it. Search covers every book. Sort by Recent, Title, Author, Series or Least read; Series goes by name, then number, with books in no series last.
+- **Series:** the name and number come from the EPUB (EPUB 3 collections or Calibre) and show in Book details as "Harbour Tales, book 2". Both can be changed under Edit details. There are no series pages or groups.
 - **Adding books:** choose files, or open or share an EPUB from another app. There is no folder import.
 - **Status:** To read, Reading and Finished follow progress; On hold and Dropped are set by hand and always win.
 - **Launcher shortcuts:** Search library, Import books, Statistics, and Continue with the current book.

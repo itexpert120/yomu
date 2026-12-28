@@ -99,7 +99,11 @@ class RoomBookRepository @Inject constructor(
         author: String,
         description: String?,
         coverImagePath: String?,
-    ) = dao.updateMetadata(id.value, title, subtitle, author, description, coverImagePath, System.currentTimeMillis())
+        series: SeriesEdit?,
+    ) = database.withTransaction {
+        dao.updateMetadata(id.value, title, subtitle, author, description, coverImagePath, System.currentTimeMillis())
+        if (series != null) dao.editSeries(id.value, series.series?.name, series.series?.number)
+    }
 
     override suspend fun isDuplicate(sha256: String): Boolean = dao.existsByHash(sha256)
 

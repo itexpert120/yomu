@@ -2,6 +2,7 @@ package com.itexpert120.yomu.feature.library
 
 import com.itexpert120.yomu.core.model.Book
 import com.itexpert120.yomu.core.model.BookId
+import com.itexpert120.yomu.core.model.BookSeries
 import com.itexpert120.yomu.core.model.SortMode
 import com.itexpert120.yomu.data.collections.CatalogEntry
 import org.junit.Assert.assertEquals
@@ -22,6 +23,21 @@ class LibraryQueryTest {
         val new = entry("new", addedAt = 8)
         val reopened = entry("reopened", addedAt = 2, openedAt = 9)
         assertEquals(listOf("reopened", "new", "old"), listOf(old, new, reopened).sortedBy(SortMode.Recent).ids())
+    }
+
+    @Test
+    fun seriesSortGoesByNameThenNumberWithTheRestLastByTitle() {
+        fun book(id: String, series: String? = null, number: Double? = null) = CatalogEntry(Book(id = BookId(id), title = id, author = "A", series = series?.let { BookSeries(it, number) }), emptySet())
+        val books = listOf(
+            book("zebra"),
+            book("ten", "Harbour", 10.0),
+            book("two", "harbour", 2.0),
+            book("side story", "Harbour"),
+            book("apple"),
+            book("one and a half", "Harbour", 1.5),
+            book("dune", "Arrakis", 1.0),
+        )
+        assertEquals(listOf("dune", "one and a half", "two", "ten", "side story", "apple", "zebra"), books.sortedBy(SortMode.Series).ids())
     }
 
     @Test
