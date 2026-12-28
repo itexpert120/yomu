@@ -34,6 +34,12 @@ fun ReaderRoute(onBack: () -> Unit, onOpenFontLibrary: () -> Unit = {}) {
         onPauseOrDispose { viewModel.onReadingPaused() }
     }
 
+    PageKeysEffect(
+        volumeKeys = { viewModel.state.value.experience.settings.volumeKeysTurnPages },
+        controlsShown = { viewModel.state.value.chrome.controlsVisible },
+        onTurn = viewModel::turnPage,
+    )
+
     val pickAnnotationFile = rememberAnnotationImportPicker { viewModel.onAction(ReaderAction.Annotations(it)) }
     val onAction = remember(viewModel, onBack, onOpenFontLibrary, pickAnnotationFile) {
         { action: ReaderAction ->

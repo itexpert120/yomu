@@ -39,6 +39,10 @@ internal class SelectionMenu(
     private val onAction: (SelectionAction, JSONObject) -> Unit,
     private val hideLookUp: (String) -> Boolean,
 ) {
+    /** Whether a selection, with its menu, is up. */
+    var showing = false
+        private set
+
     fun wrap(callback: ActionMode.Callback): ActionMode.Callback = Wrapped(callback)
 
     private inner class Wrapped(private val chromium: ActionMode.Callback) : ActionMode.Callback2() {
@@ -52,6 +56,7 @@ internal class SelectionMenu(
             val created = chromium.onCreateActionMode(mode, menu)
             textApps = queryTextApps(webView.context)
             replaceItems(menu)
+            showing = created
             return created
         }
 
@@ -89,7 +94,10 @@ internal class SelectionMenu(
             return true
         }
 
-        override fun onDestroyActionMode(mode: ActionMode) = chromium.onDestroyActionMode(mode)
+        override fun onDestroyActionMode(mode: ActionMode) {
+            showing = false
+            chromium.onDestroyActionMode(mode)
+        }
 
         override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
             if (chromium is ActionMode.Callback2) chromium.onGetContentRect(mode, view, outRect) else super.onGetContentRect(mode, view, outRect)

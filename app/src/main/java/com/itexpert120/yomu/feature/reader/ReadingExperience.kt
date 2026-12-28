@@ -6,6 +6,7 @@ import com.itexpert120.yomu.core.model.BookId
 import com.itexpert120.yomu.core.model.BookPages
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.reader.HighlightStyle
+import com.itexpert120.yomu.core.reader.PageTurn
 import com.itexpert120.yomu.core.reader.ReaderBookmark
 import com.itexpert120.yomu.core.reader.ReaderEngine
 import com.itexpert120.yomu.core.reader.ReaderHighlight
@@ -363,6 +364,9 @@ internal class ReadingExperience(
         // The way back waits for the bottom margin the controls were in.
         if (!shown && _state.value.jumpBack != null) showJumpBack()
     }
+
+    /** A page turn by a hardware key; false when the page can't take it. */
+    fun turnPage(turn: PageTurn): Boolean = session?.turnPage(turn) ?: false
 
     // The engine locator a portable locator was captured for, and that portable locator.
     private var portableLocator: Pair<String, String>? = null

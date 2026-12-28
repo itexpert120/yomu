@@ -238,6 +238,9 @@ interface ReaderNavigator {
     fun unhost()
 }
 
+/** A page turn asked for: in reading order, or toward a side, which the book's direction decides. */
+enum class PageTurn { Next, Previous, Left, Right }
+
 /**
  * A live reading session. The book-scoped reading workflow owns this interface; Compose receives
  * only its [ReaderNavigator] facet.
@@ -301,7 +304,15 @@ interface ReaderSession : ReaderNavigator {
      */
     fun onForegroundResumed()
 
-    // Chapter navigation, driven by the custom chrome. Page turns are the engine's own tap zones.
+    /**
+     * Turns the page as the reader chose to have it turned (curl, slide, none); on a scrolling page
+     * moves by just under a screen, and on into the next chapter at the end of this one. For
+     * hardware keys: the engine's own tap zones and swipes turn pages themselves. False when the
+     * page can't take it (not shown yet, or text is selected), so the key keeps its usual meaning.
+     */
+    fun turnPage(turn: PageTurn): Boolean = false
+
+    // Chapter navigation, driven by the custom chrome.
     fun nextChapter()
     fun previousChapter()
 

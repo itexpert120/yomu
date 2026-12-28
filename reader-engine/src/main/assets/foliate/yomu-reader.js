@@ -1696,6 +1696,42 @@ const continueInto = async (index, dir) => {
     }
 }
 
+/**
+ * A page turn by a hardware key: [where] is `next` / `prev` (reading order) or `left` / `right`,
+ * which a right-to-left book swaps. Turns as a tap would; a scrolling page moves by just under a
+ * screen, then on into the adjacent chapter as a pull past its end does.
+ */
+globalThis.yomuTurn = where => {
+    const r = view.renderer
+    if (!r || continuing || hasSelection()) return
+    const rtl = view.book?.dir === 'rtl'
+    const dir = where === 'next' || where === (rtl ? 'left' : 'right') ? 1 : -1
+    if (isScrolled()) {
+        if (atEdge(dir)) {
+            const index = adjacentIndex(dir)
+            if (index != null) continueInto(index, dir)
+            return
+        }
+        // The last lines stay in view, clear of the bars and cutout, to read on from.
+        const visible = r.size - safeArea.top - safeArea.bottom
+        const step = Math.max(r.size / 2, visible - Math.max(48, visible * 0.08))
+        if (dir > 0) r.next(Math.min(step, r.viewSize - r.end))
+        else r.prev(Math.min(step, r.start))
+        return
+    }
+    if (curlActive()) report('tap', { dir, key: true })
+    else if (dir > 0) view.next()
+    else view.prev()
+}
+// The app turns pages by key (yomuTurn). A key it leaves to the page mustn't scroll a paged
+// chapter's columns natively.
+const PAGE_KEYS = new Set([' ', 'PageUp', 'PageDown', 'ArrowLeft', 'ArrowRight'])
+const keepPagesStill = e => {
+    if (PAGE_KEYS.has(e.key) && horizontalPages() && !hasSelection() && !e.target.closest?.('input, textarea, select, audio, video')) e.preventDefault()
+}
+document.addEventListener('keydown', keepPagesStill)
+view.addEventListener('load', ({ detail: { doc } }) => doc.addEventListener('keydown', keepPagesStill))
+
 const listenForPulls = target => {
     target.addEventListener('touchstart', onPullStart, { passive: true })
     // Not passive: while the chapter is dragged, the page mustn't scroll as well.

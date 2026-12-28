@@ -2,11 +2,13 @@ package com.itexpert120.yomu
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.animation.PathInterpolator
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -26,11 +28,21 @@ import com.itexpert120.yomu.app.updateYomuSystemBarIcons
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.model.ThemePreference
 import com.itexpert120.yomu.core.reader.ReaderEngine
+import com.itexpert120.yomu.feature.reader.PageKeyHost
 import dagger.hilt.android.AndroidEntryPoint
 
 // FragmentActivity (not ComponentActivity) so the reading page, a fragment, can be hosted.
 @AndroidEntryPoint
-class MainActivity : FragmentActivity() {
+class MainActivity :
+    FragmentActivity(),
+    PageKeyHost {
+
+    override var onPageKey: ((KeyEvent) -> Boolean)? = null
+
+    // Before the views: the page (a WebView) would scroll on some of these keys itself, and the
+    // window would change the volume. Sheets and dialogs are windows of their own, so never get here.
+    @SuppressLint("RestrictedApi") // Activity's own public method; only androidx's override is marked.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = onPageKey?.invoke(event) == true || super.dispatchKeyEvent(event)
 
     // Activity-scoped so the same instance drives both the import (triggered here) and the
     // navigation to the imported book (collected inside the Compose nav host).

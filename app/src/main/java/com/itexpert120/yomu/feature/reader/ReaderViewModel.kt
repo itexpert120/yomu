@@ -7,6 +7,7 @@ import com.itexpert120.yomu.core.model.BookId
 import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.core.model.CustomReaderTheme
 import com.itexpert120.yomu.core.model.ReaderThemeMode
+import com.itexpert120.yomu.core.reader.PageTurn
 import com.itexpert120.yomu.data.books.ChapterReadState
 import com.itexpert120.yomu.data.books.ChapterReading
 import com.itexpert120.yomu.data.fonts.FontRepository
@@ -34,7 +35,13 @@ data class ReaderUiState(
     /** Export / import of the book's highlights and notes (Browse → Highlights). */
     val annotationTransfer: AnnotationTransferState = AnnotationTransferState(),
     val recentSearches: List<String> = emptyList(),
-)
+) {
+    /** Whether hardware keys reach the page: nothing is open over it. */
+    val pageTakesKeys: Boolean
+        get() = with(experience) { !loading && !failed && lookup == null && footnoteHtml == null && editingHighlight == null && viewedImage == null } &&
+            with(chrome) { !menuOpen && !displaySheetVisible && !customThemeSheetVisible && browseTab == null && !searchSheetVisible } &&
+            with(annotationTransfer) { !choosingFormat && importing == null }
+}
 
 @HiltViewModel
 class ReaderViewModel @Inject constructor(
@@ -111,6 +118,18 @@ class ReaderViewModel @Inject constructor(
             is ReaderAction.Annotations -> annotations.onAction(action.action)
             else -> action.toExperienceAction()?.let(readingExperience::dispatch)
         }
+    }
+
+    /**
+     * A page turn by a hardware key. Answers at once, as the key goes elsewhere when it isn't taken.
+     * With the controls over the page it only puts them away, as a tap or a swipe does.
+     */
+    fun turnPage(turn: PageTurn): Boolean {
+        val now = _state.value
+        if (!now.pageTakesKeys) return false
+        if (!now.chrome.controlsVisible) return readingExperience.turnPage(turn)
+        onAction(ReaderAction.HideControls)
+        return true
     }
 
     /** The reader is in the foreground: reading time may accrue (once the page is ready). */

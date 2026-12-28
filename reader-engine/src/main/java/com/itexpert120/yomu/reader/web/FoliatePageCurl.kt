@@ -144,8 +144,8 @@ internal class FoliatePageCurl(
         jumpWaiters.remove(id)?.invoke(moved)
     }
 
-    /** A tap in an outer third: [dir] 1 turns forward, -1 back (reading order). */
-    fun tap(dir: Int) {
+    /** A tap in an outer third, or a key: [dir] 1 turns forward, -1 back (reading order). */
+    fun tap(dir: Int, byKey: Boolean = false) {
         if (!active) return
         if (controlsShown) return onTurnStart()
         val running = turn
@@ -156,7 +156,7 @@ internal class FoliatePageCurl(
         }
         withSnapshot(freshFor = TAP_SNAPSHOT_MAX_AGE_MS) { shot ->
             if (shot == null || turn != null || !active) return@withSnapshot
-            Turn(dir, shot, byTap = true, startX = 0f, startY = downY + offY).also { turn = it }.start()
+            Turn(dir, shot, byTap = true, startX = 0f, startY = if (byKey) area.height * KEY_TURN_HEIGHT else downY + offY).also { turn = it }.start()
         }
     }
 
@@ -890,6 +890,9 @@ internal class FoliatePageCurl(
 
         /** A `settled` this soon after `jumped` is the jump's own page, already snapshotted. */
         const val SETTLE_AFTER_JUMP_MS = 400L
+
+        /** Where on the leaf's edge a turn by key takes hold, as a share of the height. */
+        const val KEY_TURN_HEIGHT = 0.8f
         const val TAP_SNAPSHOT_MAX_AGE_MS = 1_500L
 
         /** How long the page it went to may still look like the page a turn left before it's taken as is. */

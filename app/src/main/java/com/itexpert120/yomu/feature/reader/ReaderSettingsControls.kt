@@ -966,6 +966,7 @@ private fun ReaderPagesGroup(
     val dark = if (settings.isLightBackground) "Dark only" else null
     ReaderGroup("Pages and screen") {
         row { ReaderSwitchRow("Tap the edges to turn", settings.tapNavigation, paged) { onUpdateSettings(settings.copy(tapNavigation = it)) } }
+        row { ReaderSwitchRow("Volume keys turn pages", settings.volumeKeysTurnPages) { onUpdateSettings(settings.copy(volumeKeysTurnPages = it)) } }
         row { ReaderSwitchRow("Two pages in landscape", settings.twoPageSpread, paged) { onUpdateSettings(settings.copy(twoPageSpread = it)) } }
         row { ReaderSwitchRow("Immersive pages", settings.immersivePages, paged) { onUpdateSettings(settings.copy(immersivePages = it)) } }
         if (paged != null) row { ReaderSwitchRow("Scrollbar", settings.showScrollbar) { onUpdateSettings(settings.copy(showScrollbar = it)) } }

@@ -22,6 +22,7 @@ import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.model.ReaderPageTurn
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderTextAlign
+import com.itexpert120.yomu.core.reader.PageTurn
 import com.itexpert120.yomu.core.reader.ReaderEngine
 import com.itexpert120.yomu.core.reader.ReaderHighlight
 import com.itexpert120.yomu.core.reader.ReaderImage
@@ -595,6 +596,18 @@ private class FoliateReaderSession(
             continuing = target.optInt("index", -1) to index
         }
         target = JSONObject().put("index", index).put("fraction", if (forward) 0 else 1)
+    }
+
+    override fun turnPage(turn: PageTurn): Boolean {
+        if (_renderState.value !is ReaderRenderState.Ready) return false
+        return reader?.turnPage(
+            when (turn) {
+                PageTurn.Next -> "next"
+                PageTurn.Previous -> "prev"
+                PageTurn.Left -> "left"
+                PageTurn.Right -> "right"
+            },
+        ) ?: false
     }
 
     override fun nextChapter() = goToSection(+1)

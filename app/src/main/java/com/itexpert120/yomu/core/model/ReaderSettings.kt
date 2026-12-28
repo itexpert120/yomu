@@ -110,6 +110,8 @@ data class ReaderSettings(
     val dimLevel: Float = 0f,
     // Tapping the left/right edge turns the page in paged mode (centre/scroll toggles controls).
     val tapNavigation: Boolean = true,
+    // Volume down / up turn the page, unless audio is playing. Off, they only change the volume.
+    val volumeKeysTurnPages: Boolean = false,
     // Chrome appearance. The top bar is always present (sleek + compact); the footer is optional.
     val showFooter: Boolean = true,
     // Footer contents (battery on the left, reading progress on the right, clock between).

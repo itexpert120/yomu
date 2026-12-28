@@ -15,6 +15,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.itexpert120.yomu.core.reader.ReaderNavigator
 
 /**
@@ -25,6 +26,7 @@ import com.itexpert120.yomu.core.reader.ReaderNavigator
 fun ReaderNavigatorHost(
     navigator: ReaderNavigator,
     backgroundArgb: Long,
+    ready: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val activity = LocalContext.current.findFragmentActivity()
@@ -39,6 +41,13 @@ fun ReaderNavigatorHost(
     // starts leaving (the destination pauses when its exit transition begins), before removal.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
         container.value?.let { if (it.hasFocus()) it.clearFocus() }
+    }
+
+    // The page holds the focus while it is in front: without it Android spends the first arrow,
+    // Space or Page Down on finding something to focus. Taken after the first frame, and on return.
+    LifecycleResumeEffect(ready) {
+        if (ready) container.value?.requestFocus()
+        onPauseOrDispose { }
     }
 
     AndroidView(

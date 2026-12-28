@@ -26,8 +26,12 @@ foliate-js shows every book. Readium only parses the files: metadata, covers, co
 | Edge taps | The outer thirds turn the page, in the book's direction. Can be switched off. |
 | Two pages | On a wide landscape screen. Can be switched off. |
 | Scroll | One chapter at a time; pulling past the end carries on to the next |
+| Keys | Page Down / Page Up and Space / Shift+Space go forward and back; the left and right arrows follow the book's direction. Page-turner remotes send some of these. |
+| Volume keys | "Volume keys turn pages" (off by default, this device only): down goes forward, up back. While audio plays they change the volume. |
 
-With system animations off, pages change at once. Volume keys, page-turner remotes and keyboards do not turn pages.
+With system animations off, pages change at once.
+
+A key turns the page the way a tap would. In Scroll it moves by just under a screen and carries on to the next chapter at the end. A held key turns one page. Keys are left alone while a sheet, the menu, a selection, a picture or a text field is open; with only the two round buttons and the bar showing, the first key puts those away.
 
 ## Finding a place
 
@@ -54,7 +58,7 @@ One menu, shared by the reader and Settings → Reading defaults. In the reader,
 
 - **Font:** Literata, EB Garamond, Bitter, Atkinson Hyperlegible, Figtree, any installed Google Fonts, and "Get more fonts".
 - **Text:** spacing (Tight, Normal, Open, or Custom with sliders for line spacing, margins and paragraph spacing), alignment (Auto, Left, Justify), new theme.
-- **Pages and screen:** tap the edges to turn, two pages in landscape, immersive pages, scrollbar (scroll only), adapt pictures to dark pages, keep the screen on, extra dim, and reset this book to the defaults.
+- **Pages and screen:** tap the edges to turn, volume keys turn pages, two pages in landscape, immersive pages, scrollbar (scroll only), adapt pictures to dark pages, keep the screen on, extra dim, and reset this book to the defaults.
 
 **Themes:** White, Mist, Sand, Dusk, Night, Black, and any the reader saves.
 

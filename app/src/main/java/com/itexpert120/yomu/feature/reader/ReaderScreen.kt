@@ -353,6 +353,7 @@ fun ReaderScreen(
                 ReaderNavigatorHost(
                     navigator = navigator,
                     backgroundArgb = reading.settings.backgroundArgb,
+                    ready = reading.renderState is ReaderRenderState.Ready,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(top = topInset, bottom = bottomInset + belowHinge)

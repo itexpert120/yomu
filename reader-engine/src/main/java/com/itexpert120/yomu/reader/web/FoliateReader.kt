@@ -100,6 +100,8 @@ class FoliateReader(
         isVerticalScrollBarEnabled = false
         isHorizontalScrollBarEnabled = false
         overScrollMode = WebView.OVER_SCROLL_NEVER
+        // It holds the focus for hardware keys; the system's highlight would tint the page.
+        defaultFocusHighlightEnabled = false
         webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse = assetLoader.shouldInterceptRequest(request.url) ?: notFound()
 
@@ -126,6 +128,7 @@ class FoliateReader(
 
     /** The app's controls are over the page: a curl would carry them along, so it asks them away first. */
     var controlsShown: Boolean = false
+        @SuppressLint("NewApi") // The curl is only made where its APIs exist.
         set(value) {
             field = value
             curl?.controlsShown = value
@@ -269,10 +272,18 @@ class FoliateReader(
         return WebViewCompat.getWebViewRenderProcess(webView)?.terminate() ?: false
     }
 
-    fun next() = call("document.querySelector('foliate-view')?.next()")
+    /**
+     * Turns the page for a hardware key: [where] is `next`, `prev`, `left` or `right` (yomuTurn in
+     * yomu-reader.js). False while text is selected or a field in the book is being typed in: the
+     * key is theirs.
+     */
+    fun turnPage(where: String): Boolean {
+        if (selectionMenu.showing || webView.onCheckIsTextEditor()) return false
+        call("globalThis.yomuTurn?.('$where')")
+        return true
+    }
 
-    fun prev() = call("document.querySelector('foliate-view')?.prev()")
-
+    @SuppressLint("NewApi") // The curl is only made where its APIs exist.
     override fun close() {
         curl?.release()
         webView.viewTreeObserver.removeOnGlobalLayoutListener(safeAreaListener)
@@ -282,6 +293,7 @@ class FoliateReader(
         zip = null
     }
 
+    @SuppressLint("NewApi") // The curl is only made where its APIs exist.
     private fun onPageEvent(name: String, json: String) {
         when (name) {
             "shell-ready" -> {
@@ -296,7 +308,7 @@ class FoliateReader(
 
             "jumped" -> JSONObject(json).let { curl?.onJumped(it.getInt("id"), it.optBoolean("moved")) }
 
-            "tap" -> curl?.tap(JSONObject(json).optInt("dir"))
+            "tap" -> JSONObject(json).let { curl?.tap(it.optInt("dir"), byKey = it.optBoolean("key")) }
         }
         onEvent(name, json)
     }
