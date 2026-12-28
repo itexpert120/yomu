@@ -21,7 +21,10 @@ import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.reader.HighlightStyle
 import com.itexpert120.yomu.core.reader.ReaderHighlight
 import com.itexpert120.yomu.data.annotations.AnnotationImportPreview
+import com.itexpert120.yomu.data.dictionary.DictionaryEdition
 import com.itexpert120.yomu.data.dictionary.DictionaryResult
+import com.itexpert120.yomu.data.dictionary.OfflineDictionary
+import com.itexpert120.yomu.data.dictionary.OfflineDictionaryState
 import com.itexpert120.yomu.data.encyclopedia.WikipediaResult
 import com.itexpert120.yomu.data.encyclopedia.WikipediaSummary
 import com.itexpert120.yomu.feature.annotations.AnnotationExportSheetContent
@@ -137,6 +140,34 @@ private fun LookupOtherLanguagePreview() = YomuDesignTheme(themeMode = YomuTheme
 @Composable
 private fun LookupOtherLanguageDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
     LookupSample(WordLookupUiState("crapaud", loading = false, result = DictionaryResult.NotFound, language = "fr", canTranslate = true))
+}
+
+@Composable
+private fun LookupOfferSample(state: OfflineDictionaryState) = SheetSample {
+    WordLookupSheetContent(
+        WordLookupUiState("selvedge", loading = false, result = SampleLookup),
+        {},
+        WordLookupActions(),
+        offer = OfflineDictionary(DictionaryEdition("en", 41_300_000, ""), state),
+    )
+}
+
+@Preview(widthDp = 360, heightDp = 780)
+@Composable
+private fun LookupOfferPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {
+    LookupOfferSample(OfflineDictionaryState.Available)
+}
+
+@Preview(widthDp = 360, heightDp = 780, fontScale = 1.3f)
+@Composable
+private fun LookupOfferStoppedLargeTextPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
+    LookupOfferSample(OfflineDictionaryState.Failed(OfflineDictionaryState.Reason.Connection))
+}
+
+@Preview(widthDp = 360, heightDp = 780)
+@Composable
+private fun LookupOfferDownloadingPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {
+    LookupOfferSample(OfflineDictionaryState.Downloading(12_400_000))
 }
 
 @Composable

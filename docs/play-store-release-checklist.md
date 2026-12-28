@@ -38,7 +38,7 @@ Expected result: every command ends with `BUILD SUCCESSFUL`.
 - [ ] Two devices sync against the production server: join by words and by QR code, and "Continue from" works both ways.
 - [ ] Rotate the device and test tablet/wide layouts.
 - [ ] Kill the app from recents, relaunch, and verify no data loss.
-- [ ] Disable network and confirm dictionary/online features fail gracefully.
+- [ ] Disable network and confirm dictionary/online features fail gracefully, and that a downloaded dictionary still answers.
 
 ## Play Console content
 
@@ -55,7 +55,7 @@ Expected result: every command ends with `BUILD SUCCESSFUL`.
 ## Privacy and policy
 
 - [ ] Publish `PRIVACY.md` at an active, public, non-geofenced HTML URL (not a PDF), enter that URL in Play Console, and confirm it matches the in-app policy.
-- [ ] Data Safety form covers every network use: dictionary look-ups (word and language), Wikipedia (word or phrase), Google Fonts (font names, including previews in the font library), the natural voices' download (Hugging Face), optional sync (encrypted reading data on Convex), web search and Wikipedia pages handed to the browser, and the device's text-to-speech provider.
+- [ ] Data Safety form covers every network use: dictionary look-ups (word and language) and dictionary downloads (language, from GitHub), Wikipedia (word or phrase), Google Fonts (font names, including previews in the font library), the natural voices' download (Hugging Face), optional sync (encrypted reading data on Convex), web search and Wikipedia pages handed to the browser, and the device's text-to-speech provider.
 - [ ] EPUB files and covers never leave the device. Everything else leaves only through sync, sharing or export.
 - [ ] Explain each permission: `INTERNET` and `ACCESS_NETWORK_STATE` (the features above), `CAMERA` (scanning a sync code), and foreground media playback (reading a book aloud with the screen off).
 - [ ] Confirm no test analytics, debug endpoints (release builds must use the production Convex URL), or sample credentials are shipped.

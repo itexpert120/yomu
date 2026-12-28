@@ -24,7 +24,7 @@ import com.itexpert120.yomu.feature.annotations.rememberAnnotationImportPicker
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @Composable
-fun ReaderRoute(onBack: () -> Unit, onOpenFontLibrary: () -> Unit = {}) {
+fun ReaderRoute(onBack: () -> Unit, onOpenFontLibrary: () -> Unit = {}, onOpenDictionaries: () -> Unit = {}) {
     val viewModel: ReaderViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -42,13 +42,15 @@ fun ReaderRoute(onBack: () -> Unit, onOpenFontLibrary: () -> Unit = {}) {
     )
 
     val pickAnnotationFile = rememberAnnotationImportPicker { viewModel.onAction(ReaderAction.Annotations(it)) }
-    val onAction = remember(viewModel, onBack, onOpenFontLibrary, pickAnnotationFile) {
+    val onAction = remember(viewModel, onBack, onOpenFontLibrary, onOpenDictionaries, pickAnnotationFile) {
         { action: ReaderAction ->
             when {
                 action == ReaderAction.Back -> onBack()
 
                 // The Reading settings sheet stays open underneath, to pick the new font on return.
                 action == ReaderAction.OpenFontLibrary -> onOpenFontLibrary()
+
+                action == ReaderAction.OpenDictionaries -> onOpenDictionaries()
 
                 action is ReaderAction.Annotations && action.action == AnnotationTransferAction.PickFile -> pickAnnotationFile()
 

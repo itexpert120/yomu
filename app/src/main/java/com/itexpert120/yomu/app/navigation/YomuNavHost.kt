@@ -69,6 +69,7 @@ import com.itexpert120.yomu.core.reader.ReaderRenderState
 import com.itexpert120.yomu.feature.about.AboutRoute
 import com.itexpert120.yomu.feature.bookdetails.BookDetailsRoute
 import com.itexpert120.yomu.feature.bookdetails.bookPaneWidth
+import com.itexpert120.yomu.feature.dictionaries.DictionariesRoute
 import com.itexpert120.yomu.feature.library.HomeRoute
 import com.itexpert120.yomu.feature.library.LibraryEntryAction
 import com.itexpert120.yomu.feature.library.LibraryRoute
@@ -294,6 +295,11 @@ fun YomuNavHost(
                         FontLibraryRoute(onBack = { popWhenSettled(entry) })
                     }
                 }
+                composable<Dictionaries> { entry ->
+                    BackPreviewFrame(backMotion) {
+                        DictionariesRoute(onBack = { popWhenSettled(entry) })
+                    }
+                }
                 composable<About> { entry ->
                     BackPreviewFrame(backMotion) {
                         AboutRoute(onBack = { popWhenSettled(entry) })
@@ -305,6 +311,7 @@ fun YomuNavHost(
                             appViewModel = appViewModel,
                             onBack = { popWhenSettled(entry) },
                             onOpenFontLibrary = { navController.navigate(FontLibrary) },
+                            onOpenDictionaries = { navController.navigate(Dictionaries) },
                             onOpenAbout = { navController.navigate(About) },
                             onOpenReaderDefaults = { navController.navigate(ReaderDefaults) },
                             onOpenSync = { navController.navigate(Sync) },
@@ -340,6 +347,7 @@ fun YomuNavHost(
                             ReaderRoute(
                                 onBack = { popWhenSettled(entry) },
                                 onOpenFontLibrary = { navController.navigate(FontLibrary) },
+                                onOpenDictionaries = { navController.navigate(Dictionaries) },
                             )
                         }
                     }

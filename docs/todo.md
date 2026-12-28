@@ -20,8 +20,7 @@ What to do next, in order. Written on 28 December 2026 from the code and docs; n
    - An online service with the reader's own key: dropped for now.
    - [ ] Later: a second voice for dialogue, then a voice per character.
 2. [ ] Fonts from the reader's own files, and importing a folder.
-3. [ ] An offline dictionary. Look-ups need a connection today.
-4. [ ] Online book catalogues (OPDS). The biggest of the four.
+3. [ ] Online book catalogues (OPDS). The biggest of the three.
 
 ## 4. Later
 

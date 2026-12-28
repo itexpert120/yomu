@@ -13,7 +13,7 @@ Checked against the source on 28 December 2026.
 - **Reader engine:** foliate-js in a WebView, behind `core/reader`. Readium only parses EPUBs: metadata, covers, contents and chapter sizes.
 - **Storage:** Room v21 with additive migrations from v1, and Preferences DataStore.
 - **Look:** Stack, Open Reader's own design system: neutral greys and ink, colour only from covers and reading themes. Material 3 is used underneath for behaviour.
-- **Network:** the dictionary, Wikipedia, Google Fonts, and optional end-to-end-encrypted sync. Reading works offline.
+- **Network:** the dictionary (online, or downloaded once per language), Wikipedia, Google Fonts, and optional end-to-end-encrypted sync. Reading works offline.
 
 Not built: OPDS catalogues, and formats other than EPUB. See the [Roadmap](roadmap.md).
 

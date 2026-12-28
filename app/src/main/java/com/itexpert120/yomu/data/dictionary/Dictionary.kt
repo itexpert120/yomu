@@ -2,6 +2,9 @@ package com.itexpert120.yomu.data.dictionary
 
 import kotlinx.serialization.Serializable
 
+/** Marks a sense that only says which word this is a form of. */
+internal const val FORM_OF = "form of"
+
 /**
  * Dictionary response from freedictionaryapi.com (/api/v1/entries/{lang}/{word}). The top level is a
  * single object: the [word] and one [DictionaryEntry] per part of speech, plus [source] attribution.
@@ -54,6 +57,9 @@ data class DictionarySense(
     val translations: List<DictionaryTranslation> = emptyList(),
     // Nested finer-grained senses (recursive).
     val subsenses: List<DictionarySense> = emptyList(),
+    // The base word of an inflection. Only downloaded dictionaries name it; online it is read out of
+    // the definition.
+    val formOf: String? = null,
 )
 
 @Serializable

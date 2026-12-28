@@ -39,6 +39,9 @@ sealed interface ReaderAction {
 
     /** "Get fonts" in the font row: the font library, over the reader (handled by the route). */
     data object OpenFontLibrary : ReaderAction
+    data object OpenDictionaries : ReaderAction
+    data class DownloadDictionary(val language: String) : ReaderAction
+    data object DismissDictionaryOffer : ReaderAction
 
     /** Downloads the font made for the book's language, which is then its default. */
     data object GetScriptFont : ReaderAction
@@ -306,6 +309,9 @@ internal fun ReaderAction.toExperienceAction(): ReadingExperienceAction? = when 
     // Chrome-only, navigation-only, or handled by the view model itself.
     ReaderAction.Back,
     ReaderAction.OpenFontLibrary,
+    ReaderAction.OpenDictionaries,
+    is ReaderAction.DownloadDictionary,
+    ReaderAction.DismissDictionaryOffer,
     ReaderAction.GetScriptFont,
     ReaderAction.DismissScriptFont,
     ReaderAction.ToggleChrome,

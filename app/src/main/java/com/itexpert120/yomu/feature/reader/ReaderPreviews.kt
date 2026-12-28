@@ -348,7 +348,7 @@ private fun ReadingSettingsFullDarkPreview() = YomuDesignTheme(themeMode = YomuT
     ReadingSettingsSample(ReaderThemeMode.Dark)
 }
 
-private val SampleLookup = DictionaryResult.Found(
+internal val SampleLookup = DictionaryResult.Found(
     DictionaryResponse(
         word = "selvedge",
         entries = listOf(

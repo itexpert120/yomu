@@ -52,4 +52,7 @@ internal fun wordLookupActions(onAction: (ReaderAction) -> Unit) = WordLookupAct
     onRetryWikipedia = { onAction(ReaderAction.RetryWikipedia) },
     onTranslate = { onAction(ReaderAction.Translate(it)) },
     onSearchInBook = { onAction(ReaderAction.SearchInBook(it)) },
+    onOpenDictionaries = { onAction(ReaderAction.OpenDictionaries) },
+    onDownloadDictionary = { onAction(ReaderAction.DownloadDictionary(it)) },
+    onDismissDictionaryOffer = { onAction(ReaderAction.DismissDictionaryOffer) },
 )

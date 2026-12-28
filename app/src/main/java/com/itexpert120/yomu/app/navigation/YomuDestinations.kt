@@ -24,6 +24,10 @@ object ReaderDefaults
 @Serializable
 object FontLibrary
 
+/** The dictionaries kept on the device, opened from Settings and the reader's look-up sheet. */
+@Serializable
+object Dictionaries
+
 @Serializable
 object About
 

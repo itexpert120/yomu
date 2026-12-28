@@ -12,6 +12,9 @@ import com.itexpert120.yomu.core.reader.PageTurn
 import com.itexpert120.yomu.data.books.ChapterReadState
 import com.itexpert120.yomu.data.books.ChapterReading
 import com.itexpert120.yomu.data.books.CoverTones
+import com.itexpert120.yomu.data.dictionary.OfflineDictionaries
+import com.itexpert120.yomu.data.dictionary.OfflineDictionary
+import com.itexpert120.yomu.data.dictionary.OfflineDictionaryState
 import com.itexpert120.yomu.data.fonts.FontRepository
 import com.itexpert120.yomu.data.fonts.ScriptFontOffers
 import com.itexpert120.yomu.data.readaloud.ReadAloudBook
@@ -27,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -51,7 +55,15 @@ data class ReaderUiState(
     val readAloud: ReadAloudUi = ReadAloudUi(),
     /** The colour of the book's cover (ARGB), for the player. */
     val coverTone: Int? = null,
+    /** The dictionaries the look-up card may offer to keep; empty once the offer was turned away. */
+    val offeredDictionaries: List<OfflineDictionary> = emptyList(),
 ) {
+    /** The dictionary of the language looked up in, while it isn't on the device. */
+    val dictionaryOffer: OfflineDictionary?
+        get() = experience.lookup?.let { lookup ->
+            offeredDictionaries.find { it.edition.language == lookup.language && it.state != OfflineDictionaryState.Downloaded }
+        }
+
     /** Set when the book's language needs a font of its own. */
     val script: BookScript? get() = BookScript.of(experience.language, installedFonts, fontDownload)
 
@@ -79,6 +91,7 @@ class ReaderViewModel @Inject constructor(
     readAloudPlayer: ReadAloudPlayer,
     coverTones: CoverTones,
     naturalVoices: NaturalVoices,
+    private val offlineDictionaries: OfflineDictionaries,
 ) : ViewModel() {
     private val bookId = BookId(requireNotNull(savedStateHandle["bookId"]))
     private val readingExperience = experienceFactory.create(
@@ -128,6 +141,10 @@ class ReaderViewModel @Inject constructor(
             recentSearches.terms.collect { terms -> _state.update { it.copy(recentSearches = terms) } }
         }
         viewModelScope.launch {
+            combine(offlineDictionaries.dictionaries, offlineDictionaries.offering) { all, offering -> if (offering) all else emptyList() }
+                .collect { offered -> _state.update { it.copy(offeredDictionaries = offered) } }
+        }
+        viewModelScope.launch {
             annotations.state.collect { transfer -> _state.update { it.copy(annotationTransfer = transfer) } }
         }
         viewModelScope.launch {
@@ -167,6 +184,8 @@ class ReaderViewModel @Inject constructor(
             is ReaderAction.Annotations -> annotations.onAction(action.action)
             ReaderAction.GetScriptFont -> getScriptFont()
             ReaderAction.DismissScriptFont -> answerFontOffer()
+            is ReaderAction.DownloadDictionary -> offlineDictionaries.download(action.language)
+            ReaderAction.DismissDictionaryOffer -> offlineDictionaries.turnOfferAway()
             else -> action.toExperienceAction()?.let(readingExperience::dispatch)
         }
     }

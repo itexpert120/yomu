@@ -32,6 +32,8 @@ import com.itexpert120.yomu.data.books.ReadingProgressSnapshot
 import com.itexpert120.yomu.data.dictionary.DictionaryRepository
 import com.itexpert120.yomu.data.dictionary.DictionaryResult
 import com.itexpert120.yomu.data.dictionary.LookupTerm
+import com.itexpert120.yomu.data.dictionary.OfflineAvailability
+import com.itexpert120.yomu.data.dictionary.OfflineDictionaries
 import com.itexpert120.yomu.data.encyclopedia.WikipediaRepository
 import com.itexpert120.yomu.data.encyclopedia.WikipediaResult
 import com.itexpert120.yomu.data.highlights.HighlightRepository
@@ -84,6 +86,8 @@ data class WordLookupUiState(
     // Null until the Wikipedia tab is first opened: nothing is fetched before that.
     val wikipedia: WikipediaUiState? = null,
     val canTranslate: Boolean = false,
+    // Whether [language] has a dictionary to download, or downloaded.
+    val offline: OfflineAvailability = OfflineAvailability.None,
 )
 
 enum class LookupTab(val label: String) {
@@ -265,6 +269,7 @@ class ReadingExperienceFactory @Inject constructor(
     private val publications: PublicationIndex,
     private val settings: ReaderSettingsRepository,
     private val dictionary: DictionaryRepository,
+    private val offlineDictionaries: OfflineDictionaries,
     private val wikipedia: WikipediaRepository,
     private val highlights: HighlightRepository,
     private val bookmarks: BookmarkRepository,
@@ -307,6 +312,7 @@ class ReadingExperienceFactory @Inject constructor(
         syncOffer = sync.progressOffer(bookId),
         clearSyncOffer = { sync.clearOffer(bookId) },
         lookupWikipedia = wikipedia::summary,
+        offlineDictionary = offlineDictionaries::availability,
     )
 }
 
@@ -340,6 +346,7 @@ internal class ReadingExperience(
     private val readingSeconds: Flow<Long> = emptyFlow(),
     private val jumpBackTimeoutMillis: Long = JUMP_BACK_TIMEOUT_MS,
     private val lookupWikipedia: suspend (text: String, language: String?) -> WikipediaResult = { _, _ -> WikipediaResult.NotFound },
+    private val offlineDictionary: (language: String) -> OfflineAvailability = { OfflineAvailability.None },
 ) {
     private val lifetimeJob = SupervisorJob(ownerScope.coroutineContext[Job])
     private val scope = CoroutineScope(ownerScope.coroutineContext + lifetimeJob)
@@ -1075,6 +1082,7 @@ internal class ReadingExperience(
                     query = entry.query,
                     phrase = entry.phrase,
                     canTranslate = selectionOutlet.canTranslate,
+                    offline = offlineDictionary(entry.language),
                 ),
             )
         }

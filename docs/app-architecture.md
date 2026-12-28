@@ -107,7 +107,7 @@ These rules came from real failures. Keep them.
 
 ## Network and privacy
 
-Reading needs no connection. The app uses the network only for dictionary look-ups, Wikipedia, Google Fonts, and sync when it is turned on. Sync is end-to-end encrypted and runs only while the app is in front. There are no analytics; the diagnostics log leaves the device only if the reader shares it. `PRIVACY.md` must match any change here.
+Reading needs no connection. The app uses the network only for dictionary look-ups that a downloaded dictionary can't answer, downloading those dictionaries, Wikipedia, Google Fonts, and sync when it is turned on. Sync is end-to-end encrypted and runs only while the app is in front. There are no analytics; the diagnostics log leaves the device only if the reader shares it. `PRIVACY.md` must match any change here.
 
 ## Testing
 

@@ -54,7 +54,7 @@ import com.itexpert120.yomu.feature.sync.SyncUiState
 import com.itexpert120.yomu.feature.sync.shortStatus
 
 /** The pages behind the list: pushed on a phone, shown beside the list on a wide window. */
-internal enum class SettingsPlace { ReadingDefaults, Fonts, Sync, About }
+internal enum class SettingsPlace { ReadingDefaults, Fonts, Dictionaries, Sync, About }
 
 /** Everything the Settings list shows; the Route fills it from the app, reader and sync state. */
 internal data class SettingsUiState(
@@ -63,6 +63,8 @@ internal data class SettingsUiState(
     val headingFont: HeadingFont = HeadingFont.Lora,
     val readerSettings: ReaderSettings = ReaderSettings(),
     val installedFontCount: Int = 0,
+    // Which dictionaries work without a connection.
+    val dictionaries: String = "Online",
     val sync: SyncUiState = SyncUiState(),
 )
 
@@ -138,6 +140,7 @@ private fun SettingsCards(state: SettingsUiState, actions: SettingsActions, curr
     }
     SettingsCard {
         SettingsRow(title = "Fonts", value = "${state.installedFontCount}", selected = current == SettingsPlace.Fonts, onClick = { onOpen(SettingsPlace.Fonts) })
+        SettingsRow(title = "Dictionaries", value = state.dictionaries, selected = current == SettingsPlace.Dictionaries, onClick = { onOpen(SettingsPlace.Dictionaries) })
         SettingsRow(title = "Sync", value = shortStatus(state.sync), selected = current == SettingsPlace.Sync, onClick = { onOpen(SettingsPlace.Sync) })
     }
     SettingsCard {

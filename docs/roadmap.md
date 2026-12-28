@@ -312,7 +312,7 @@ Acceptance criteria:
 3. Read series and volume number at import, and sort by them. **Built.**
 4. Voices for dialogue in read aloud.
 5. Fonts from the reader's own files, and importing a folder.
-6. An offline dictionary, and a list of looked-up words.
+6. An offline dictionary (**built**: Wiktionary, a download per language), and a list of looked-up words.
 7. Search only up to the current page, and whole-word search.
 8. Even out books whose own text size is unusually large or small.
 9. Brightness by sliding along the page's edge, and a warmer screen at night.

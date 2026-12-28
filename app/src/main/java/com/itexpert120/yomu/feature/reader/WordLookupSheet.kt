@@ -89,7 +89,11 @@ import com.itexpert120.yomu.core.designsystem.yomuSheetHeight
 import com.itexpert120.yomu.core.web.openWebSearchSheet
 import com.itexpert120.yomu.data.dictionary.DictionaryResult
 import com.itexpert120.yomu.data.dictionary.DictionarySense
+import com.itexpert120.yomu.data.dictionary.OfflineAvailability
+import com.itexpert120.yomu.data.dictionary.OfflineDictionary
+import com.itexpert120.yomu.data.dictionary.OfflineDictionaryState
 import com.itexpert120.yomu.data.encyclopedia.WikipediaResult
+import com.itexpert120.yomu.feature.dictionaries.megabytes
 import java.util.Locale
 
 /** One rendered block in the definitions list. */
@@ -121,6 +125,9 @@ internal class WordLookupActions(
     val onRetryWikipedia: () -> Unit = {},
     val onTranslate: (String) -> Unit = {},
     val onSearchInBook: (String) -> Unit = {},
+    val onOpenDictionaries: () -> Unit = {},
+    val onDownloadDictionary: (language: String) -> Unit = {},
+    val onDismissDictionaryOffer: () -> Unit = {},
 )
 
 /**
@@ -132,10 +139,11 @@ internal fun WordLookupSheet(
     state: WordLookupUiState?,
     onDismiss: () -> Unit,
     actions: WordLookupActions,
+    offer: OfflineDictionary? = null,
 ) {
     YomuBottomSheet(visible = state != null, onDismiss = onDismiss, scrollable = false, horizontalContentPadding = 0.dp, dim = false) { dismiss ->
         if (state == null) return@YomuBottomSheet
-        WordLookupSheetContent(state, dismiss, actions)
+        WordLookupSheetContent(state, dismiss, actions, offer)
     }
 }
 
@@ -146,6 +154,8 @@ internal fun WordLookupSheetContent(
     state: WordLookupUiState,
     dismiss: () -> Unit,
     actions: WordLookupActions,
+    // The dictionary that could be kept on the device, under a definition that came from elsewhere.
+    offer: OfflineDictionary? = null,
 ) {
     run {
         val found = state.result as? DictionaryResult.Found
@@ -153,7 +163,9 @@ internal fun WordLookupSheetContent(
         // An inflection ("muttered") resolves to its base word ("mutter"), which is what's shown.
         val headword = when {
             state.phrase -> state.query
-            else -> found?.inflectionOf?.let { found.response.word.ifBlank { null } } ?: state.word
+
+            // A look-up has lost its capitals; the entry has them back ("haus" → "Haus").
+            else -> found?.response?.word?.takeIf { it.isNotBlank() && (found.inflectionOf != null || it.equals(state.word, ignoreCase = true)) } ?: state.word
         }
         val language = remember(state.language) { lookupLanguageName(state.language) }
 
@@ -256,7 +268,11 @@ internal fun WordLookupSheetContent(
                         items(targetBlocks) { block ->
                             when (block) {
                                 is LookupBlock.PartOfSpeech -> PartOfSpeechSection(block.group, actions.onLookUpWord)
-                                is LookupBlock.Footer -> LookupFooter(block.sourceUrl, block.license)
+
+                                is LookupBlock.Footer -> Column {
+                                    if (offer != null) DictionaryOffer(offer, actions)
+                                    LookupFooter(block.sourceUrl, block.license)
+                                }
                             }
                         }
                     }
@@ -265,7 +281,7 @@ internal fun WordLookupSheetContent(
                         padding = body,
                         icon = StackIcons.CloudOff,
                         title = "Couldn't reach the dictionary",
-                        text = "You seem to be offline. Definitions need a connection.",
+                        text = target.offlineExplanation(),
                         webQuery = "define ${target.word}",
                         primaryLabel = "Try again",
                         onPrimary = actions.onRetry,
@@ -295,6 +311,16 @@ internal fun WordLookupSheetContent(
     }
 }
 
+/** Why there is no definition without a connection. */
+private fun WordLookupUiState.offlineExplanation(): String {
+    // The download isn't mentioned: it can't be had without a connection either.
+    return if (offline == OfflineAvailability.Downloaded) {
+        "“$word” isn’t in the downloaded dictionary, and you seem to be offline."
+    } else {
+        "You seem to be offline. Definitions need a connection."
+    }
+}
+
 /** Where else the selection can go: the rest of this book, the device's translator, the web. */
 @Composable
 private fun LookupMenu(state: WordLookupUiState, headword: String, actions: WordLookupActions) {
@@ -309,6 +335,9 @@ private fun LookupMenu(state: WordLookupUiState, headword: String, actions: Word
         YomuMenu(expanded = open, onDismiss = { open = false }) {
             YomuMenuItem("Search in book", onClick = { act { actions.onSearchInBook(state.query) } })
             if (state.canTranslate) YomuMenuItem("Translate", onClick = { act { actions.onTranslate(state.query) } })
+            if (!state.phrase && state.offline == OfflineAvailability.Offered) {
+                YomuMenuItem("Offline dictionaries", onClick = { act { actions.onOpenDictionaries() } })
+            }
             if (activity != null) {
                 YomuMenuItem("Search the web", onClick = { act { activity.openWebSearchSheet(if (state.phrase) headword else "define $headword") } })
             }
@@ -735,6 +764,51 @@ private val STOPWORDS: Set<String> = setOf(
     "some", "any", "all", "each", "every", "both", "few", "many", "much", "such",
     "own", "same", "other", "another", "when", "where", "why", "how",
 )
+
+/** One quiet line: keeps this language's dictionary on the device, says how that goes, or is put away for good. */
+@Composable
+private fun DictionaryOffer(offer: OfflineDictionary, actions: WordLookupActions) {
+    val stack = YomuTheme.stack
+    val edition = offer.edition
+    val size = megabytes(edition.bytes)
+    val downloading = offer.state as? OfflineDictionaryState.Downloading
+    Row(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .then(
+                    if (downloading == null) {
+                        Modifier.yomuPressable(onClick = { actions.onDownloadDictionary(edition.language) }, shape = RoundedCornerShape(12.dp), pressedScale = 1f)
+                    } else {
+                        Modifier
+                    },
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.xs),
+        ) {
+            Icon(StackIcons.Download, contentDescription = null, tint = stack.muted, modifier = Modifier.size(20.dp))
+            Text(
+                text = when (val state = offer.state) {
+                    is OfflineDictionaryState.Downloading -> "Downloading ${edition.name} · ${megabytes(state.bytes)} of $size\u00A0MB"
+
+                    is OfflineDictionaryState.Failed -> when (state.reason) {
+                        OfflineDictionaryState.Reason.Connection -> "The ${edition.name} download stopped. Tap to go on."
+                        OfflineDictionaryState.Reason.Space -> "Not enough space to keep ${edition.name} · $size\u00A0MB"
+                    }
+
+                    else -> "Keep ${edition.name} on this device · $size\u00A0MB"
+                },
+                color = if (downloading == null) stack.ink else stack.muted,
+                style = StackType.Label,
+            )
+        }
+        // A download under way is stopped on the Dictionaries page.
+        if (downloading == null) {
+            LookupIconButton(StackIcons.Close, "Don’t offer dictionaries again", tint = stack.muted, onClick = actions.onDismissDictionaryOffer)
+        }
+    }
+}
 
 @Composable
 private fun LookupFooter(url: String?, license: String?) {

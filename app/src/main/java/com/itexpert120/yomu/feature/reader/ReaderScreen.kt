@@ -603,6 +603,7 @@ fun ReaderScreen(
                         state = reading.lookup,
                         onDismiss = { onAction(ReaderAction.CloseLookup) },
                         actions = remember(onAction) { wordLookupActions(onAction) },
+                        offer = state.dictionaryOffer,
                     )
 
                     FootnoteSheet(html = reading.footnoteHtml, onDismiss = { onAction(ReaderAction.CloseFootnote) })

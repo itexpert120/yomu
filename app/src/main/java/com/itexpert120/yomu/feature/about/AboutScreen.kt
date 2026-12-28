@@ -224,8 +224,8 @@ private val PrivacySections = listOf(
     ProseSection(
         "Offline by default",
         "Imported EPUB files, covers, book metadata, reading positions, chapter " +
-            "progress, bookmarks, highlights, notes, reading statistics, installed fonts, and " +
-            "settings are stored in Open Reader’s private app storage. Open Reader has no accounts, " +
+            "progress, bookmarks, highlights, notes, reading statistics, installed fonts, " +
+            "downloaded dictionaries, and settings are stored in Open Reader’s private app storage. Open Reader has no accounts, " +
             "advertising, analytics, or tracking SDKs. Unless you turn on sync or use one " +
             "of the network features below, nothing leaves your device.",
     ),
@@ -244,8 +244,10 @@ private val PrivacySections = listOf(
     ),
     ProseSection(
         "Other network features",
-        "When you choose Dictionary “Look up,” Open Reader sends only the selected word " +
-            "and language code over HTTPS to freedictionaryapi.com. When you open the " +
+        "When you choose Dictionary “Look up,” a word is looked up on this device if its " +
+            "language’s dictionary is downloaded and has it. Otherwise Open Reader sends only the " +
+            "selected word and language code over HTTPS to freedictionaryapi.com. When you " +
+            "download a dictionary, its file comes from GitHub. When you open the " +
             "Wikipedia tab, or look up a short phrase, it sends the selected words and a " +
             "language code to Wikipedia for the article’s summary and picture. While you " +
             "browse the font library, it sends the names of the fonts on screen to Google " +
@@ -303,7 +305,8 @@ private val AcknowledgementSections = listOf(
             "Cover loading by Coil. Built with Jetpack Compose. Sync runs on Convex. " +
             "The natural voices are Gradium’s Phonon 31M and its voice catalog (Apache 2.0), run " +
             "with its ptts library (MIT or Apache 2.0). Bundled reading fonts are used under the SIL Open Font License. Dictionary " +
-            "definitions from freedictionaryapi.com, sourced from Wiktionary (CC BY-SA).",
+            "definitions, online from freedictionaryapi.com and in the downloaded dictionaries, " +
+            "come from Wiktionary (CC BY-SA); the downloads are built from the extracts at kaikki.org.",
     ),
 )
 
