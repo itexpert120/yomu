@@ -25,23 +25,23 @@ internal class DictionaryFile private constructor(
     private val sizes: IntArray,
 ) : Closeable {
 
-    /** Everything under [word], whatever its capitals; null when it has no entry. */
-    fun find(word: String): DictionaryResponse? {
+    /** Every word with the letters of [word], one response for each way its capitals are written. */
+    fun find(word: String): List<DictionaryResponse> {
         val key = fold(word)
         val found = firstKeys.binarySearch(key)
         val block = if (found >= 0) found else -found - 2
-        if (block < 0) return null
+        if (block < 0) return emptyList()
         val text = String(read(offsets[block], packedSizes[block], sizes[block]), Charsets.UTF_8)
         val start = text.indexOf("\n$key\t")
-        if (start < 0) return null
+        if (start < 0) return emptyList()
         val json = text.substring(start + key.length + 2, text.indexOf('\n', start + 1).takeIf { it >= 0 } ?: text.length)
-        val entries = inOrder(Normalizer.normalize(word, Normalizer.Form.NFC), Format.decodeFromString<List<PackedEntry>>(json))
-        val headword = entries.first().word
-        return DictionaryResponse(
-            word = headword,
-            entries = entries.map { it.toEntry() },
-            source = DictionarySource(url = "https://en.wiktionary.org/wiki/${headword.replace(' ', '_')}", license = License),
-        )
+        return Format.decodeFromString<List<PackedEntry>>(json).groupBy { it.word }.map { (spelling, entries) ->
+            DictionaryResponse(
+                word = spelling,
+                entries = entries.map { it.toEntry() },
+                source = DictionarySource(url = "https://en.wiktionary.org/wiki/$spelling", license = License),
+            )
+        }
     }
 
     override fun close() = file.close()
@@ -110,18 +110,6 @@ internal class DictionaryFile private constructor(
 
         /** The key a word is filed under; the build script folds the same way. */
         internal fun fold(word: String): String = Normalizer.normalize(word, Normalizer.Form.NFC).replace('’', '\'').lowercase(Locale.ROOT)
-
-        /**
-         * The word as asked for comes first, then the same letters with other capitals: a look-up has
-         * lost them, so "march" is also March. A word that is only an inflection ("liebe") gives way to
-         * a real one ("Liebe"), but not to a name, and otherwise stands alone, to be followed to its base.
-         */
-        private fun inOrder(word: String, entries: List<PackedEntry>): List<PackedEntry> {
-            val (exact, others) = entries.partition { it.word == word }
-            if (exact.any { !it.isInflection }) return exact + others
-            val real = others.filter { !it.isInflection && it.partOfSpeech != "name" }
-            return if (exact.isEmpty() || real.isNotEmpty()) real + exact + (others - real.toSet()) else exact
-        }
     }
 }
 
@@ -135,8 +123,6 @@ private class PackedEntry(
     @SerialName("y") val synonyms: List<String> = emptyList(),
     @SerialName("a") val antonyms: List<String> = emptyList(),
 ) {
-    val isInflection: Boolean get() = senses.all { FORM_OF in it.tags }
-
     fun toEntry() = DictionaryEntry(
         partOfSpeech = partOfSpeech,
         pronunciations = sounds.map { DictionaryPronunciation(type = "ipa", text = it.ipa, tags = it.tags) },

@@ -6,10 +6,14 @@ package com.itexpert120.yomu.data.dictionary
  */
 sealed interface LookupTerm {
     /** One word in dictionary form: lower-case, straight apostrophes, no surrounding punctuation. */
-    data class Word(val word: String) : LookupTerm {
-        /** The word without a possessive "'s" ("dantès's" → "dantès"), which has no entry of its own. */
+    data class Word(
+        val word: String,
+        /** The same with the capitals it had, which tell "Paris" from "paris". */
+        val written: String = word,
+    ) : LookupTerm {
+        /** [written] without a possessive "'s" ("Dantès's" → "Dantès"), which has no entry of its own. */
         val withoutPossessive: String?
-            get() = word.removeSuffix("'s").takeIf { it.length < word.length && it.isNotEmpty() }
+            get() = written.dropLast(2).takeIf { word.endsWith("'s") && it.isNotEmpty() }
     }
 
     /** Several words, trimmed of surrounding punctuation; [firstWord] is the first of them as a word. */
@@ -36,14 +40,13 @@ sealed interface LookupTerm {
         }
 
         private fun word(token: String): Word? = token
-            .lowercase()
             // Books use typographic apostrophes ("couldn’t"); normalise them so they aren't dropped.
             .replace('’', '\'')
             .replace('‘', '\'')
             .filter { it.isLetter() || it == '-' || it == '\'' }
             .trim('-', '\'')
             .takeIf { it.isNotBlank() }
-            ?.let(::Word)
+            ?.let { Word(it.lowercase(), it) }
 
         private val WHITESPACE = Regex("\\s+")
     }

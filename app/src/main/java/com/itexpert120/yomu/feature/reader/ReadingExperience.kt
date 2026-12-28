@@ -1025,10 +1025,11 @@ internal class ReadingExperience(
             word = term.word,
             language = language,
             query = query?.trim { !it.isLetterOrDigit() }?.takeIf { it.isNotEmpty() } ?: term.word,
+            written = term.written,
         )
         if (resetHistory) lookupStack.clear()
         val top = lookupStack.lastOrNull()
-        if (!resetHistory && top?.word == entry.word && top.language == entry.language) return
+        if (!resetHistory && top?.written == entry.written && top.language == entry.language) return
         lookupStack.addLast(entry)
         showLookup(entry)
     }
@@ -1092,7 +1093,7 @@ internal class ReadingExperience(
         }
         if (cached != null) return
         scope.launch {
-            val result = runCatching { lookupWord(entry.word, entry.language) }.getOrDefault(DictionaryResult.Error)
+            val result = runCatching { lookupWord(entry.written, entry.language) }.getOrDefault(DictionaryResult.Error)
             lookupCache[entry.cacheKey] = result
             _state.update { currentState ->
                 val current = currentState.lookup ?: return@update currentState
@@ -1417,8 +1418,15 @@ internal class ReadingExperience(
     )
 
     /** One look-up in the sheet's history: a dictionary [word] in [language], or a short [phrase]. */
-    private data class LookupEntry(val word: String, val language: String, val query: String, val phrase: Boolean = false) {
-        val cacheKey: String get() = "$language:$word"
+    private data class LookupEntry(
+        val word: String,
+        val language: String,
+        val query: String,
+        val phrase: Boolean = false,
+        // [word] with its capitals.
+        val written: String = word,
+    ) {
+        val cacheKey: String get() = "$language:$written"
     }
 
     private companion object {

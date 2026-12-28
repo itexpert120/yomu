@@ -1,5 +1,8 @@
 package com.itexpert120.yomu.data.dictionary
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -9,14 +12,14 @@ import javax.inject.Singleton
  */
 @Singleton
 class DictionaryRepository internal constructor(
-    private val findOffline: suspend (word: String, language: String) -> DictionaryResponse?,
+    private val findOffline: suspend (word: String, language: String) -> List<DictionaryResponse>,
     private val findOnline: suspend (word: String, language: String) -> DictionaryResult,
 ) {
     @Inject
     constructor(offline: OfflineDictionaries) : this(offline::find, OnlineDictionary::find)
 
     /**
-     * Looks up [word] in [language] (ISO 639 code). When the word is only an inflection (e.g.
+     * Looks up [word], with the capitals it was written with, in [language] (ISO 639 code). When the word is only an inflection (e.g.
      * "muttered" → "simple past … of mutter"), the base word's entry is returned instead, with the
      * inflection kept as [DictionaryResult.Found.inflectionOf] context.
      */
@@ -34,13 +37,14 @@ class DictionaryRepository internal constructor(
 
     /** The first of [words] with an entry: all of them on the device before any is sent anywhere. */
     private suspend fun find(words: List<String>, language: String): DictionaryResult {
-        words.forEach { word -> findOffline(word, language)?.let { return DictionaryResult.Found(it) } }
-        var result: DictionaryResult = DictionaryResult.NotFound
+        words.forEach { word -> Spelling.choose(word, findOffline(word, language))?.let { return DictionaryResult.Found(it) } }
         for (word in words) {
-            result = findOnline(word, language)
-            if (result !is DictionaryResult.NotFound) break
+            // Online every spelling is an entry of its own, to be asked for by itself.
+            val results = coroutineScope { Spelling.of(word).map { async { findOnline(it, language) } }.awaitAll() }
+            Spelling.choose(word, results.filterIsInstance<DictionaryResult.Found>().map { it.response })?.let { return DictionaryResult.Found(it) }
+            if (DictionaryResult.Error in results) return DictionaryResult.Error
         }
-        return result
+        return DictionaryResult.NotFound
     }
 
     /**

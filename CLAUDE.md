@@ -105,7 +105,9 @@ com.itexpert120.yomu
 │   │                            #   shared from About → Diagnostics via FileProvider — no analytics SDK
 │   ├── encyclopedia/            # WikipediaRepository (REST page summary + thumbnail; parser unit-tested)
 │   ├── dictionary/              # DictionaryRepository: the downloaded dictionary first, then online; inflections
-│   │                            #   like "muttered" resolve to their base word. OnlineDictionary (Free Dictionary
+│   │                            #   like "muttered" resolve to their base word. Words are looked up as written: Spelling
+│   │                            #   decides between capitals ("Paris" / "paris", "Whales" starting a sentence), on
+│   │                            #   the device and online alike. OnlineDictionary (Free Dictionary
 │   │                            #   API). OfflineDictionaries: one file per language in noBackupFilesDir, resumable
 │   │                            #   download, SHA-256 checked, state as a StateFlow; DictionaryFile reads it in place
 │   │                            #   (sorted 64 KB zlib blocks); DictionaryEditions pins release, size and hash

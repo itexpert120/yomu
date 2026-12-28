@@ -276,7 +276,7 @@ class ReadingExperienceTest {
             assertEquals("hello", experience.state.value.lookup?.word)
             experience.dispatch(ReadingExperienceAction.Pronounce(" hello "))
 
-            assertEquals(listOf("hello", "world"), lookedUp)
+            assertEquals(listOf("Hello", "World"), lookedUp)
             assertEquals(listOf("hello"), readAloud.spoken)
         } finally {
             experience.close()
@@ -871,7 +871,7 @@ class ReadingExperienceTest {
 
             experience.dispatch(ReadingExperienceAction.LookUpInEnglish)
             awaitCondition { experience.state.value.lookup?.language == "en" && experience.state.value.lookup?.loading == false }
-            assertEquals(listOf("crapaud" to "fr", "crapaud" to "en"), lookedUp)
+            assertEquals(listOf("Crapaud" to "fr", "Crapaud" to "en"), lookedUp)
 
             // A short phrase has no dictionary entry: the sheet opens on Wikipedia.
             session.selectionEvents.emit(ReaderSelection(ReaderSelection.Action.LookUp, "Toad Hall.", "{at}"))

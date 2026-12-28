@@ -97,11 +97,11 @@ class OfflineDictionaries internal constructor(
     private val jobs = mutableMapOf<String, Job>()
     private val open = mutableMapOf<String, DictionaryFile>()
 
-    /** [word]'s entries in [language]'s downloaded dictionary; null without one, or without the word. */
-    suspend fun find(word: String, language: String): DictionaryResponse? = withContext(Dispatchers.IO) {
-        runCatching { dictionary(language)?.find(word) }
+    /** What [language]'s downloaded dictionary has for [word], by spelling; empty without one, or without the word. */
+    suspend fun find(word: String, language: String): List<DictionaryResponse> = withContext(Dispatchers.IO) {
+        runCatching { dictionary(language)?.find(word).orEmpty() }
             .onFailure { Log.w(TAG, "Couldn't read the $language dictionary", it) }
-            .getOrNull()
+            .getOrDefault(emptyList())
     }
 
     fun availability(language: String): OfflineAvailability = when (state(language)) {

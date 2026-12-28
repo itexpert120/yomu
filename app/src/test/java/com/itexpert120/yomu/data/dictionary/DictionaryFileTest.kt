@@ -3,8 +3,6 @@ package com.itexpert120.yomu.data.dictionary
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -18,8 +16,7 @@ class DictionaryFileTest {
 
     @Test
     fun aWordIsFoundWhateverItsCapitals() {
-        val house = checkNotNull(dictionary.find("haus"))
-        assertEquals("Haus", house.word)
+        val house = dictionary.find("haus").single { it.word == "Haus" }
         assertEquals("https://en.wiktionary.org/wiki/Haus", house.source?.url)
         val noun = house.entries.first { it.partOfSpeech == "noun" }
         assertTrue(noun.senses.first().definition, "house" in noun.senses.first().definition)
@@ -31,18 +28,19 @@ class DictionaryFileTest {
     fun everyBlockCanBeReached() {
         val words = checkNotNull(javaClass.getResourceAsStream("/dictionary/sample-words.txt")).bufferedReader().readLines()
         assertTrue(words.size > 500)
-        words.forEach { assertNotNull(it, dictionary.find(it)) }
+        words.forEach { assertTrue(it, dictionary.find(it).isNotEmpty()) }
     }
 
     @Test
     fun aWordItDoesNotHaveIsNotFound() {
-        listOf("", "a", "hausxyz", "zzzz", "ÿÿÿ", "haus\t", "\n").forEach { assertNull(it, dictionary.find(it)) }
+        listOf("", "a", "hausxyz", "zzzz", "ÿÿÿ", "haus\t", "\n").forEach { assertTrue(it, dictionary.find(it).isEmpty()) }
     }
 
     @Test
-    fun aRealWordGoesBeforeAnInflectionWithOtherCapitals() {
-        // "liebe" is only a form of "lieben" and "lieb"; "Liebe" is love.
-        assertEquals("Liebe", dictionary.find("liebe")?.word)
+    fun capitalsTellWordsApart() {
+        assertEquals("Liebe", Spelling.choose("Liebe", dictionary.find("Liebe"))?.word)
+        // "ich liebe" is a form of a verb, to be followed.
+        assertEquals("liebe", Spelling.choose("liebe", dictionary.find("liebe"))?.word)
     }
 
     @Test
@@ -59,7 +57,7 @@ class DictionaryFileTest {
         assertEquals("Haus", houses.response.word)
         assertEquals("häuser", houses.inflectionOf?.word)
         // A possessive is tried without its "'s" here too, before anything is sent.
-        assertEquals("Haus", (repository.lookup("haus's", "de") as DictionaryResult.Found).response.word)
+        assertEquals("Haus", (repository.lookup("Haus's", "de") as DictionaryResult.Found).response.word)
         assertEquals(emptyList<String>(), asked)
         assertEquals(DictionaryResult.NotFound, repository.lookup("hausxyz", "de"))
         assertEquals(listOf("hausxyz"), asked)

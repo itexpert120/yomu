@@ -10,7 +10,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,18 +41,18 @@ class OfflineDictionariesTest {
         val offline = offline { _, _ -> DictionaryTransfer(resumed = false, body = bytes.inputStream()) }
         assertEquals(OfflineAvailability.Offered, offline.availability("de"))
         assertEquals(OfflineAvailability.None, offline.availability("xx"))
-        assertNull(offline.find("haus", "de"))
+        assertTrue(offline.find("haus", "de").isEmpty())
 
         offline.download("de")
         offline.await { it == OfflineDictionaryState.Downloaded }
-        assertEquals("Haus", offline.find("haus", "de")?.word)
+        assertTrue(offline.find("haus", "de").any { it.word == "Haus" })
         assertEquals(listOf("de.ordict"), folder.list()?.toList())
 
         // Another start of the app finds it there.
         assertEquals(OfflineAvailability.Downloaded, offline { _, _ -> error("offline") }.availability("de"))
 
         offline.remove("de")
-        assertNull(offline.find("haus", "de"))
+        assertTrue(offline.find("haus", "de").isEmpty())
         assertEquals(OfflineAvailability.Offered, offline.availability("de"))
         assertTrue(folder.list().orEmpty().isEmpty())
     }
@@ -75,7 +74,7 @@ class OfflineDictionariesTest {
         offline.download("de")
         offline.await { it == OfflineDictionaryState.Downloaded }
         assertEquals(listOf(0L, half.toLong()), starts)
-        assertEquals("Haus", offline.find("haus", "de")?.word)
+        assertTrue(offline.find("haus", "de").any { it.word == "Haus" })
     }
 
     @Test
@@ -85,7 +84,7 @@ class OfflineDictionariesTest {
         val offline = offline { _, _ -> DictionaryTransfer(resumed = false, body = bytes.inputStream()) }
         offline.download("de")
         offline.await { it == OfflineDictionaryState.Downloaded }
-        assertEquals("Haus", offline.find("haus", "de")?.word)
+        assertTrue(offline.find("haus", "de").any { it.word == "Haus" })
     }
 
     @Test
@@ -94,7 +93,7 @@ class OfflineDictionariesTest {
         val offline = offline { _, _ -> DictionaryTransfer(resumed = false, body = damaged.inputStream()) }
         offline.download("de")
         offline.await { it is OfflineDictionaryState.Failed }
-        assertNull(offline.find("haus", "de"))
+        assertTrue(offline.find("haus", "de").isEmpty())
         assertTrue(folder.list().orEmpty().isEmpty())
     }
 
@@ -133,7 +132,7 @@ class OfflineDictionariesTest {
         folder.mkdirs()
         File(folder, "de.ordict").writeText("not a dictionary, but long enough to hold a header")
         val offline = offline { _, _ -> error("offline") }
-        assertNull(offline.find("haus", "de"))
+        assertTrue(offline.find("haus", "de").isEmpty())
         assertEquals(OfflineAvailability.Offered, offline.availability("de"))
     }
 
