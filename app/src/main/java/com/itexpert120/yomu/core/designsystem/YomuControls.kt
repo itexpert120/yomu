@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -341,86 +342,93 @@ fun <T> YomuConnectedChoiceGroup(
     val chip = stack.lifted
     val shadow = Color.Black.copy(alpha = if (stack.isDark) 0.16f else 0.08f)
     val count = options.size
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.4f)
-            .clip(CircleShape)
-            .background(stack.raised)
-            .drawBehind {
-                val pad = SegmentTrackPadding.toPx()
-                val w = (size.width - pad * 2) / count
-                val h = size.height - pad * 2
-                val x = pad + w * position.value
-                val r = CornerRadius(h / 2)
-                drawRoundRect(shadow, topLeft = Offset(x, pad + 1.dp.toPx()), size = Size(w, h), cornerRadius = r)
-                drawRoundRect(chip, topLeft = Offset(x, pad), size = Size(w, h), cornerRadius = r)
-            }
-            .padding(SegmentTrackPadding)
-            .selectableGroup(),
-    ) {
-        options.forEachIndexed { index, option ->
-            val checked = index == shown
-            val ink = stack.ink
-            val muted = stack.muted
-            // 1 when this option is under the chip, falling off as the chip glides away.
-            val color = ColorProducer {
-                val near = (1f - kotlin.math.abs(position.value - index)).coerceIn(0f, 1f)
-                lerp(muted, ink, near)
-            }
-            val painter = icon?.let { rememberVectorPainter(it(option)) }
-            val iconSlot: @Composable () -> Unit = {
-                if (painter != null) {
-                    Spacer(
-                        Modifier.size(if (iconOnTop) 20.dp else 18.dp).drawBehind {
-                            with(painter) { draw(size, colorFilter = ColorFilter.tint(color())) }
-                        },
+    BoxWithConstraints(modifier) {
+        val labelStyle = rememberCellStyle(
+            labels = options.map(label),
+            style = when {
+                iconOnTop -> MaterialTheme.typography.labelMedium
+                height >= SegmentDefaultHeight -> StackType.Label.copy(fontSize = 14.sp)
+                else -> StackType.Label
+            },
+            cell = (maxWidth - SegmentTrackPadding * 2) / count - SegmentLabelInset * 2 - if (icon != null && !iconOnTop) 24.dp else 0.dp,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(if (enabled) 1f else 0.4f)
+                .clip(CircleShape)
+                .background(stack.raised)
+                .drawBehind {
+                    val pad = SegmentTrackPadding.toPx()
+                    val w = (size.width - pad * 2) / count
+                    val h = size.height - pad * 2
+                    val x = pad + w * position.value
+                    val r = CornerRadius(h / 2)
+                    drawRoundRect(shadow, topLeft = Offset(x, pad + 1.dp.toPx()), size = Size(w, h), cornerRadius = r)
+                    drawRoundRect(chip, topLeft = Offset(x, pad), size = Size(w, h), cornerRadius = r)
+                }
+                .padding(SegmentTrackPadding)
+                .selectableGroup(),
+        ) {
+            options.forEachIndexed { index, option ->
+                val checked = index == shown
+                val ink = stack.ink
+                val muted = stack.muted
+                // 1 when this option is under the chip, falling off as the chip glides away.
+                val color = ColorProducer {
+                    val near = (1f - kotlin.math.abs(position.value - index)).coerceIn(0f, 1f)
+                    lerp(muted, ink, near)
+                }
+                val painter = icon?.let { rememberVectorPainter(it(option)) }
+                val iconSlot: @Composable () -> Unit = {
+                    if (painter != null) {
+                        Spacer(
+                            Modifier.size(if (iconOnTop) 20.dp else 18.dp).drawBehind {
+                                with(painter) { draw(size, colorFilter = ColorFilter.tint(color())) }
+                            },
+                        )
+                    }
+                }
+                val text: @Composable () -> Unit = {
+                    BasicText(
+                        text = label(option),
+                        style = labelStyle.copy(textAlign = TextAlign.Center),
+                        color = color,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-            val text: @Composable () -> Unit = {
-                BasicText(
-                    text = label(option),
-                    style = when {
-                        iconOnTop -> MaterialTheme.typography.labelMedium
-                        height >= SegmentDefaultHeight -> StackType.Label.copy(fontSize = 14.sp)
-                        else -> StackType.Label
-                    }.copy(textAlign = TextAlign.Center),
-                    color = color,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = (height - SegmentTrackPadding * 2).coerceAtLeast(32.dp))
-                    .clip(CircleShape)
-                    .yomuPressable(
-                        onClick = { choose(index) },
-                        enabled = enabled,
-                        // The chip answers the tap itself; a tint under it would read as a second chip.
-                        pressColor = Color.Transparent,
-                        role = Role.RadioButton,
-                        shape = CircleShape,
-                    )
-                    .semantics { this.selected = checked }
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (iconOnTop && painter != null) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    ) {
-                        iconSlot()
-                        Spacer(Modifier.height(4.dp))
-                        text()
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        iconSlot()
-                        text()
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = (height - SegmentTrackPadding * 2).coerceAtLeast(32.dp))
+                        .clip(CircleShape)
+                        .yomuPressable(
+                            onClick = { choose(index) },
+                            enabled = enabled,
+                            // The chip answers the tap itself; a tint under it would read as a second chip.
+                            pressColor = Color.Transparent,
+                            role = Role.RadioButton,
+                            shape = CircleShape,
+                        )
+                        .semantics { this.selected = checked }
+                        .padding(horizontal = SegmentLabelInset),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (iconOnTop && painter != null) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        ) {
+                            iconSlot()
+                            Spacer(Modifier.height(4.dp))
+                            text()
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            iconSlot()
+                            text()
+                        }
                     }
                 }
             }
@@ -429,6 +437,7 @@ fun <T> YomuConnectedChoiceGroup(
 }
 
 private val SegmentTrackPadding = 3.dp
+private val SegmentLabelInset = 5.dp
 private val SegmentDefaultHeight = 44.dp
 
 /** The longest a tapped choice waits for the chip before reaching the owner. */

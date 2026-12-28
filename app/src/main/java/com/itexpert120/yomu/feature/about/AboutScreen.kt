@@ -299,7 +299,7 @@ private val AcknowledgementSections = listOf(
     ),
 )
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun AboutPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Light) {
@@ -307,7 +307,7 @@ private fun AboutPreview() {
     }
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun AboutDarkPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
@@ -315,13 +315,13 @@ private fun AboutDarkPreview() {
     }
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun PrivacyPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Light) { PrivacyPage(onBack = {}) }
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun PrivacyDarkPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Oled) { PrivacyPage(onBack = {}) }

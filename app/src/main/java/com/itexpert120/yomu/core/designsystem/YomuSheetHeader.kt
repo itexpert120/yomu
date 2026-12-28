@@ -6,6 +6,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -141,39 +143,44 @@ fun YomuSheetTabsHeader(
             },
         verticalAlignment = Alignment.Bottom,
     ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState())
-                .padding(start = HeaderBleed, end = 4.dp)
-                .drawBehind {
-                    val span = spans.interpolate(at()) ?: return@drawBehind
-                    val h = TabLine.toPx()
-                    drawRoundRect(line, topLeft = Offset(span.left, size.height - h), size = Size(span.width, h), cornerRadius = CornerRadius(h / 2))
-                }
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(TabGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEachIndexed { index, label ->
-                val selected = index == selectedIndex
-                Box(
-                    modifier = Modifier
-                        .height(SheetHeaderHeight)
-                        .onPlaced { coordinates ->
-                            val span = TabSpan(coordinates.positionInParent().x, coordinates.size.width.toFloat())
-                            if (index < spans.size && spans[index] != span) spans[index] = span
-                        }
-                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = label,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-                        color = { lerp(faint, ink, (1f - abs(at() - index)).coerceIn(0f, 1f)) },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val density = LocalDensity.current
+            val style = MaterialTheme.typography.bodyLarge
+            val fit = rememberLabelFit(tabs, style.copy(fontWeight = FontWeight.SemiBold), maxWidth - HeaderBleed - 4.dp, gap = TabGap, minGap = LabelMinGap)
+            val fitted = style.fitted(fit, density)
+            Row(
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = HeaderBleed, end = 4.dp)
+                    .drawBehind {
+                        val span = spans.interpolate(at()) ?: return@drawBehind
+                        val h = TabLine.toPx()
+                        drawRoundRect(line, topLeft = Offset(span.left, size.height - h), size = Size(span.width, h), cornerRadius = CornerRadius(h / 2))
+                    }
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(with(density) { fit.gap.toDp() }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEachIndexed { index, label ->
+                    val selected = index == selectedIndex
+                    Box(
+                        modifier = Modifier
+                            .height(SheetHeaderHeight)
+                            .onPlaced { coordinates ->
+                                val span = TabSpan(coordinates.positionInParent().x, coordinates.size.width.toFloat())
+                                if (index < spans.size && spans[index] != span) spans[index] = span
+                            }
+                            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) }),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = label,
+                            style = fitted.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+                            color = { lerp(faint, ink, (1f - abs(at() - index)).coerceIn(0f, 1f)) },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

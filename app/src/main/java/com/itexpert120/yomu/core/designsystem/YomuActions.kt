@@ -2,6 +2,7 @@ package com.itexpert120.yomu.core.designsystem
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -33,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -176,33 +178,48 @@ fun YomuFloatingToolbar(
     val stack = YomuTheme.stack
     val container = containerColor ?: stack.ink
     val content = contentColor ?: stack.onInk
-    Row(
-        modifier = modifier
-            .dropShadow(CircleShape, ToolbarShadow)
-            .clip(CircleShape)
-            .background(container)
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        actions.forEach { action ->
-            Row(
-                modifier = Modifier
+    val labels = actions.map { it.label }
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        // Beside its icon while there is room; on a narrow phone each label goes under it.
+        val room = maxWidth - ToolbarPadding * 2 - ToolbarGap * (actions.size - 1)
+        val beside = rememberLabelFit(labels, StackType.Label, room - (ToolbarIcon + 8.dp + 28.dp) * actions.size, gap = 0.dp, minGap = 0.dp, minScale = 1f).fits
+        val under = rememberLabelFit(labels, StackType.Label, room - 24.dp * actions.size, gap = 0.dp, minGap = 0.dp)
+        val labelStyle = if (beside) StackType.Label else StackType.Label.fitted(under, LocalDensity.current)
+        val shape = if (beside) CircleShape else RoundedCornerShape(24.dp)
+        val actionShape = if (beside) CircleShape else RoundedCornerShape(18.dp)
+        Row(
+            modifier = Modifier
+                .dropShadow(shape, ToolbarShadow)
+                .clip(shape)
+                .background(container)
+                .padding(ToolbarPadding),
+            horizontalArrangement = Arrangement.spacedBy(ToolbarGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            actions.forEach { action ->
+                val button = Modifier
                     .heightIn(min = 48.dp)
                     .alpha(if (action.enabled) 1f else 0.4f)
-                    .clip(CircleShape)
-                    .yomuPressable(onClick = action.onClick, enabled = action.enabled, role = Role.Button, shape = CircleShape)
+                    .clip(actionShape)
+                    .yomuPressable(onClick = action.onClick, enabled = action.enabled, role = Role.Button, shape = actionShape)
                     .semantics { this.selected = action.selected }
                     .then(if (action.selected) Modifier.background(content.copy(alpha = 0.14f)) else Modifier)
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(action.icon, contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
-                Text(action.label, style = StackType.Label, color = content, maxLines = 1)
+                val parts = @Composable {
+                    Icon(action.icon, contentDescription = null, tint = content, modifier = Modifier.size(ToolbarIcon))
+                    Text(action.label, style = labelStyle, color = content, maxLines = 1, softWrap = false)
+                }
+                if (beside) {
+                    Row(button.padding(horizontal = 14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { parts() }
+                } else {
+                    Column(button.padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { parts() }
+                }
             }
         }
     }
 }
+
+private val ToolbarPadding = 6.dp
+private val ToolbarGap = 2.dp
+private val ToolbarIcon = 20.dp
 
 private val ToolbarShadow = Shadow(radius = 24.dp, spread = (-10).dp, offset = DpOffset(0.dp, 8.dp), color = Color(0xFF16191C).copy(alpha = 0.45f))

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,14 +98,15 @@ internal fun HighlightEditSheetContent(
     val stack = YomuTheme.stack
     var writing by rememberSaveable(highlight.id) { mutableStateOf(!highlight.note.isNullOrBlank()) }
     Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Colour on the left, how it is drawn on the right: one line, seen on the page as it changes.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        // Colour, then how it is drawn, seen on the page as it changes: one line where there is room;
+        // on a phone two, each style under a colour.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             HighlightColorPalette(selectedArgb = highlight.colorArgb, onSelect = onSelectColor)
-            Row(Modifier.selectableGroup()) {
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.xs)) {
                 HighlightStyle.entries.forEach { style ->
                     val on = style == highlight.style
                     Box(
-                        Modifier.size(width = 40.dp, height = 48.dp).clip(RoundedCornerShape(14.dp))
+                        Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
                             .background(if (on) stack.raised else Color.Transparent)
                             .selectable(selected = on, role = Role.RadioButton, onClick = { onSelectStyle(style) })
                             .semantics { contentDescription = style.label },

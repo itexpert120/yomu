@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -106,8 +108,13 @@ internal fun ActivityGrid(weeks: List<ActivityWeek>, picked: LocalDate?, onPick:
         "Days you read: ${recent.count { it > 0 }} of the last ${recent.size}"
     }
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = gutter), verticalAlignment = Alignment.CenterVertically) {
-            SectionHeading("Days you read", Modifier.weight(1f))
+        // The legend goes under the heading when large text leaves it no room beside it.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(horizontal = gutter),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeading("Days you read", Modifier.width(IntrinsicSize.Max).padding(end = 16.dp))
             Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SquareGap)) {
                 Text("Less", style = StackType.Caption, color = stack.muted, modifier = Modifier.padding(end = 3.dp))
                 shades.forEach { shade -> Box(Modifier.size(10.dp).drawBehind { drawRoundRect(shade, cornerRadius = CornerRadius(2.5.dp.toPx())) }) }

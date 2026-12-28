@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -422,7 +423,9 @@ internal fun ReaderMenuCard(
     val stack = YomuTheme.stack
     Column(
         modifier = modifier
-            .width(236.dp)
+            // Wider for a long book's page numbers, or large text.
+            .widthIn(min = 236.dp, max = 320.dp)
+            .width(IntrinsicSize.Max)
             .readerFloatingCard(ReaderMenuShape)
             .pointerInput(Unit) { detectTapGestures { } }
             .padding(6.dp),
@@ -465,7 +468,7 @@ private fun ReaderMenuRow(label: String, onClick: () -> Unit, detail: String? = 
     ) {
         Text(label, color = stack.ink, style = StackType.Row.copy(fontWeight = FontWeight.Medium), maxLines = 1)
         if (detail != null) Text(detail, color = stack.muted, style = StackType.Row, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { mark() }
+        Box(Modifier.weight(1f).padding(start = 12.dp), contentAlignment = Alignment.CenterEnd) { mark() }
     }
 }
 

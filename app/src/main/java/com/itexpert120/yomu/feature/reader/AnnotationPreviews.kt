@@ -71,11 +71,11 @@ private fun HighlightSample() = SheetSample {
     )
 }
 
-@Preview(widthDp = 390, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760)
 @Composable
 private fun HighlightNoteStylePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { HighlightSample() }
 
-@Preview(widthDp = 390, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760)
 @Composable
 private fun HighlightNoteStyleDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { HighlightSample() }
 
@@ -97,7 +97,7 @@ private fun LookupSample(state: WordLookupUiState) = SheetSample {
     WordLookupSheetContent(state, {}, WordLookupActions())
 }
 
-@Preview(widthDp = 390, heightDp = 700)
+@Preview(widthDp = 360, heightDp = 700)
 @Composable
 private fun LookupWikipediaPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {
     LookupSample(
@@ -112,7 +112,7 @@ private fun LookupWikipediaPreview() = YomuDesignTheme(themeMode = YomuThemeMode
     )
 }
 
-@Preview(widthDp = 390, heightDp = 700)
+@Preview(widthDp = 360, heightDp = 700)
 @Composable
 private fun LookupWikipediaDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
     LookupSample(
@@ -127,13 +127,13 @@ private fun LookupWikipediaDarkPreview() = YomuDesignTheme(themeMode = YomuTheme
     )
 }
 
-@Preview(widthDp = 390, heightDp = 560)
+@Preview(widthDp = 360, heightDp = 560)
 @Composable
 private fun LookupOtherLanguagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {
     LookupSample(WordLookupUiState("crapaud", loading = false, result = DictionaryResult.NotFound, language = "fr"))
 }
 
-@Preview(widthDp = 390, heightDp = 560)
+@Preview(widthDp = 360, heightDp = 560)
 @Composable
 private fun LookupOtherLanguageDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
     LookupSample(WordLookupUiState("crapaud", loading = false, result = DictionaryResult.NotFound, language = "fr", canTranslate = true))
@@ -144,11 +144,11 @@ private fun ExportSample() = SheetSample {
     AnnotationExportSheetContent(working = false, onPick = {}, dismiss = {})
 }
 
-@Preview(widthDp = 390, heightDp = 420)
+@Preview(widthDp = 360, heightDp = 420)
 @Composable
 private fun ExportSheetPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ExportSample() }
 
-@Preview(widthDp = 390, heightDp = 420)
+@Preview(widthDp = 360, heightDp = 420)
 @Composable
 private fun ExportSheetDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { ExportSample() }
 
@@ -171,10 +171,10 @@ private fun ImportSample() {
     }
 }
 
-@Preview(widthDp = 390, heightDp = 520)
+@Preview(widthDp = 360, heightDp = 520)
 @Composable
 private fun ImportDialogPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ImportSample() }
 
-@Preview(widthDp = 390, heightDp = 520)
+@Preview(widthDp = 360, heightDp = 520)
 @Composable
 private fun ImportDialogDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { ImportSample() }

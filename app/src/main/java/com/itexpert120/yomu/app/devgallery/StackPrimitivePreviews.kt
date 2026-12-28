@@ -63,11 +63,11 @@ private fun ArrangeLikeSheet() {
     }
 }
 
-@Preview(name = "Phone sheet, light", widthDp = 390, heightDp = 844)
+@Preview(name = "Phone sheet, light", widthDp = 360, heightDp = 780)
 @Composable
 private fun PhoneSheetLightPreview() = Desk(YomuThemeMode.Light) { ArrangeLikeSheet() }
 
-@Preview(name = "Phone sheet, dark", widthDp = 390, heightDp = 844)
+@Preview(name = "Phone sheet, dark", widthDp = 360, heightDp = 780)
 @Composable
 private fun PhoneSheetDarkPreview() = Desk(YomuThemeMode.Dark) { ArrangeLikeSheet() }
 
@@ -75,7 +75,7 @@ private fun PhoneSheetDarkPreview() = Desk(YomuThemeMode.Dark) { ArrangeLikeShee
 @Composable
 private fun SideSheetLightPreview() = Desk(YomuThemeMode.Light) { ArrangeLikeSheet() }
 
-@Preview(name = "Tabs as header", widthDp = 390, heightDp = 844)
+@Preview(name = "Tabs as header", widthDp = 360, heightDp = 780)
 @Composable
 private fun TabsHeaderPreview() = Desk(YomuThemeMode.Light) {
     YomuBottomSheet(visible = true, onDismiss = {}, scrollable = false) { dismiss ->
@@ -89,7 +89,7 @@ private fun TabsHeaderPreview() = Desk(YomuThemeMode.Light) {
     }
 }
 
-@Preview(name = "Press highlight", widthDp = 390, heightDp = 260)
+@Preview(name = "Press highlight", widthDp = 360, heightDp = 260)
 @Composable
 private fun PressHighlightPreview() = Desk(YomuThemeMode.Light) {
     val held = remember { MutableInteractionSource() }

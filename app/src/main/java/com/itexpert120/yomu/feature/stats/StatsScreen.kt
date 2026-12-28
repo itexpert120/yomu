@@ -337,39 +337,39 @@ private fun StatsPreview(state: StatsUiState, mode: YomuThemeMode = YomuThemeMod
     }
 }
 
-@Preview(name = "Phone", widthDp = 390, heightDp = 1500)
+@Preview(name = "Phone", widthDp = 360, heightDp = 1500)
 @Composable
 private fun StatsPhonePreview() = StatsPreview(previewState())
 
-@Preview(name = "Phone dark", widthDp = 390, heightDp = 1500)
+@Preview(name = "Phone dark", widthDp = 360, heightDp = 1500)
 @Composable
 private fun StatsPhoneDarkPreview() = StatsPreview(previewState(), YomuThemeMode.Dark)
 
-@Preview(name = "Phone month", widthDp = 390, heightDp = 844)
+@Preview(name = "Phone month", widthDp = 360, heightDp = 780)
 @Composable
 private fun StatsPhoneMonthPreview() = StatsPreview(previewState(), period = StatsPeriod.Month)
 
-@Preview(name = "Phone month, black", widthDp = 390, heightDp = 844)
+@Preview(name = "Phone month, black", widthDp = 360, heightDp = 780)
 @Composable
 private fun StatsPhoneMonthBlackPreview() = StatsPreview(previewState(), YomuThemeMode.Oled, StatsPeriod.Month)
 
-@Preview(name = "Phone day", widthDp = 390, heightDp = 1500)
+@Preview(name = "Phone day", widthDp = 360, heightDp = 1500)
 @Composable
 private fun StatsPhoneDayPreview() = StatsPreview(previewState(), period = StatsPeriod.Day)
 
-@Preview(name = "Loading", widthDp = 390, heightDp = 844)
+@Preview(name = "Loading", widthDp = 360, heightDp = 780)
 @Composable
 private fun StatsLoadingPreview() = StatsPreview(StatsUiState())
 
-@Preview(name = "Empty", widthDp = 390, heightDp = 844)
+@Preview(name = "Empty", widthDp = 360, heightDp = 780)
 @Composable
 private fun StatsEmptyPreview() = StatsPreview(StatsUiState(isLoading = false))
 
-@Preview(name = "Error dark", widthDp = 390, heightDp = 844)
+@Preview(name = "Error dark", widthDp = 360, heightDp = 780)
 @Composable
 private fun StatsErrorPreview() = StatsPreview(StatsUiState(isLoading = false, error = "x"), YomuThemeMode.Dark)
 
-@Preview(name = "Sections empty", widthDp = 390, heightDp = 1100)
+@Preview(name = "Sections empty", widthDp = 360, heightDp = 1100)
 @Composable
 private fun StatsSectionsEmptyPreview() = StatsPreview(
     previewState().copy(sessions = emptyMap(), year = YearReading(), habits = ReadingHabits(), bookTimes = emptyList(), trend = buildStatsTrend(listOf(DailyReading(LocalDate.now().toString(), 0L)))),

@@ -191,13 +191,13 @@ private val PreviewState = SettingsUiState(
     sync = SyncUiState(enabled = true),
 )
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun SettingsLightPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Light) { SettingsScreen(PreviewState, PreviewActions, onBack = {}) { _, _ -> } }
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun SettingsDarkPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Dark) {

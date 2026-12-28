@@ -456,10 +456,10 @@ private fun FontLibraryPreview(mode: YomuThemeMode) {
     }
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun FontLibraryLightPreview() = FontLibraryPreview(YomuThemeMode.Light)
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun FontLibraryDarkPreview() = FontLibraryPreview(YomuThemeMode.Dark)

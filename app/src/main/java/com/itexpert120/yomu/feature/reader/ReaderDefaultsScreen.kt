@@ -342,11 +342,11 @@ private fun DefaultsPreview(mode: YomuThemeMode, settings: ReaderSettings) {
     }
 }
 
-@Preview(widthDp = 390, heightDp = 1400)
+@Preview(widthDp = 360, heightDp = 1400)
 @Composable
 private fun ReaderDefaultsLightPreview() = DefaultsPreview(YomuThemeMode.Light, ReaderSettings(theme = ReaderThemeMode.Light))
 
-@Preview(widthDp = 390, heightDp = 1400)
+@Preview(widthDp = 360, heightDp = 1400)
 @Composable
 private fun ReaderDefaultsDarkPreview() = DefaultsPreview(YomuThemeMode.Dark, ReaderSettings(theme = ReaderThemeMode.Sepia))
 

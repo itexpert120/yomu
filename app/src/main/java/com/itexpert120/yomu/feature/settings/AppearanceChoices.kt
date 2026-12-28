@@ -52,7 +52,7 @@ internal fun ThemeRow(selected: ThemePreference, onSelect: (ThemePreference) -> 
             modifier = modifier,
         )
     }
-    if (LocalDensity.current.fontScale > 1.3f) {
+    if (LocalDensity.current.fontScale > 1.1f) {
         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             name()
             choices(Modifier.padding(top = 8.dp).fillMaxWidth())
@@ -60,7 +60,7 @@ internal fun ThemeRow(selected: ThemePreference, onSelect: (ThemePreference) -> 
     } else {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { name() }
-            choices(Modifier.width(216.dp))
+            choices(Modifier.width(204.dp))
         }
     }
 }

@@ -104,23 +104,23 @@ private fun ReaderTabletopFlipPreview() = YomuDesignTheme(themeMode = YomuThemeM
     ReaderChromeSample(ReaderThemeMode.Dark, controls = false, belowHinge = 450.dp)
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun ReaderChromePaperPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReaderChromeSample(ReaderThemeMode.Light, controls = true) }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun ReaderChromeSepiaPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReaderChromeSample(ReaderThemeMode.Sepia, controls = true) }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun ReaderChromeNightPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { ReaderChromeSample(ReaderThemeMode.Dark, controls = true) }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun ReaderImmersiveBlackPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { ReaderChromeSample(ReaderThemeMode.Black, controls = false) }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun ReaderProgressBarPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReaderChromeSample(ReaderThemeMode.Sepia, controls = true, menu = false) }
 
@@ -128,13 +128,13 @@ private fun ReaderProgressBarPreview() = YomuDesignTheme(themeMode = YomuThemeMo
 @Composable
 private fun ReaderChromeTabletPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReaderChromeSample(ReaderThemeMode.Light, controls = true) }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun ReaderFailurePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {
     ReaderScreen(state = ReaderUiState(experience = ReadingExperienceState(failed = true, loading = false)), onAction = {})
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun ReaderOpeningNightPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
     ReaderScreen(state = ReaderUiState(experience = ReadingExperienceState(settings = ReaderSettings(theme = ReaderThemeMode.Dark))), onAction = {})
@@ -220,27 +220,27 @@ private fun BrowseSample(tab: BrowseTab, volumes: Boolean = true) = PreviewSheet
     )
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun BrowseFlatContentsPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { BrowseSample(BrowseTab.Contents, volumes = false) }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun BrowseContentsPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { BrowseSample(BrowseTab.Contents) }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun BrowseContentsDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { BrowseSample(BrowseTab.Contents) }
 
-@Preview(widthDp = 390, heightDp = 640)
+@Preview(widthDp = 360, heightDp = 640)
 @Composable
 private fun BrowseBookmarksPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { BrowseSample(BrowseTab.Bookmarks, volumes = false) }
 
-@Preview(widthDp = 390, heightDp = 640)
+@Preview(widthDp = 360, heightDp = 640)
 @Composable
 private fun BrowseHighlightsPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { BrowseSample(BrowseTab.Highlights, volumes = false) }
 
-@Preview(widthDp = 390, heightDp = 640)
+@Preview(widthDp = 360, heightDp = 640)
 @Composable
 private fun BrowseHighlightsDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { BrowseSample(BrowseTab.Highlights, volumes = false) }
 
@@ -267,11 +267,11 @@ private fun SearchSample(results: Boolean) = PreviewSheet(gutter = false) {
     )
 }
 
-@Preview(widthDp = 390, heightDp = 640)
+@Preview(widthDp = 360, heightDp = 640)
 @Composable
 private fun SearchResultsPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { SearchSample(results = true) }
 
-@Preview(widthDp = 390, heightDp = 640)
+@Preview(widthDp = 360, heightDp = 640)
 @Composable
 private fun SearchNoResultsDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { SearchSample(results = false) }
 
@@ -304,23 +304,23 @@ private fun ReadingSettingsSample(
     )
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun DisplayCustomisePagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReadingSettingsSample(page = ReaderDisplayPage.Customise) }
 
 // As it opens on a phone (capped, scrolling under its title).
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun ReadingSettingsPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReadingSettingsSample() }
 
 // The whole sheet at once, to check every row.
-@Preview(widthDp = 390, heightDp = 1800)
+@Preview(widthDp = 360, heightDp = 1800)
 @Composable
 private fun ReadingSettingsFullPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {
     ReadingSettingsSample(settings = SampleSettings.copy(useSystemBrightness = true, theme = ReaderThemeMode.Custom))
 }
 
-@Preview(widthDp = 390, heightDp = 1800)
+@Preview(widthDp = 360, heightDp = 1800)
 @Composable
 private fun ReadingSettingsFullDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
     ReadingSettingsSample(ReaderThemeMode.Dark)
@@ -344,7 +344,7 @@ private val SampleLookup = DictionaryResult.Found(
     ),
 )
 
-@Preview(widthDp = 390, heightDp = 700)
+@Preview(widthDp = 360, heightDp = 700)
 @Composable
 private fun WordLookupPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {
     PreviewSheet {
@@ -352,7 +352,7 @@ private fun WordLookupPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Ligh
     }
 }
 
-@Preview(widthDp = 390, heightDp = 480)
+@Preview(widthDp = 360, heightDp = 480)
 @Composable
 private fun WordLookupOfflineDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
     PreviewSheet {
@@ -360,7 +360,7 @@ private fun WordLookupOfflineDarkPreview() = YomuDesignTheme(themeMode = YomuThe
     }
 }
 
-@Preview(widthDp = 390, heightDp = 480)
+@Preview(widthDp = 360, heightDp = 480)
 @Composable
 private fun HighlightEditPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {
     PreviewSheet {
@@ -377,11 +377,11 @@ private fun HighlightEditPreview() = YomuDesignTheme(themeMode = YomuThemeMode.L
     }
 }
 
-@Preview(widthDp = 390, heightDp = 380)
+@Preview(widthDp = 360, heightDp = 380)
 @Composable
 private fun ReaderNoticesPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { NoticesSample() }
 
-@Preview(widthDp = 390, heightDp = 380)
+@Preview(widthDp = 360, heightDp = 380)
 @Composable
 private fun ReaderNoticesDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { NoticesSample() }
 

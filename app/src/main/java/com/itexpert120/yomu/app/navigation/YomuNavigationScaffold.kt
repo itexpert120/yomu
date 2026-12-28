@@ -221,6 +221,6 @@ private fun PlacesPreview() = ShellPreview(YomuThemeMode.Light)
 @Composable
 private fun ShortPlacesPreview() = ShellPreview(YomuThemeMode.Dark)
 
-@Preview(name = "Bar", widthDp = 390, heightDp = 300)
+@Preview(name = "Bar", widthDp = 360, heightDp = 300)
 @Composable
 private fun BarPreview() = ShellPreview(YomuThemeMode.Light)

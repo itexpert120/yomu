@@ -91,7 +91,7 @@ internal fun DiagnosticsScreen(
     }
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun DiagnosticsPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Light) {
@@ -99,7 +99,7 @@ private fun DiagnosticsPreview() {
     }
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun DiagnosticsEmptyDarkPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Dark) {

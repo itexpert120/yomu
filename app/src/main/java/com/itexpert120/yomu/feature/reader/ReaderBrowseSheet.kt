@@ -472,7 +472,7 @@ private fun ReaderPosition(chapterProgression: Double, minutesLeft: Int?, place:
     val stack = YomuTheme.stack
     Row(Modifier.fillMaxWidth().padding(horizontal = YomuTheme.space.lg).padding(top = YomuTheme.space.sm, bottom = YomuTheme.space.sm)) {
         val left = ReadingTime.chapterLabel(minutesLeft) ?: "${chapterPercentLeft(chapterProgression)}% of chapter left"
-        Text(left, color = stack.muted, style = StackType.Value, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(left, color = stack.muted, style = StackType.Value, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 12.dp))
         if (place != null) Text(place, color = stack.muted, style = StackType.Value, maxLines = 1)
     }
 }

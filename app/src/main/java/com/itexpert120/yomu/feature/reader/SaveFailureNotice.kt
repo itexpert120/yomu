@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,7 +77,8 @@ internal fun ReaderNotice(
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .readerFloatingCard(CircleShape)
+            // A capsule of one line; a long device name or large text takes a second.
+            .readerFloatingCard(RoundedCornerShape(24.dp))
             .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -86,7 +88,7 @@ internal fun ReaderNotice(
             text = text,
             color = stack.ink,
             style = StackType.Body.copy(fontWeight = FontWeight.Medium),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).padding(start = if (icon != null) 10.dp else 16.dp, end = if (action == null && onDismiss == null) 16.dp else 8.dp),
         )

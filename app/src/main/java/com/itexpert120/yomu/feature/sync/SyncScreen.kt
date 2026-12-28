@@ -715,23 +715,23 @@ private fun SyncPreview(state: SyncUiState, mode: YomuThemeMode) {
     }
 }
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun SyncOffPreview() = SyncPreview(SyncUiState(status = SyncStatus(Phase.GroupDeleted)), YomuThemeMode.Light)
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun SyncOffDarkPreview() = SyncPreview(SyncUiState(), YomuThemeMode.Dark)
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun SyncOnPreview() = SyncPreview(SyncUiState(enabled = true, status = SyncStatus(Phase.UpToDate)), YomuThemeMode.Light)
 
-@Preview(widthDp = 390, heightDp = 844)
+@Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun SyncOnDarkPreview() = SyncPreview(SyncUiState(enabled = true, status = SyncStatus(Phase.UpdateRequired)), YomuThemeMode.Dark)
 
-@Preview(widthDp = 390)
+@Preview(widthDp = 360)
 @Composable
 private fun WordGridPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Light) {

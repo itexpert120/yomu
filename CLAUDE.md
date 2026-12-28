@@ -162,6 +162,7 @@ Reader chrome: at rest the page carries only the chapter's name in the top margi
 - Name composables by product role, not the widget they render.
 - The Book Details TOC must stay a `LazyColumn` (can be thousands of entries) **with no item key** — chapter hrefs can legitimately repeat and a keyed list would crash.
 - Comment only non-obvious behavior.
+- **Narrow phones**: every phone layout must hold at 360×780 dp (Galaxy S24), at normal and 130% text; phone previews are that size. A row of one-line labels that must fit takes its sizes from `core/designsystem/YomuLabelFit` (gaps close first, then all its labels shrink alike; the reader's sheet tabs then scroll), as `ReaderPagerTabs`, `YomuSheetTabsHeader`, `YomuConnectedChoiceGroup` and `YomuFloatingToolbar` (labels under their icons when they don't fit beside) do. Check without a device: `android preview render --fqn=… -o <dir> :app`.
 - Use `@Preview` composables for design iteration; the `app/devgallery` gallery exists to validate design primitives in isolation.
 
 ## Related projects (local siblings — reference material, not dependencies)

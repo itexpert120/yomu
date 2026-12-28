@@ -380,38 +380,38 @@ private fun GalleryPreviewFrame(mode: YomuThemeMode, content: @Composable Column
     }
 }
 
-@Preview(name = "Controls · light", widthDp = 390, heightDp = 1720)
+@Preview(name = "Controls · light", widthDp = 360, heightDp = 1720)
 @Composable
 private fun ControlsLightPreview() = GalleryPreviewFrame(YomuThemeMode.Light) { ControlsPage() }
 
-@Preview(name = "Controls · dark", widthDp = 390, heightDp = 1720)
+@Preview(name = "Controls · dark", widthDp = 360, heightDp = 1720)
 @Composable
 private fun ControlsDarkPreview() = GalleryPreviewFrame(YomuThemeMode.Dark) { ControlsPage() }
 
-@Preview(name = "Settings · light", widthDp = 390, heightDp = 900)
+@Preview(name = "Settings · light", widthDp = 360, heightDp = 900)
 @Composable
 private fun SettingsLightPreview() = GalleryPreviewFrame(YomuThemeMode.Light) { SettingsPage() }
 
-@Preview(name = "Settings · dark", widthDp = 390, heightDp = 900)
+@Preview(name = "Settings · dark", widthDp = 360, heightDp = 900)
 @Composable
 private fun SettingsDarkPreview() = GalleryPreviewFrame(YomuThemeMode.Dark) { SettingsPage() }
 
-@Preview(name = "Settings · black", widthDp = 390, heightDp = 900)
+@Preview(name = "Settings · black", widthDp = 360, heightDp = 900)
 @Composable
 private fun SettingsBlackPreview() = GalleryPreviewFrame(YomuThemeMode.Oled) { SettingsPage() }
 
-@Preview(name = "Feedback · light", widthDp = 390, heightDp = 1900)
+@Preview(name = "Feedback · light", widthDp = 360, heightDp = 1900)
 @Composable
 private fun FeedbackLightPreview() = GalleryPreviewFrame(YomuThemeMode.Light) { FeedbackPage() }
 
-@Preview(name = "Feedback · dark", widthDp = 390, heightDp = 1900)
+@Preview(name = "Feedback · dark", widthDp = 360, heightDp = 1900)
 @Composable
 private fun FeedbackDarkPreview() = GalleryPreviewFrame(YomuThemeMode.Dark) { FeedbackPage() }
 
-@Preview(name = "Surfaces · light", widthDp = 390, heightDp = 1000)
+@Preview(name = "Surfaces · light", widthDp = 360, heightDp = 1000)
 @Composable
 private fun SurfacesLightPreview() = GalleryPreviewFrame(YomuThemeMode.Light) { SurfacesPage() }
 
-@Preview(name = "Surfaces · dark", widthDp = 390, heightDp = 1000)
+@Preview(name = "Surfaces · dark", widthDp = 360, heightDp = 1000)
 @Composable
 private fun SurfacesDarkPreview() = GalleryPreviewFrame(YomuThemeMode.Dark) { SurfacesPage() }
