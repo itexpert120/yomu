@@ -186,7 +186,7 @@ internal fun ReaderControlsSheetContent(
                         path = path.take(1)
                     },
                     onDeleteTheme = {
-                        onDeleteTheme(it)
+                        it?.let(onDeleteTheme)
                         path = path.take(1)
                     },
                     onGetFonts = onOpenFontLibrary,

@@ -86,4 +86,17 @@ class ReaderSettingsTest {
         assertNotEquals(settings.textArgb, settings.colorPalette.secondaryTextArgb)
         assertNotEquals(settings.backgroundArgb, settings.colorPalette.selectionArgb)
     }
+
+    @Test
+    fun aDeletedThemeLeavesNoColoursBehind() {
+        val made = ReaderSettings(theme = ReaderThemeMode.Custom, customBackground = 0xFFF0E0FF, customText = 0xFF201030)
+        assertEquals(null, made.customTwin)
+        assertEquals(ReaderSettings(theme = ReaderThemeMode.Light), made.withoutCustomColors())
+        assertEquals(ReaderThemeMode.Dark, made.copy(customBackground = 0xFF101820).withoutCustomColors().theme)
+
+        val sepia = ReaderSettings(theme = ReaderThemeMode.Sepia)
+        val copied = sepia.copy(theme = ReaderThemeMode.Custom, customBackground = sepia.backgroundArgb, customText = sepia.textArgb)
+        assertEquals(ReaderThemeMode.Sepia, copied.customTwin)
+        assertEquals(sepia, copied.withoutCustomColors())
+    }
 }

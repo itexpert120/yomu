@@ -126,7 +126,7 @@ internal fun ReaderDefaultsScreen(
                 up()
             },
             onDeleteTheme = {
-                onDeleteTheme(it)
+                it?.let(onDeleteTheme)
                 up()
             },
             onOpenFontLibrary = onOpenFontLibrary,
@@ -146,7 +146,7 @@ private fun ReaderDefaultsPage(
     onUpdate: (ReaderSettings) -> Unit,
     onApplyCustomTheme: (CustomReaderTheme) -> Unit,
     onSaveTheme: (name: String) -> Unit,
-    onDeleteTheme: (id: String) -> Unit,
+    onDeleteTheme: (id: String?) -> Unit,
     onOpenFontLibrary: () -> Unit,
     onBack: (() -> Unit)?,
 ) {

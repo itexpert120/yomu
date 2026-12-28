@@ -130,7 +130,7 @@ internal fun ReaderDisplayMenu(
     customFonts: List<CustomFontRef>,
     onApplyCustomTheme: (CustomReaderTheme) -> Unit,
     onSaveTheme: (name: String) -> Unit,
-    onDeleteTheme: (id: String) -> Unit,
+    onDeleteTheme: (id: String?) -> Unit,
     onGetFonts: () -> Unit,
     gutter: Dp,
     modifier: Modifier = Modifier,
@@ -480,7 +480,9 @@ internal fun ReaderThemeGrid(
     val family = rememberReadingFontFamily(settings) ?: StackType.Body.fontFamily
     val custom = settings.theme == ReaderThemeMode.Custom
     val saved = customThemes.inUse(settings)
-    val unsaved = (custom || settings.customBackground != null || settings.customText != null) &&
+    // A new theme not changed yet is still the one it was copied from.
+    val twin = settings.customTwin
+    val unsaved = twin == null && (custom || settings.customBackground != null || settings.customText != null) &&
         customThemes.inUse(settings.copy(theme = ReaderThemeMode.Custom)) == null
     val cards = buildList<@Composable (Modifier) -> Unit> {
         ReaderThemeOrder.forEach { mode ->
@@ -494,7 +496,7 @@ internal fun ReaderThemeGrid(
                     background = Color(palette.backgroundArgb),
                     content = Color(palette.textArgb),
                     family = family,
-                    selected = settings.theme == mode,
+                    selected = settings.theme == mode || (custom && saved == null && mode == twin),
                     onClick = { onUpdateSettings(palette) },
                     modifier = slot,
                 )
@@ -513,7 +515,7 @@ internal fun ReaderThemeGrid(
                 )
             }
         }
-        if (custom) add { slot -> ReaderEditThemeCard(modifier = slot, onClick = onEditTheme) }
+        if (custom && (saved != null || unsaved)) add { slot -> ReaderEditThemeCard(modifier = slot, onClick = onEditTheme) }
     }
     val columns = if (LocalYomuSheetPresentation.current == YomuSheetPresentation.Floating) ThemeColumnsFloating else ThemeColumns
     Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ThemeGap)) {

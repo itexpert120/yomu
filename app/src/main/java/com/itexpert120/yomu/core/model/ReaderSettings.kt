@@ -212,6 +212,23 @@ data class ReaderSettings(
             )
         }
 
+    /** The ready theme with exactly the custom colours: a new theme starts as a copy of one. */
+    val customTwin: ReaderThemeMode?
+        get() {
+            val custom = copy(theme = ReaderThemeMode.Custom)
+            return ReaderThemeMode.entries.firstOrNull {
+                val ready = copy(theme = it)
+                it != ReaderThemeMode.Custom && ready.backgroundArgb == custom.backgroundArgb && ready.textArgb == custom.textArgb
+            }
+        }
+
+    /** Without its custom colours; a page that wore them takes the ready theme nearest in brightness. */
+    fun withoutCustomColors(): ReaderSettings = copy(
+        theme = if (theme == ReaderThemeMode.Custom) customTwin ?: if (relativeLuminance(backgroundArgb) < 0.45) ReaderThemeMode.Dark else ReaderThemeMode.Light else theme,
+        customBackground = null,
+        customText = null,
+    )
+
     /** Whether the page's text stands out enough from it to be read with ease; only a custom theme's may not. */
     val hasReadableColors: Boolean get() = contrastRatio(textArgb, backgroundArgb) >= READABLE_CONTRAST
 

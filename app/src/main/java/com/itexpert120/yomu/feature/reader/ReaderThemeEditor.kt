@@ -31,8 +31,8 @@ private enum class ThemeColor(val label: String) { Page("Page"), Text("Text") }
 
 /**
  * The display menu's Theme page: one picker for the page's colour or the text's, which the page
- * behind (or the preview above) takes as it is changed, and a name to keep the pair under. A saved
- * theme in use can be deleted here; the saved ones are cards with the other themes.
+ * behind (or the preview above) takes as it is changed, and a name to keep the pair under. The theme
+ * in use can be deleted here, saved ([onDelete]'s id) or not; the saved ones are cards with the other themes.
  */
 @Composable
 internal fun ReaderThemeEditor(
@@ -40,7 +40,7 @@ internal fun ReaderThemeEditor(
     customThemes: List<CustomReaderTheme>,
     onUpdateSettings: (ReaderSettings) -> Unit,
     onSave: (name: String) -> Unit,
-    onDelete: (id: String) -> Unit,
+    onDelete: (id: String?) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var target by rememberSaveable { mutableStateOf(ThemeColor.Page) }
@@ -50,6 +50,12 @@ internal fun ReaderThemeEditor(
         focusManager.clearFocus()
         onSave(name.trim())
         name = ""
+    }
+    fun delete(id: String?) {
+        focusManager.clearFocus()
+        // Its colours go too, or they would stay as the Custom card.
+        onUpdateSettings(settings.withoutCustomColors())
+        onDelete(id)
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         YomuConnectedChoiceGroup(
@@ -76,7 +82,7 @@ internal fun ReaderThemeEditor(
         }
         val saved = customThemes.inUse(settings)
         if (saved != null) {
-            ReaderActionRow("Delete “${saved.name}”") { onDelete(saved.id) }
+            ReaderActionRow("Delete “${saved.name}”") { delete(saved.id) }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 YomuTextField(
@@ -92,6 +98,7 @@ internal fun ReaderThemeEditor(
                 )
                 ReaderPillButton(text = "Save", onClick = ::save, enabled = name.isNotBlank(), height = 52.dp)
             }
+            ReaderActionRow("Delete this theme") { delete(null) }
         }
     }
 }
