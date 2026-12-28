@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.data.reader
 
+import com.itexpert120.yomu.core.model.BookPages
 import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.reader.ReaderLocator
 
@@ -21,6 +22,8 @@ internal class ReadingPosition<T>(
     private val storyEnd: StoryPlace? = null,
     // The last resource reading on reaches; any after it are only linked to.
     private val lastResource: Int = readingOrder.lastIndex,
+    // Every resource is one page, as published.
+    private val fixedPages: Boolean = false,
 ) {
     /** A logical TOC section starting at [startProgression] of reading-order resource [resourceIndex]. */
     data class Section<out T>(
@@ -54,7 +57,13 @@ internal class ReadingPosition<T>(
         this.sections.map { SectionBoundary(it.resourceIndex, it.startProgression) }
 
     private val weights: List<Int> =
-        resourceWeights.takeIf { it.size == readingOrder.size } ?: List(readingOrder.size) { 1 }
+        resourceWeights.takeIf { it.size == readingOrder.size && !fixedPages } ?: List(readingOrder.size) { 1 }
+
+    // Sizes are given out in KB of text: a published page counts as one page of it.
+    private val sizeUnit = if (fixedPages) BookPages.KB_PER_PAGE else 1.0
+
+    /** The last resource on screen, where two fixed pages show side by side. */
+    var lastShownResource: Int = -1
 
     private data class Page(val href: String, val index: Int, val total: Int)
 
@@ -125,9 +134,9 @@ internal class ReadingPosition<T>(
                 val index = resourceIndexOf(href)
                 index > end.resourceIndex || (index == end.resourceIndex && (progression ?: 0.0) >= end.progression - 1e-6)
             },
-            chapterSizeLeft = metrics.sectionSizeLeft,
-            bookSizeLeft = (metrics.totalSize - metrics.coordinate).coerceAtLeast(0.0),
-            bookSizeRead = metrics.coordinate,
+            chapterSizeLeft = metrics.sectionSizeLeft?.times(sizeUnit),
+            bookSizeLeft = (metrics.totalSize - metrics.coordinate).coerceAtLeast(0.0) * sizeUnit,
+            bookSizeRead = metrics.coordinate * sizeUnit,
         )
     }
 
@@ -196,7 +205,9 @@ internal class ReadingPosition<T>(
         val pageProgress = page
             ?.takeIf { it.href == href && it.total > 0 }
             ?.let { (it.index + 1).toDouble() / it.total }
-        val resourceProgress = if (layout == ReaderLayout.Paged) {
+        val resourceProgress = if (fixedPages) {
+            1.0
+        } else if (layout == ReaderLayout.Paged) {
             pageProgress ?: locatorProgression ?: 0.0
         } else {
             scroll?.takeIf { it.href == href }?.progression ?: locatorProgression ?: 0.0
@@ -208,6 +219,8 @@ internal class ReadingPosition<T>(
             resourceWeights = weights,
             sections = boundaries,
             lastResource = lastResource,
+            fixedPages = fixedPages,
+            lastShown = maxOf(resourceIndex, lastShownResource),
         )
     }
 }
@@ -279,6 +292,8 @@ private fun calculateLogicalProgress(
     resourceWeights: List<Int>,
     sections: List<SectionBoundary>,
     lastResource: Int,
+    fixedPages: Boolean,
+    lastShown: Int,
 ): LogicalProgress {
     if (resourceIndex !in resourceWeights.indices || resourceWeights.isEmpty()) {
         return LogicalProgress(0.0, -1, null, false)
@@ -289,7 +304,9 @@ private fun calculateLogicalProgress(
     val totalWeight = prefix.last().coerceAtLeast(1).toDouble()
     fun coordinate(index: Int, progression: Double): Double = prefix[index] + progression.coerceIn(0.0, 1.0) * weights[index]
 
-    val coordinate = coordinate(resourceIndex, resourceProgress)
+    val finished = lastShown == lastResource && resourceProgress >= 0.999
+    // The middle of a fixed page, so its number is its own; only the last one is the whole book.
+    val coordinate = if (fixedPages && !finished) coordinate(resourceIndex, 0.5) else coordinate(resourceIndex, resourceProgress)
     val starts = sections.map { coordinate(it.resourceIndex, it.startProgression) }
     // The inclusive final visual page can complete this section, but it still belongs to the current
     // resource until navigation actually crosses the boundary.
@@ -324,7 +341,7 @@ private fun calculateLogicalProgress(
         bookProgress = (coordinate / totalWeight).coerceIn(0.0, 1.0),
         sectionIndex = sectionIndex,
         sectionProgress = sectionProgress,
-        completed = resourceIndex == lastResource && resourceProgress >= 0.999,
+        completed = finished,
         coordinate = coordinate,
         totalSize = totalWeight,
         sectionSizeLeft = sectionSizeLeft,

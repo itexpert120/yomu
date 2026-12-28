@@ -164,6 +164,7 @@ class PublicationIndex internal constructor(
             false
         } else {
             memory[book.value] = cache
+            pageCounts.remove(book.value)
             true
         }
     }

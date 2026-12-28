@@ -496,6 +496,7 @@ fun ReaderScreen(
                         onOpenMenu = { onAction(ReaderAction.OpenMenu) },
                         actions = menuActions,
                         chapterProgress = reading.chapterProgression,
+                        rightToLeft = reading.rightToLeft,
                         onSeek = {
                             seeks++
                             onAction(ReaderAction.SeekInChapter(it))

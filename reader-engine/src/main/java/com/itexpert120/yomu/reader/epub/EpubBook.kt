@@ -24,6 +24,10 @@ class EpubBook private constructor(
     val spine: List<SpineItem>,
     private val guide: List<EpubLandmark>,
     private val navPath: String?,
+    /** Every file is one page as published, a picture usually (`rendition:layout pre-paginated`). */
+    val fixedLayout: Boolean,
+    /** Its pages turn from right to left. */
+    val rightToLeft: Boolean,
 ) : Closeable {
 
     /** The named places of the navigation document's landmarks and the package's guide. */
@@ -66,12 +70,20 @@ class EpubBook private constructor(
                 if (spine.isEmpty()) throw EpubException("Book has no reading order")
                 val guide = pkg.guide.map { (type, href) -> landmark(setOf(type), opfDir, href) }
                 val nav = pkg.manifest.values.firstOrNull { "nav" in it.properties.split(' ') }
-                return EpubBook(zip, pkg.title, spine, guide, nav?.let { resolve(opfDir, it.href) })
+                return EpubBook(zip, pkg.title, spine, guide, nav?.let { resolve(opfDir, it.href) }, pkg.fixedLayout ?: hasFixedLayoutOption(zip), pkg.rightToLeft)
             } catch (e: Exception) {
                 zip.close()
                 throw if (e is EpubException) e else EpubException("Couldn't read book", e)
             }
         }
+
+        /** How books from before EPUB 3 say it; the package's own word goes first, as in foliate's epub.js. */
+        private fun hasFixedLayoutOption(zip: ZipFile): Boolean = DISPLAY_OPTIONS.firstNotNullOfOrNull { zip.getEntry(it) }
+            ?.let { entry -> zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) } }
+            ?.let(FIXED_OPTION::containsMatchIn) ?: false
+
+        private val DISPLAY_OPTIONS = listOf("META-INF/com.apple.ibooks.display-options.xml", "META-INF/com.kobobooks.display-options.xml")
+        private val FIXED_OPTION = Regex("""<option\b[^>]*name\s*=\s*["']fixed-layout["'][^>]*>\s*true\s*<""")
 
         private fun rootfilePath(zip: ZipFile): String {
             val entry = zip.getEntry("META-INF/container.xml") ?: throw EpubException("Not an EPUB: no container")
@@ -93,6 +105,8 @@ class EpubBook private constructor(
             val manifest: Map<String, ManifestItem>,
             val spine: List<SpineRef>,
             val guide: List<Pair<String, String>>,
+            val fixedLayout: Boolean?,
+            val rightToLeft: Boolean,
         )
 
         private fun landmark(types: Set<String>, baseDir: String, href: String) = EpubLandmark(
@@ -123,6 +137,8 @@ class EpubBook private constructor(
             val manifest = HashMap<String, ManifestItem>()
             val spine = ArrayList<SpineRef>()
             val guide = ArrayList<Pair<String, String>>()
+            var fixedLayout: Boolean? = null
+            var rightToLeft = false
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
                 if (parser.eventType != XmlPullParser.START_TAG) continue
                 when (parser.name.localName()) {
@@ -136,6 +152,12 @@ class EpubBook private constructor(
                         }
                     }
 
+                    "meta" -> if (parser.getAttributeValue(null, "property") == "rendition:layout") {
+                        fixedLayout = parser.nextText().trim() == "pre-paginated"
+                    }
+
+                    "spine" -> rightToLeft = parser.getAttributeValue(null, "page-progression-direction") == "rtl"
+
                     "itemref" -> parser.getAttributeValue(null, "idref")?.let { spine += SpineRef(it, parser.getAttributeValue(null, "linear") != "no") }
 
                     "reference" -> {
@@ -145,7 +167,7 @@ class EpubBook private constructor(
                     }
                 }
             }
-            return Package(title, manifest, spine, guide)
+            return Package(title, manifest, spine, guide, fixedLayout, rightToLeft)
         }
 
         /** Resolves an href relative to the package document's folder into a zip path. */

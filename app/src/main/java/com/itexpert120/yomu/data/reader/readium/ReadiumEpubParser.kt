@@ -9,6 +9,7 @@ import com.itexpert120.yomu.core.reader.ReaderTocItem
 import com.itexpert120.yomu.core.reader.isContentsFile
 import com.itexpert120.yomu.data.reader.anchorPositions
 import com.itexpert120.yomu.data.reader.readOpfNames
+import com.itexpert120.yomu.reader.epub.EpubBook
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -119,7 +120,11 @@ class ReadiumEpubParser @Inject constructor(
     private suspend fun Publication.index(file: File) = ReaderPublicationCache(
         toc = contents(file),
         resourceWeights = resourceWeightMap(file.absolutePath, readingOrder),
-    )
+    ).let { if (isFixedLayout(file)) it.asFixedPages() else it }
+
+    private suspend fun isFixedLayout(file: File) = withContext(Dispatchers.IO) {
+        runCatching { EpubBook.open(file).use { it.fixedLayout } }.getOrDefault(false)
+    }
 
     private suspend fun Publication.contents(file: File): List<ReaderTocItem> = withContext(Dispatchers.Default) {
         flattenedTableOfContents().withAnchorStarts(file.absolutePath).map { it.item }

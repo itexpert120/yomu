@@ -14,7 +14,10 @@ object BookPages {
     // About six characters a word with its space, plus the markup around them in a chapter file.
     const val BYTES_PER_WORD = 9.0
 
-    private const val KB_PER_PAGE = WORDS_PER_PAGE * BYTES_PER_WORD / 1024.0
+    const val KB_PER_PAGE = WORDS_PER_PAGE * BYTES_PER_WORD / 1024.0
+
+    // A stored progress is a Float: page 8 of 20 must not come back as 7.9999.
+    private const val ROUNDING = 1e-4
 
     /** The pages in [totalKb] KB of chapter files; null when the size isn't known. */
     fun count(totalKb: Double?): Int? = totalKb?.takeIf { it > 0.0 }?.let { (it / KB_PER_PAGE).roundToInt().coerceAtLeast(1) }
@@ -23,7 +26,7 @@ object BookPages {
     fun ofSize(kb: Double): Double = kb / KB_PER_PAGE
 
     /** The page [progress] (0..1) of the way through a book of [count] pages. */
-    fun at(progress: Double, count: Int): Int = (progress * count).toInt().plus(1).coerceIn(1, count)
+    fun at(progress: Double, count: Int): Int = (progress * count + ROUNDING).toInt().plus(1).coerceIn(1, count)
 
     /** "8,510": a page number as the reader's language groups it. */
     fun number(page: Int): String = NumberFormat.getIntegerInstance().format(page)

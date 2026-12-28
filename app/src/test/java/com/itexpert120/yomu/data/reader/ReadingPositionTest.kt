@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.data.reader
 
+import com.itexpert120.yomu.core.model.BookPages
 import com.itexpert120.yomu.core.model.ReaderLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,6 +40,21 @@ class ReadingPositionTest {
 
         assertEquals(0.5, snapshot.bookProgress, 0.0001)
         assertFalse(snapshot.completed)
+    }
+
+    @Test
+    fun aFixedPageIsOnePageOfTheBook() {
+        val position = ReadingPosition(listOf(section("only", 0)), List(20) { "p$it" }, List(20) { 900 }, ReaderLayout.Scroll, fixedPages = true)
+        (0 until 20).forEach { index ->
+            val at = position.onLocator("p$index", 0.0, null, null)
+            val pages = BookPages.count(at.bookSizeRead!! + at.bookSizeLeft!!)
+            assertEquals(20, pages)
+            assertEquals(index + 1, BookPages.at(at.bookProgress, 20))
+            assertEquals(index == 19, at.completed)
+        }
+        // The last two side by side: the book is read through on the left one.
+        position.lastShownResource = 19
+        assertTrue(position.onLocator("p18", 0.0, null, null).completed)
     }
 
     @Test

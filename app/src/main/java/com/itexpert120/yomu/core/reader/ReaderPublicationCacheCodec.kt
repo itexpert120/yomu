@@ -31,7 +31,7 @@ object ReaderPublicationCacheCodec {
         if (toc.any { it.startProgression == null && it.locatorJson?.contains("\"fragments\"") == true }) return null
         val weights = resourceWeightsJson
             ?.let { runCatching { json.decodeFromString<Map<String, Int>>(it) }.getOrNull() }
-            ?.filterValues { it > 0 }
+            ?.let { all -> if (all.values.all { it == 0 }) return ReaderPublicationCache(toc, all) else all.filterValues { it > 0 } }
             // Weights cached before the book's own contents file counted for nothing.
             ?.mapValues { (href, weight) -> if (isContentsFile(href)) 1 else weight }
             .orEmpty()

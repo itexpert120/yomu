@@ -121,6 +121,8 @@ data class ReadingExperienceState(
     val coverImagePath: String? = null,
     /** The book's language, a BCP-47 tag. */
     val language: String? = null,
+    /** Its pages turn from right to left, and the progress bar fills that way. */
+    val rightToLeft: Boolean = false,
     val settings: ReaderSettings = ReaderSettings(),
     // False until the stored settings are read; [settings] are only the defaults before that.
     val settingsLoaded: Boolean = false,
@@ -747,6 +749,7 @@ internal class ReadingExperience(
             it.copy(
                 navigator = opened,
                 title = opened.title,
+                rightToLeft = opened.rightToLeft,
                 loading = true,
                 failed = false,
                 renderState = ReaderRenderState.Opening,

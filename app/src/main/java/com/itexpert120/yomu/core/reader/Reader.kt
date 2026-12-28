@@ -23,18 +23,25 @@ data class ReaderPublicationCache(
     val toc: List<ReaderTocItem> = emptyList(),
     val resourceWeights: Map<String, Int> = emptyMap(),
 ) {
+    /** Every file is one page, a picture usually; stored as weights of 0, which a file of text never has. */
+    val fixedPages: Boolean get() = resourceWeights.isNotEmpty() && resourceWeights.values.all { it == 0 }
+
     /** The book's length in pages, from the size of its chapter files; null until they are measured. */
-    val pageCount: Int? get() = BookPages.count(resourceWeights.values.sum().toDouble())
+    val pageCount: Int? get() = if (fixedPages) resourceWeights.size else BookPages.count(resourceWeights.values.sum().toDouble())
+
+    /** This index for a book whose files are pages. */
+    fun asFixedPages() = copy(resourceWeights = resourceWeights.mapValues { 0 })
 
     /** The page each [toc] entry starts on, as a printed contents page has it; null where it isn't known. */
     fun startPages(): List<Int?> {
         val pages = pageCount ?: return toc.map { null }
-        val total = resourceWeights.values.sum().toDouble()
+        val unit = if (fixedPages) 1 else 0
+        val total = resourceWeights.values.sumOf { it + unit }.toDouble()
         val starts = HashMap<String, Pair<Double, Int>>(resourceWeights.size * 2)
         var before = 0.0
         resourceWeights.forEach { (href, weight) ->
-            starts.putIfAbsent(plainPath(href), before to weight)
-            before += weight
+            starts.putIfAbsent(plainPath(href), before to weight + unit)
+            before += weight + unit
         }
         return toc.map { item ->
             val (start, weight) = starts[plainPath(item.resourceHref)]?.takeIf { item.locatorJson != null } ?: return@map null
@@ -251,6 +258,9 @@ enum class PageTurn { Next, Previous, Left, Right }
 interface ReaderSession : ReaderNavigator {
     val title: String
     val tableOfContents: List<ReaderTocItem>
+
+    /** The book's pages turn from right to left. */
+    val rightToLeft: Boolean get() = false
     val currentLocator: StateFlow<ReaderLocator?>
 
     /** Atomic first-frame state; the UI reveals content only from [ReaderRenderState.Ready]. */

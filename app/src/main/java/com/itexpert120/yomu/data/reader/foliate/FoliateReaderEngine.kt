@@ -163,7 +163,8 @@ class FoliateReaderEngine @Inject constructor(
         val book = runCatching { FoliateBook.read(file, cache) }
             .onFailure { Log.w(TAG, "Couldn't read ${file.name}", it) }
             .getOrNull() ?: return null
-        return Prepared(book, cache)
+        // Books indexed before their pages were counted as published.
+        return Prepared(book, if (book.fixedLayout && !cache.fixedPages) cache.asFixedPages() else cache)
     }
 
     override fun prepare(filePath: String, publicationCache: ReaderPublicationCache?) {
@@ -295,6 +296,8 @@ internal class FoliateBook(
     /** Where the story is over, when the book says; and the last file reading on reaches. */
     val storyEnd: StoryPlace?,
     val lastLinear: Int,
+    val fixedLayout: Boolean = false,
+    val rightToLeft: Boolean = false,
 ) {
     private val indexByPath: Map<String, Int> = HashMap<String, Int>().apply {
         paths.forEachIndexed { index, path -> putIfAbsent(path, index) }
@@ -317,6 +320,7 @@ internal class FoliateBook(
             cache.toc.forEach { known.putIfAbsent(Uri.decode(it.resourceHref.removePrefix("/")), it.resourceHref) }
             cache.resourceWeights.keys.forEach { known.putIfAbsent(Uri.decode(it.removePrefix("/")), it) }
             val weights = ZipFile(file).use { zip ->
+                if (epub.fixedLayout) return@use List(spine.size) { 1 }
                 spine.map { item ->
                     // As the index weighs it, so a page has the same number in Contents and in the margin.
                     val size = zip.getEntry(item.path)?.size?.takeUnless { isContentsFile(item.path) } ?: 0L
@@ -334,6 +338,8 @@ internal class FoliateBook(
                 weights = weights,
                 storyEnd = runCatching { epub.backMatterStart(cache.toc, weights) { indexOf(indexByPath, it) } }.getOrNull(),
                 lastLinear = spine.indexOfLast { it.linear }.takeIf { it >= 0 } ?: spine.lastIndex,
+                fixedLayout = epub.fixedLayout,
+                rightToLeft = epub.rightToLeft,
             )
         }
     }
@@ -351,6 +357,7 @@ private class FoliateReaderSession(
 ) : ReaderSession {
 
     override val title: String = book.title ?: "Reading"
+    override val rightToLeft: Boolean = book.rightToLeft
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -424,6 +431,7 @@ private class FoliateReaderSession(
         initialProgression = target.optDouble("fraction").takeUnless { it.isNaN() },
         storyEnd = book.storyEnd,
         lastResource = book.lastLinear,
+        fixedPages = book.fixedLayout,
     )
 
     // region Hosting
@@ -551,6 +559,7 @@ private class FoliateReaderSession(
         } else {
             position.onPage(href, event.optInt("page"), event.optInt("pages"))
         }
+        position.lastShownResource = event.optInt("lastIndex", index)
         // A continue that ends up somewhere else completes nothing.
         continuing?.let { (from, to) ->
             if (index != from) {

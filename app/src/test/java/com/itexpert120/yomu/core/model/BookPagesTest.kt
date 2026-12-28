@@ -32,6 +32,15 @@ class BookPagesTest {
     }
 
     @Test
+    fun aPictureBooksFilesAreItsPages() {
+        val toc = listOf("p0", "p7").map { ReaderTocItem(it, it, "{}", 0, resourceHref = it) }
+        val cache = ReaderPublicationCache(toc, (0 until 20).associate { "p$it" to 300 }).asFixedPages()
+        val stored = ReaderPublicationCacheCodec.decode(ReaderPublicationCacheCodec.encodeToc(toc), ReaderPublicationCacheCodec.encodeWeights(cache.resourceWeights))!!
+        assertEquals(20, stored.pageCount)
+        assertEquals(listOf(1, 8), stored.startPages())
+    }
+
+    @Test
     fun contentsNameThePageEachEntryStartsOn() {
         fun item(id: String, start: Double? = null, jumpable: Boolean = true) = ReaderTocItem(id, id, if (jumpable) "{}" else null, 0, resourceHref = id.substringBefore('#'), startProgression = start)
         val cache = ReaderPublicationCache(

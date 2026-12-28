@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -272,6 +273,7 @@ internal fun BoxScope.ReaderControls(
     onOpenMenu: () -> Unit,
     actions: ReaderMenuActions,
     chapterProgress: Double = 0.0,
+    rightToLeft: Boolean = false,
     onSeek: (Double) -> Unit = {},
     onScrub: (Float?) -> Unit = {},
     onCloseMenu: () -> Unit = {},
@@ -305,7 +307,9 @@ internal fun BoxScope.ReaderControls(
             // Clear of the menu's disc, and as far from the other edge, so it stands in the middle.
             .padding(start = ProgressBarSide, end = ProgressBarSide, bottom = (margins.numberBottom - discShift).coerceAtLeast(0.dp)),
     ) {
-        ReaderProgressBar(chapterProgress, onSeek, onScrub)
+        CompositionLocalProvider(LocalLayoutDirection provides if (rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            ReaderProgressBar(chapterProgress, onSeek, onScrub)
+        }
     }
     // Back closes the card first; the next one leaves the book.
     val cardOrigin = TransformOrigin(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 1f, 1f)

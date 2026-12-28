@@ -792,6 +792,7 @@ const reportLocation = detail => {
     report('relocate', {
         pageLabel: printedPages(detail, perScreen),
         index: detail.section?.current,
+        lastIndex: lastPageShown(detail.section?.current),
         fraction: Math.min(1, Math.max(0, fraction)),
         measured: Math.min(1, Math.max(0, measured)),
         total: detail.fraction,
@@ -811,6 +812,14 @@ const reportLocation = detail => {
  * The printed page(s) on screen, from the book's page list: the page the screen starts on, and
  * across a spread the one it ends on too ("112–113"). Null when the book has no page list.
  */
+/** Section [index], or the one beside it when a fixed-layout book shows both. */
+const lastPageShown = index => {
+    const r = view.renderer
+    const next = view.book?.sections?.[index + 1]
+    if (!r?.getSpreadOf || !next || innerWidth <= innerHeight) return index
+    return r.getSpreadOf(next)?.index === r.getSpreadOf(view.book.sections[index])?.index ? index + 1 : index
+}
+
 /** Section [index]'s first heading, else its document title; null when it has neither. */
 const sectionHeading = index => {
     const doc = view.renderer?.getContents()?.find(c => c.index === index)?.doc
