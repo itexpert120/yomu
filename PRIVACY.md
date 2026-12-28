@@ -1,6 +1,6 @@
 # Open Reader Privacy Policy
 
-**Effective date:** 26 November 2026
+**Effective date:** 28 December 2026
 
 Open Reader is an offline-first EPUB reader developed by itexpert120. Privacy questions can be sent to [itexpert120@outlook.com](mailto:itexpert120@outlook.com).
 
@@ -19,7 +19,7 @@ Open Reader uses the network only following an explicit user action:
 - **Translate and other apps' text actions:** Open Reader has no translation service of its own. When you choose **Translate** in the look-up sheet, or another app's action (such as Translate or a dictionary app) from the text-selection menu, the selected text is handed on the device to the app you picked, read-only. What that app does with it, including whether it sends it to a network service, is governed by that app's own policy.
 - **Sharing and exporting:** When you share selected text, or export a book's highlights and notes, Open Reader opens Android's share sheet and the content goes only to the app you choose. Importing highlights reads only the file you pick.
 - **Sync (optional, off by default):** If you turn on sync in Settings → Sync, Open Reader keeps your reading data (each book's title, subtitle, author, description and content hash, reading positions and chapter progress, bookmarks, highlights and notes, collections and shelf statuses, reading sessions, synced settings, custom reading themes, and the names of installed fonts) in step across your devices through a server operated for Open Reader on [Convex](https://www.convex.dev/). There is no account: a 12-word sync phrase, created on your device, is the only credential. Every record is encrypted on your device with keys derived from that phrase before it is sent, so the server stores only ciphertext it cannot read, addressed by a hash of a token derived from the phrase; your EPUB files and covers are never uploaded. Sync connects only while Open Reader is open. Anyone with your sync phrase can read and change the synced data, so keep it private. Turning sync off on a device stops it there; you can also delete the synced data from the server in Settings → Sync.
-- **Google Fonts:** When you choose to install a font, Open Reader sends the requested font-family name over HTTPS to Google Fonts and downloads the selected font files from Google-hosted servers.
+- **Google Fonts:** While you browse the font library, Open Reader sends the names of the fonts on screen over HTTPS to Google Fonts to show each in its own letters (samples of some recommended fonts come with the app, and samples already fetched are kept on your device). When you choose to install a font, there or from the offer shown in a book whose language needs one, it sends that font's name and downloads its files from Google-hosted servers. No book or reading history is included.
 - **Web search:** When you choose **Search web**, Open Reader opens a Google search in your external browser. Open Reader does not receive the resulting page or search history.
 - **Pronunciation:** Pronunciation is sent to the text-to-speech service configured on your device. Depending on that provider and your device settings, speech synthesis may be performed locally or by the provider's network service.
 

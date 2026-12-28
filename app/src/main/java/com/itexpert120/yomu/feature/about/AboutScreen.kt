@@ -145,7 +145,7 @@ private data class ProseSection(val heading: String?, val body: String)
 
 @Composable
 private fun PrivacyPage(onBack: () -> Unit) {
-    ProsePage(title = "Privacy", onBack = onBack, sections = PrivacySections, note = "Effective 15 November 2026")
+    ProsePage(title = "Privacy", onBack = onBack, sections = PrivacySections, note = "Effective 28 December 2026")
 }
 
 @Composable
@@ -224,7 +224,7 @@ private val PrivacySections = listOf(
     ProseSection(
         "Offline by default",
         "Imported EPUB files, covers, book metadata, reading positions, chapter " +
-            "progress, bookmarks, highlights, reading statistics, installed fonts, and " +
+            "progress, bookmarks, highlights, notes, reading statistics, installed fonts, and " +
             "settings are stored in Open Reader’s private app storage. Open Reader has no accounts, " +
             "advertising, analytics, or tracking SDKs. Unless you turn on sync or use one " +
             "of the network features below, nothing leaves your device.",
@@ -233,8 +233,9 @@ private val PrivacySections = listOf(
         "Optional sync",
         "Sync is off until you turn it on, and it needs no account. A 12-word phrase " +
             "created on your device is the only credential. When sync is on, your reading " +
-            "positions, chapter progress, bookmarks, highlights, reading sessions, edited " +
-            "book details, saved themes, and settings are encrypted on your device before " +
+            "positions, chapter progress, bookmarks, highlights, notes, collections, reading " +
+            "sessions, book details, saved themes, the names of installed fonts, and settings " +
+            "are encrypted on your device before " +
             "they are uploaded. The sync server, hosted on Convex, stores only ciphertext: " +
             "it cannot read your data or see which books you have. Book files and covers " +
             "are never uploaded. Like any online service, the server receives ordinary " +
@@ -244,14 +245,18 @@ private val PrivacySections = listOf(
     ProseSection(
         "Other network features",
         "When you choose Dictionary “Look up,” Open Reader sends only the selected word " +
-            "and language code over HTTPS to freedictionaryapi.com. When you install a " +
-            "Google Font, Open Reader sends the requested font-family name to " +
-            "fonts.googleapis.com and downloads font files from Google-hosted servers. " +
+            "and language code over HTTPS to freedictionaryapi.com. When you open the " +
+            "Wikipedia tab, or look up a short phrase, it sends the selected words and a " +
+            "language code to Wikipedia for the article’s summary and picture. While you " +
+            "browse the font library, it sends the names of the fonts on screen to Google " +
+            "Fonts to show them in their own letters; when you install a font, it sends that " +
+            "font’s name and downloads its files from Google-hosted servers. " +
             "Those services also receive ordinary connection information such as your IP " +
             "address and user agent. Open Reader does not control their server logs or retention. " +
             "When you choose “Search web,” Open Reader opens a Google search in your external " +
             "browser; the browser and Google then handle that request under their own " +
-            "privacy terms. Pronunciation uses your device’s text-to-speech service.",
+            "privacy terms. Text you hand to another app, such as Translate, is handled by " +
+            "that app. Pronunciation uses your device’s text-to-speech service.",
     ),
     ProseSection(
         "Crash log",
@@ -267,7 +272,7 @@ private val PrivacySections = listOf(
             "the sync server and stops sync on every device; turning sync off on one " +
             "device leaves the synced copy in place for your other devices. Other local " +
             "data remains until you clear Open Reader’s storage or uninstall the app. Open Reader cannot " +
-            "delete logs independently retained by external dictionary, font, browser, " +
+            "delete logs independently retained by external dictionary, encyclopedia, font, browser, " +
             "hosting, or text-to-speech providers.",
     ),
     ProseSection(
