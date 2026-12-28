@@ -205,7 +205,6 @@ This repo uses the single-context domain-doc layout. See `docs/agents/domain.md`
 
 - **Naming**: the user-visible product name is **Open Reader** (`app_name`, About, in-app copy, the `Pictures/Open Reader` cover-export folder). "Yomu" is the codebase/package/design-system name only — never put it in user-facing strings.
 
-- `index.html`, `script.js`, `styles.css` at the repo root are an exported IntelliJ inspection report — not application code; ignore them.
 - `docs/roadmap.md` defines implementation phases and acceptance criteria; consult it before starting a new feature area.
 - Code style is enforced with **Spotless + ktlint** (`./gradlew spotlessApply` to format, `spotlessCheck` to verify), configured in the root `build.gradle.kts` with `.editorconfig` (IntelliJ style; `function-naming`/`property-naming` disabled for Compose/design-system PascalCase). Kotlin sources are LF (`.gitattributes`).
 - The version catalog also includes `androidx.core-splashscreen` (the splash is Stack's desk colour with the Open Reader wordmark), `kotlinx-serialization-json`, `androidx.window` (the reader's tabletop posture), and the Convex Android client (`dev.convex:android-convexmobile`) for sync. There is no login: the sync phrase is the only credential, and the server only ever sees ciphertext.

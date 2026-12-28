@@ -144,7 +144,6 @@ This repo uses the single-context domain-doc layout. See `docs/agents/domain.md`
 
 ## Notes
 
-- `index.html`, `script.js`, `styles.css` at the repo root are an exported IntelliJ inspection report — not application code; ignore them.
 - `docs/roadmap.md` defines implementation phases and acceptance criteria; consult it before starting a new feature area.
 - Code style is enforced with **Spotless + ktlint** (`./gradlew spotlessApply` to format, `spotlessCheck` to verify), configured in the root `build.gradle.kts` with `.editorconfig` (IntelliJ style; `function-naming`/`property-naming` disabled for Compose/design-system PascalCase). Kotlin sources are LF (`.gitattributes`).
 - The version catalog also includes `androidx.core-splashscreen` and `kotlinx-serialization-json`. `INTERNET` is used for dictionary lookups and user-requested Google Fonts downloads; explicit Google web lookup opens the external browser.
