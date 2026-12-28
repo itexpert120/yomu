@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -173,6 +174,8 @@ class YomuSheetMotion internal constructor(
     }
 }
 
+private const val MaxLayoutFrames = 10
+
 /**
  * A sheet's motion. It rises in on its first frame (or starts at rest in previews and with
  * animations off) and calls [onGone] once a dismissal has carried it off its edge.
@@ -187,7 +190,14 @@ fun rememberYomuSheetMotion(onGone: () -> Unit): YomuSheetMotion {
     motion.onGone = { latestOnGone() }
     motion.spec = rememberSettlingSpatialSpring()
     motion.flingPx = with(LocalDensity.current) { YomuSheetFlingVelocity.toPx() }
-    LaunchedEffect(motion) { motion.show() }
+    LaunchedEffect(motion) {
+        // The first layout of a full sheet can outlast a frame; a spring already running would skip
+        // over that time. So it starts on the frame after the content is laid out, off its edge.
+        var waited = 0
+        while (motion.extentPx <= 0f && waited++ < MaxLayoutFrames) withFrameNanos { }
+        if (animate) withFrameNanos { }
+        motion.show()
+    }
     return motion
 }
 

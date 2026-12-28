@@ -45,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -261,7 +260,7 @@ private fun BoxScope.BottomSheetPanel(
             .padding(top = SheetTopClearance)
             .onSizeChanged { motion.extentPx = it.height.toFloat() }
             .graphicsLayer { translationY = size.height * motion.travel }
-            .then(if (outlined) Modifier.dropShadow(sheetShape, Shadow(radius = 40.dp, offset = DpOffset(0.dp, (-6).dp), color = Color.Black.copy(alpha = 0.12f))) else Modifier)
+            .then(if (outlined) Modifier.yomuStretchShadow(corner, UndimmedSheetShadow) else Modifier)
             .clip(sheetShape)
             .background(MaterialTheme.colorScheme.surface)
             // Pure black: the sheet is as black as the dimmed page, so a hairline marks its edge.
@@ -397,6 +396,8 @@ private fun BoxScope.SideSheetPanel(
         CompositionLocalProvider(LocalYomuSheetBottomInset provides inset, LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content() }
     }
 }
+
+private val UndimmedSheetShadow = Shadow(radius = 40.dp, offset = DpOffset(0.dp, (-6).dp), color = Color.Black.copy(alpha = 0.12f))
 
 /** How far below the status bar a sheet at its tallest still leaves the screen showing. */
 private val SheetTopClearance = 24.dp

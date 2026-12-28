@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.Dp
@@ -29,7 +28,8 @@ val YomuFloatingPanelWidth: Dp = 392.dp
 /** The room between the panel and the window's edges. */
 val YomuFloatingPanelMargin: Dp = 20.dp
 
-private val PanelShape = RoundedCornerShape(32.dp)
+private val PanelCorner = 32.dp
+private val PanelShape = RoundedCornerShape(PanelCorner)
 private val PanelShadow = Shadow(radius = 40.dp, spread = (-12).dp, offset = DpOffset(0.dp, 12.dp), color = Color.Black.copy(alpha = 0.28f))
 
 /** Keeps the panel its margin from the top, end and bottom, and out of the system bars. */
@@ -47,7 +47,7 @@ fun Modifier.yomuFloatingPanelInsets(): Modifier {
 
 /** The panel's surface in [colors]. */
 fun Modifier.yomuFloatingPanel(colors: StackColors): Modifier = this
-    .dropShadow(PanelShape, PanelShadow)
+    .yomuStretchShadow(PanelCorner, PanelShadow)
     .clip(PanelShape)
     .background(colors.elevated)
     .border(1.dp, colors.rule, PanelShape)

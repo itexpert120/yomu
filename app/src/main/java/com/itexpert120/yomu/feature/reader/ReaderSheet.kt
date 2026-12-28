@@ -1,14 +1,15 @@
 package com.itexpert120.yomu.feature.reader
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -30,16 +31,20 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +54,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetBottomInset
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
@@ -59,12 +65,14 @@ import com.itexpert120.yomu.core.designsystem.YomuTextField
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
-import com.itexpert120.yomu.core.designsystem.yomuContentSwap
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
 import com.itexpert120.yomu.core.designsystem.yomuSheetHeight
 import com.itexpert120.yomu.core.model.CustomReaderTheme
 import com.itexpert120.yomu.core.model.ReaderSettings
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * The Display sheet: the shared [ReaderDisplayMenu] with the reader's own light controls. Its first
@@ -153,13 +161,7 @@ internal fun ReaderControlsSheetContent(
             },
             modifier = Modifier.padding(horizontal = gutter),
         )
-        AnimatedContent(
-            targetState = page,
-            transitionSpec = { yomuContentSwap(forward = targetState.ordinal > initialState.ordinal) },
-            label = "displayPage",
-            modifier = Modifier.weight(1f, fill = false),
-        ) { shown ->
-            val scroll = rememberScrollState()
+        ReaderDisplayPages(page = page, modifier = Modifier.weight(1f, fill = false)) { shown, scroll ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -189,6 +191,60 @@ internal fun ReaderControlsSheetContent(
         }
     }
 }
+
+/**
+ * The sheet's two pages side by side. The second is composed and measured while the first rests, so
+ * going there only slides what is ready; one value moves both and the sheet's height, and is read in
+ * layout. No fade: each see-through page would be drawn off screen first, every frame. The page out of sight isn't placed: nothing can touch or read it.
+ */
+@Composable
+private fun ReaderDisplayPages(
+    page: ReaderDisplayPage,
+    modifier: Modifier = Modifier,
+    content: @Composable (ReaderDisplayPage, ScrollState) -> Unit,
+) {
+    val at = remember { Animatable(page.ordinal.toFloat()) }
+    var ready by remember { mutableStateOf(page != ReaderDisplayPage.Main) }
+    val scrolls = ReaderDisplayPage.entries.map { rememberScrollState() }
+    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    LaunchedEffect(page) {
+        if (page != ReaderDisplayPage.Main && !ready) {
+            ready = true
+            // Built on the tap after all: let that frame pass before moving.
+            withFrameNanos { }
+        }
+        if (yomuAnimationsEnabled()) at.animateTo(page.ordinal.toFloat(), spec) else at.snapTo(page.ordinal.toFloat())
+        // Each visit starts at the top.
+        scrolls.forEachIndexed { index, scroll -> if (index != page.ordinal) scroll.scrollTo(0) }
+    }
+    LaunchedEffect(Unit) {
+        // Once the sheet has come to rest.
+        delay(PrepareCustomiseMillis)
+        ready = true
+    }
+    Layout(
+        modifier = modifier.fillMaxWidth().clipToBounds(),
+        content = {
+            Box { content(ReaderDisplayPage.Main, scrolls[0]) }
+            if (ready) Box { content(ReaderDisplayPage.Customise, scrolls[1]) }
+        },
+    ) { measurables, constraints ->
+        val pages = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        val position = at.value.coerceIn(0f, 1f)
+        val first = pages.first().height
+        val height = lerp(first, pages.getOrNull(1)?.height ?: first, position)
+        layout(constraints.maxWidth, height) {
+            pages.forEachIndexed { index, placeable ->
+                val away = index - position
+                if (abs(away) < 1f) {
+                    placeable.placeRelativeWithLayer((away * constraints.maxWidth).roundToInt(), 0)
+                }
+            }
+        }
+    }
+}
+
+private const val PrepareCustomiseMillis = 700L
 
 /** Brightness: a thick bar between a dim and a bright sun. Moving it takes over from the system. */
 @Composable
