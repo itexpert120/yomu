@@ -968,6 +968,24 @@ export class Paginator extends HTMLElement {
     async scrollToAnchor(anchor, select) {
         return this.#scrollToAnchor(anchor, select ? 'selection' : 'navigation')
     }
+    /**
+     * Open Reader: laid out again (a new size, font or margin), the page to show is the one with most
+     * of the text that was on screen. The one its first line lands on can be a whole page back, with
+     * that line at its very bottom.
+     */
+    #mostOf(rects) {
+        const map = this.#getRectMapper()
+        const pages = new Map()
+        for (const rect of rects) {
+            const page = Math.floor(map(rect).left / this.size)
+            const at = pages.get(page) ?? { rect, area: 0 }
+            at.area += rect.width * rect.height
+            pages.set(page, at)
+        }
+        let best
+        for (const at of pages.values()) if (!best || at.area > best.area) best = at
+        return best?.rect
+    }
     async #scrollToAnchor(anchor, reason = 'anchor') {
         this.#anchor = anchor
         const rects = uncollapse(anchor)?.getClientRects?.()
@@ -975,8 +993,8 @@ export class Paginator extends HTMLElement {
         if (rects) {
             // when the start of the range is immediately after a hyphen in the
             // previous column, there is an extra zero width rect in that column
-            const rect = Array.from(rects)
-                .find(r => r.width > 0 && r.height > 0) || rects[0]
+            const visible = Array.from(rects).filter(r => r.width > 0 && r.height > 0)
+            const rect = (reason === 'anchor' && !this.scrolled ? this.#mostOf(visible) : visible[0]) ?? rects[0]
             if (!rect) return
             await this.#scrollToRect(rect, reason)
             return
