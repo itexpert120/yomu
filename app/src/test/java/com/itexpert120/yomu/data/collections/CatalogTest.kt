@@ -3,6 +3,7 @@ package com.itexpert120.yomu.data.collections
 import com.itexpert120.yomu.core.model.Book
 import com.itexpert120.yomu.core.model.BookCollection
 import com.itexpert120.yomu.core.model.BookId
+import com.itexpert120.yomu.core.model.BookSeries
 import com.itexpert120.yomu.core.model.LibraryPreferences
 import com.itexpert120.yomu.core.model.ManualStatus
 import org.junit.Assert.assertEquals
@@ -53,6 +54,20 @@ class CatalogTest {
         val open = catalog(unread).tabs(emptyList(), emptySet(), LibraryTabKeys.ON_HOLD)
         assertTrue(open.visible.any { it.key == LibraryTabKeys.ON_HOLD && it.count == 0 })
         assertEquals(LibraryTabKeys.ON_HOLD, open.selected)
+    }
+
+    @Test
+    fun aSeriesOfTwoOrMoreHasItsOwnRow() {
+        fun inSeries(id: String, series: String, vararg collections: String) = entry(id, collections = collections).let { it.copy(book = it.book.copy(series = BookSeries(series))) }
+        val catalog = catalog(unread, inSeries("a", "The Expanse", "c1"), inSeries("b", "the expanse "), inSeries("alone", "Dune"), collections = listOf(fantasy))
+        val tabs = catalog.tabs(emptyList(), emptySet(), LibraryTabKeys.DEFAULT)
+        val series = tabs.visible.last()
+        assertEquals("The Expanse", series.label)
+        assertEquals(2, series.count)
+        assertEquals(listOf(series), tabs.visible.filter { it.isSeries })
+        assertEquals(listOf("unread", "alone"), catalog.entries.filter { it.belongsTo(LibraryTabKeys.DEFAULT) }.map { it.book.id.value })
+        // Down to one book, the open row closes.
+        assertEquals(LibraryTabKeys.DEFAULT, catalog(inSeries("b", "The Expanse")).tabs(emptyList(), emptySet(), series.key).selected)
     }
 
     @Test

@@ -414,11 +414,13 @@ class LibraryViewModel @Inject constructor(
         val inProgress = entries.map { it.book }.inProgress().map { projected.getValue(it) }
         val shelf = inputs.place.shelf
         val tabs = catalog.tabs(prefs.tabOrder, prefs.hiddenTabs, shelf ?: LibraryTabKeys.DEFAULT)
-        // A collection that is gone (deleted here or on a synced device, or hidden) closes.
+        // A collection or series that is gone (deleted here or on a synced device, or hidden) closes.
         val place = if (shelf != null && tabs.selected != shelf) inputs.place.copy(shelf = null) else inputs.place
         val sorted = entries.sortedBy(prefs.sortMode)
+        // A series reads in its own order, whatever the library's.
+        val bySeries by lazy { entries.sortedBy(SortMode.Series) }
         val pages = tabs.visible.map { tab ->
-            LibraryPage(tab.key, sorted.mapNotNull { entry -> projected.getValue(entry.book).takeIf { entry.belongsTo(tab.key) } })
+            LibraryPage(tab.key, (if (tab.isSeries) bySeries else sorted).mapNotNull { entry -> projected.getValue(entry.book).takeIf { entry.belongsTo(tab.key) } })
         }
         val query = search.query.trim()
         return LibraryUiState(

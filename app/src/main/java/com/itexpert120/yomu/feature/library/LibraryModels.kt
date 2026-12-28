@@ -70,7 +70,7 @@ internal fun authorSurname(author: String): String {
 /** What an import stores when the book names no author (`ImportBooksUseCase`). */
 internal const val UNKNOWN_AUTHOR = "Unknown author"
 
-/** The books of one collection, sorted. */
+/** The books of one collection or series, sorted. */
 data class LibraryPage(val key: String, val books: List<LibraryBook>)
 
 /** Which page of the library is open: the library itself, or one collection. */
@@ -123,10 +123,10 @@ data class LibraryUiState(
 
     /** The books of the page on screen. */
     val books: List<LibraryBook>
-        get() = place.shelf?.let(::page) ?: (page(LibraryTabKeys.DEFAULT) + collections.flatMap { page(it.key) }).distinctBy { it.id }
+        get() = place.shelf?.let(::page) ?: (page(LibraryTabKeys.DEFAULT) + shelves.flatMap { page(it.key) }).distinctBy { it.id }
 
-    /** The reader's own collections that show, in their order. */
-    val collections: List<LibraryTab> get() = tabs.filter { it.isCollection }
+    /** The rows under the library's own books: the reader's collections in their order, then the series. */
+    val shelves: List<LibraryTab> get() = tabs.filter { it.isCollection || it.isSeries }
 
     fun page(key: String): List<LibraryBook> = pages.firstOrNull { it.key == key }?.books.orEmpty()
 

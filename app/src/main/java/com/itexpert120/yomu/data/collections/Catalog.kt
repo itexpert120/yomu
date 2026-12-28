@@ -6,12 +6,17 @@ import com.itexpert120.yomu.core.model.BookId
 import com.itexpert120.yomu.core.model.ManualStatus
 import com.itexpert120.yomu.core.model.ShelfStatus
 import com.itexpert120.yomu.core.model.shelfStatus
+import java.text.Collator
 
-/** One book in the library with the ids of the collections it is in. */
-data class CatalogEntry(val book: Book, val collectionIds: Set<String>) {
-    /** Whether this book is listed under [key]: the books in no collection, a shelf status, or a collection it is in. */
+/**
+ * One book in the library with the ids of the collections it is in, and the key of its series
+ * ([LibraryTabKeys.series]) when the library has another book of it ([Catalog] fills that in).
+ */
+data class CatalogEntry(val book: Book, val collectionIds: Set<String>, val seriesKey: String? = null) {
+    /** Whether this book is listed under [key]: the books in no collection or series, a shelf status, or a collection or series it is in. */
     fun belongsTo(key: String): Boolean {
-        if (key == LibraryTabKeys.DEFAULT) return collectionIds.isEmpty()
+        if (key == LibraryTabKeys.DEFAULT) return collectionIds.isEmpty() && seriesKey == null
+        if (LibraryTabKeys.isSeries(key)) return seriesKey == key
         LibraryTabKeys.status(key)?.let { return book.shelfStatus == it }
         return LibraryTabKeys.collectionId(key)?.let { it in collectionIds } ?: false
     }
@@ -26,7 +31,16 @@ class Catalog(entries: List<CatalogEntry>, val collections: List<BookCollection>
     // A synced membership can arrive before its collection does. Until then that
     // membership is left out.
     val entries: List<CatalogEntry> = collections.mapTo(HashSet()) { it.id }.let { known ->
-        entries.map { if (known.containsAll(it.collectionIds)) it else it.copy(collectionIds = it.collectionIds intersect known) }
+        // One book isn't a series yet: it stays with the others.
+        val series = entries.mapNotNull { it.book.series?.let { s -> LibraryTabKeys.series(s.name) } }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        entries.map { entry ->
+            val seriesKey = entry.book.series?.let { LibraryTabKeys.series(it.name) }?.takeIf { it in series }
+            if (seriesKey == entry.seriesKey && known.containsAll(entry.collectionIds)) {
+                entry
+            } else {
+                entry.copy(collectionIds = entry.collectionIds intersect known, seriesKey = seriesKey)
+            }
+        }
     }
 
     private val byId: Map<String, CatalogEntry> by lazy { this.entries.associateBy { it.book.id.value } }
@@ -71,8 +85,8 @@ class Catalog(entries: List<CatalogEntry>, val collections: List<BookCollection>
     }
 
     /**
-     * Every tab, shown or not: Default first, then the status tabs, then the collections, each group in
-     * the user's [order]; tabs the order doesn't mention (a new collection) keep their default place.
+     * Every tab, shown or not: Default first, then the status tabs, then the collections, then the
+     * series by name, each group in the user's [order]; tabs the order doesn't mention (a new collection) keep their default place.
      */
     private fun allTabs(order: List<String>): List<LibraryTab> {
         fun count(key: String) = entries.count { it.belongsTo(key) }
@@ -80,7 +94,10 @@ class Catalog(entries: List<CatalogEntry>, val collections: List<BookCollection>
             collections.map { c ->
                 val key = LibraryTabKeys.collection(c.id)
                 LibraryTab(key, c.name, count(key), isCollection = true)
-            }
+            } +
+            entries.filter { it.seriesKey != null }.groupBy { it.seriesKey }.values
+                .map { books -> LibraryTab(books.first().seriesKey!!, books.first().book.series!!.name.trim(), books.size) }
+                .sortedWith(compareBy(Collator.getInstance()) { it.label })
         val rank = order.withIndex().associate { (index, key) -> key to index }
         return defaults.withIndex()
             .sortedWith(
@@ -98,7 +115,7 @@ class Catalog(entries: List<CatalogEntry>, val collections: List<BookCollection>
     }
 }
 
-/** A library tab: Default, a shelf status ([status]) or one of the user's collections. */
+/** A library tab: Default, a shelf status ([status]), one of the user's collections or a series. */
 data class LibraryTab(
     val key: String,
     val label: String,
@@ -107,6 +124,7 @@ data class LibraryTab(
     val status: ShelfStatus? = null,
 ) {
     val collectionId: String? get() = LibraryTabKeys.collectionId(key)
+    val isSeries: Boolean get() = LibraryTabKeys.isSeries(key)
     val hideable: Boolean get() = isHideableTab(key)
     val showsOnlyWhenFilled: Boolean get() = isOptionalTab(key)
 }
@@ -124,8 +142,14 @@ object LibraryTabKeys {
     const val ON_HOLD = "onHold"
     const val DROPPED = "dropped"
     private const val COLLECTION_PREFIX = "c:"
+    private const val SERIES_PREFIX = "s:"
 
     fun collection(id: String) = COLLECTION_PREFIX + id
+
+    /** One key however the books write the name: "The Expanse", "the expanse ". */
+    fun series(name: String) = SERIES_PREFIX + name.trim().lowercase()
+
+    fun isSeries(key: String) = key.startsWith(SERIES_PREFIX)
 
     /** The collection id a tab key refers to, or null for Default and status tabs. */
     fun collectionId(key: String): String? = if (key.startsWith(COLLECTION_PREFIX)) key.substring(COLLECTION_PREFIX.length) else null
@@ -147,9 +171,10 @@ private val StatusTabs: List<Pair<String, ShelfStatus?>> = listOf(
 /** What the user may hide: their own collections. */
 fun isHideableTab(key: String) = LibraryTabKeys.collectionId(key) != null
 
-/** Default, then the status tabs, then the collections: the order only moves tabs within their group. */
+/** Default, then the status tabs, then the collections, then the series: the order only moves tabs within their group. */
 private fun tabGroup(key: String): Int = when {
     key == LibraryTabKeys.DEFAULT -> 0
+    LibraryTabKeys.isSeries(key) -> 3
     LibraryTabKeys.collectionId(key) == null -> 1
     else -> 2
 }

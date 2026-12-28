@@ -80,8 +80,8 @@ import com.itexpert120.yomu.feature.collections.ManageTabsSheet
 private const val RootPage = "root"
 
 /**
- * The library as the reader arranged it: the books in no collection first, then each collection in
- * their order as a row of covers, which opens as a page of its own (or in place, beside the sidebar
+ * The library as the reader arranged it: the books in no collection or series first, then each
+ * collection in their order and each series of two books or more, as a row of covers, which opens as a page of its own (or in place, beside the sidebar
  * that lists them).
  */
 @Composable
@@ -266,7 +266,7 @@ private fun ShelfPage(
     headerActions: @Composable RowScope.() -> Unit,
 ) {
     val books = state.page(key)
-    val collections = if (key == LibraryTabKeys.DEFAULT) state.collections else emptyList()
+    val collections = if (key == LibraryTabKeys.DEFAULT) state.shelves else emptyList()
     val large = onBack == null
     val statusTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val navBottom = stackPageBottom()
@@ -418,7 +418,7 @@ private fun PageHeader(
     }
 }
 
-/** One of the reader's collections in the library: its name, which opens it, over a row of its covers. */
+/** One of the reader's collections, or a series, in the library: its name, which opens it, over a row of its covers. */
 @Composable
 private fun CollectionShelf(
     label: String,
