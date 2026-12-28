@@ -11,11 +11,11 @@ import kotlinx.coroutines.delay
 private const val NoticeMillis = 4_000L
 
 /**
- * "Highlight deleted · Undo" by the thumb, for 4 seconds; Undo puts the same
- * row back. [onTimeout] gets the notice's key so a newer deletion's notice is never the one closed.
+ * "Highlight deleted" or "Book finished", with Undo, by the thumb for 4 seconds; Undo puts it back as
+ * it was. [onTimeout] gets the notice's key so a newer notice is never the one closed.
  */
 @Composable
-internal fun AnnotationUndoNotice(undo: AnnotationUndo?, onUndo: (Long) -> Unit, onTimeout: (Long) -> Unit) {
+internal fun ReaderUndoNotice(undo: ReaderUndo?, onUndo: (Long) -> Unit, onTimeout: (Long) -> Unit) {
     val currentOnTimeout by rememberUpdatedState(onTimeout)
     LaunchedEffect(undo?.key) {
         val key = undo?.key ?: return@LaunchedEffect

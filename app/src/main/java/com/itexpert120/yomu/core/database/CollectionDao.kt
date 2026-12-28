@@ -58,7 +58,12 @@ interface CollectionDao {
     @Query("DELETE FROM book_collections WHERE bookId IN (:bookIds)")
     suspend fun deleteMembershipsForBooks(bookIds: List<String>)
 
-    @Query("UPDATE books SET manualStatus = :status, shelfEditedAt = :editedAt WHERE id IN (:bookIds)")
+    /** Finished by hand is finished now, for Statistics and sync; any other status takes that back unless the book was read to its end. */
+    @Query(
+        "UPDATE books SET manualStatus = :status, shelfEditedAt = :editedAt, " +
+            "finishedAt = CASE WHEN :status = 'Finished' THEN CASE WHEN finishedAt = 0 THEN :editedAt ELSE finishedAt END " +
+            "WHEN progress < 1.0 THEN 0 ELSE finishedAt END WHERE id IN (:bookIds)",
+    )
     suspend fun setManualStatus(bookIds: List<String>, status: String?, editedAt: Long)
 
     // shelfEditedAt is the stored name of a book's collections-and-status edit time.

@@ -8,6 +8,8 @@ import com.itexpert120.yomu.core.database.HighlightDao
 import com.itexpert120.yomu.core.database.YomuDatabase
 import com.itexpert120.yomu.core.model.Book
 import com.itexpert120.yomu.core.model.BookId
+import com.itexpert120.yomu.core.model.ManualStatus
+import com.itexpert120.yomu.core.model.ShelfStatus
 import com.itexpert120.yomu.core.storage.BookFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +30,7 @@ class RoomBookRepository @Inject constructor(
     private val chapterReading: ChapterReading,
     private val bookFiles: BookFiles,
     private val publications: PublicationIndex,
+    private val finishHolds: FinishHolds,
 ) : BookRepository {
 
     private val deletionMutex = Mutex()
@@ -52,6 +55,7 @@ class RoomBookRepository @Inject constructor(
                 chapterReading.mark(id, chapterIds, read = true)
             }
         }
+        finishHolds.release(chapters.keys)
     }
 
     override suspend fun markUnread(id: BookId) = markUnread(listOf(id))
@@ -85,6 +89,7 @@ class RoomBookRepository @Inject constructor(
             }
         }
         publications.forget(ids)
+        finishHolds.release(ids)
     }
 
     override suspend fun updateMetadata(
@@ -104,8 +109,16 @@ class RoomBookRepository @Inject constructor(
 
     override suspend fun readingTarget(id: BookId): ReadingTarget? {
         val row = dao.getReadingTarget(id.value) ?: return null
-        return ReadingTarget(storagePath = row.storagePath, locatorJson = row.locatorJson, title = row.title)
+        return ReadingTarget(
+            storagePath = row.storagePath,
+            locatorJson = row.locatorJson,
+            title = row.title,
+            finished = ShelfStatus.of(row.progress, ManualStatus.fromStoredName(row.manualStatus)?.takeUnless { it.pinned }) == ShelfStatus.Finished,
+            finishHeld = withContext(Dispatchers.IO) { finishHolds.isHeld(id) },
+        )
     }
+
+    override suspend fun holdFinish(id: BookId) = finishHolds.hold(id)
 
     override suspend fun saveProgress(id: BookId, snapshot: ReadingProgressSnapshot) {
         val now = System.currentTimeMillis()
@@ -122,6 +135,7 @@ class RoomBookRepository @Inject constructor(
                 currentChapterId = snapshot.chapterId,
                 completed = snapshot.completed,
                 lastOpenedAt = now,
+                finishedAt = snapshot.finishedAt.takeIf { it > 0L } ?: now,
             )
             chapterReading.recordPosition(id, snapshot, now)
         }

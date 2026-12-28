@@ -42,6 +42,26 @@ class ReadingPositionTest {
     }
 
     @Test
+    fun tellsTheStoryFromWhatFollowsIt() {
+        val hrefs = listOf("a", "b", "c", "popup")
+        val position = ReadingPosition(
+            listOf(section("one", 0)),
+            hrefs,
+            List(4) { 1 },
+            ReaderLayout.Paged,
+            storyEnd = StoryPlace(1, 0.5),
+            lastResource = 2,
+        )
+        fun past(href: String, progression: Double) = position.onLocator(href, progression, null, null).pastStory
+        assertEquals(listOf(false, false, true, true), listOf(past("a", 1.0), past("b", 0.25), past("b", 0.5), past("c", 0.0)))
+
+        // The last file reading on reaches ends the book, not one only a link opens.
+        position.onPage("c", pageIndex = 0, totalPages = 1)
+        assertTrue(position.onLocator("c", 0.0, null, null).completed)
+        assertNull(yenPress().onLocator("r3.xhtml", 0.0, null, null).pastStory)
+    }
+
+    @Test
     fun scrollModeCanReachActualBottom() {
         val position = ReadingPosition(listOf(section("only", 0)), listOf("a"), listOf(1), ReaderLayout.Scroll)
         position.onScrollMeasured("a", 1.0)

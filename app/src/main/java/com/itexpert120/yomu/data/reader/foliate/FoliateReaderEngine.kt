@@ -39,6 +39,8 @@ import com.itexpert120.yomu.core.reader.ReaderSession
 import com.itexpert120.yomu.core.reader.ReaderTocItem
 import com.itexpert120.yomu.data.diagnostics.CrashLog
 import com.itexpert120.yomu.data.reader.ReadingPosition
+import com.itexpert120.yomu.data.reader.StoryPlace
+import com.itexpert120.yomu.data.reader.backMatterStart
 import com.itexpert120.yomu.data.reader.readium.ReadiumEpubParser
 import com.itexpert120.yomu.reader.epub.EpubBook
 import com.itexpert120.yomu.reader.web.FoliateReader
@@ -282,20 +284,25 @@ internal class FoliateBook(
     /** The same items as locator hrefs, written exactly as Readium writes them. */
     val readingOrder: List<String>,
     val weights: List<Int>,
+    /** Where the story is over, when the book says; and the last file reading on reaches. */
+    val storyEnd: StoryPlace?,
+    val lastLinear: Int,
 ) {
     private val indexByPath: Map<String, Int> = HashMap<String, Int>().apply {
         paths.forEachIndexed { index, path -> putIfAbsent(path, index) }
     }
 
     /** The section a locator href points into, or -1. */
-    fun indexOfHref(href: String?): Int {
-        val path = href?.substringBefore('#')?.substringBefore('?')?.removePrefix("/") ?: return -1
-        return indexByPath[path] ?: indexByPath[Uri.decode(path)] ?: -1
-    }
+    fun indexOfHref(href: String?): Int = indexOf(indexByPath, href)
 
     companion object {
-        fun read(file: File, cache: ReaderPublicationCache): FoliateBook {
-            val (title, spine) = EpubBook.open(file).use { it.title to it.spine }
+        private fun indexOf(indexByPath: Map<String, Int>, href: String?): Int {
+            val path = href?.substringBefore('#')?.substringBefore('?')?.removePrefix("/") ?: return -1
+            return indexByPath[path] ?: indexByPath[Uri.decode(path)] ?: -1
+        }
+
+        fun read(file: File, cache: ReaderPublicationCache): FoliateBook = EpubBook.open(file).use { epub ->
+            val spine = epub.spine
             // Prefer the exact href strings Readium's parser produced (TOC targets and its resource keys)
             // so positions compare equal with stored ones; encode the rest the same way.
             val known = HashMap<String, String>()
@@ -307,13 +314,17 @@ internal class FoliateBook(
                     ceil(size.coerceAtLeast(1L) / 1024.0).toInt().coerceAtLeast(1)
                 }
             }
-            return FoliateBook(
+            val indexByPath = HashMap<String, Int>()
+            spine.forEach { indexByPath.putIfAbsent(it.path, it.index) }
+            FoliateBook(
                 file = file,
-                title = title,
+                title = epub.title,
                 paths = spine.map { it.path },
                 mediaTypes = spine.map { it.mediaType },
                 readingOrder = spine.map { known[it.path] ?: Uri.encode(it.path, "/") },
                 weights = weights,
+                storyEnd = runCatching { epub.backMatterStart(cache.toc, weights) { indexOf(indexByPath, it) } }.getOrNull(),
+                lastLinear = spine.indexOfLast { it.linear }.takeIf { it >= 0 } ?: spine.lastIndex,
             )
         }
     }
@@ -401,6 +412,8 @@ private class FoliateReaderSession(
         layout = initialSettings.layout,
         initialHref = target.optInt("index", -1).let { book.readingOrder.getOrNull(it) },
         initialProgression = target.optDouble("fraction").takeUnless { it.isNaN() },
+        storyEnd = book.storyEnd,
+        lastResource = book.lastLinear,
     )
 
     // region Hosting

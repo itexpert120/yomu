@@ -46,7 +46,10 @@ A key turns the page the way a tap would. In Scroll it moves by just under a scr
 - A book's length is a page count: 250 words a page, worked out from the size of its chapter files. A book with printed page numbers shows those in the reader. A percentage shows only until the contents are indexed.
 - Time left uses the reader's own speed in this book, or 250 words a minute until there is enough reading to go by.
 - Reading time counts only while the reader is open and in front.
-- **A book becomes Finished only at the end of its last file.** Notes, an index or a preview chapter after the story all have to be paged through first.
+- **A book finishes at the end of its story.** Reading on past it into an afterword, acknowledgements, notes, an index, "about the author" or a preview of another book finishes the book; an epilogue is still story. The book says where that is: its own landmarks, guide and `epub:type` first, then well-known titles in the contents. When neither is clear, only the last page of the last file counts. Never a percentage.
+- Jumping there (contents, search, a link, the progress bar) finishes nothing.
+- The bottom capsule says "Book finished", with **Undo**. Undone, the book stays on Reading on this device until it is marked Finished by hand. A book On hold or Dropped keeps that status and shows no capsule.
+- Page counts and time left still cover the whole book.
 
 ## Display
 

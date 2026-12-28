@@ -117,6 +117,9 @@ data class ReaderLocator(
     val completedSharedChapterIds: List<String> = emptyList(),
     // True only when the actual final page/end of the publication has been reached.
     val completed: Boolean = false,
+    // Whether this is past the end of the story, in the notes, index or preview after it. Null when
+    // the book doesn't make clear where its story ends.
+    val pastStory: Boolean? = null,
     // The printed page on screen, from the book's page list: "112", or "112–113" across a spread.
     // Null when the book has no page list (or the engine can't place one).
     val pageLabel: String? = null,

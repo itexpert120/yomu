@@ -9,6 +9,9 @@ data class ReadingTarget(
     val storagePath: String,
     val locatorJson: String?,
     val title: String,
+    val finished: Boolean = false,
+    /** The reader took a finish back: reading doesn't finish this book again. */
+    val finishHeld: Boolean = false,
 )
 
 data class ReadingProgressSnapshot(
@@ -24,6 +27,8 @@ data class ReadingProgressSnapshot(
     val completedChapterId: String? = null,
     val completedSharedChapterIds: List<String> = emptyList(),
     val completed: Boolean,
+    // When another device finished the book, for a finish taken over from it; 0 = now.
+    val finishedAt: Long = 0L,
 )
 
 /**
@@ -67,4 +72,7 @@ interface BookRepository {
 
     suspend fun readingTarget(id: BookId): ReadingTarget?
     suspend fun saveProgress(id: BookId, snapshot: ReadingProgressSnapshot)
+
+    /** The reader took "Book finished" back: only [markRead] (or the status Finished) finishes it now. */
+    suspend fun holdFinish(id: BookId) = Unit
 }

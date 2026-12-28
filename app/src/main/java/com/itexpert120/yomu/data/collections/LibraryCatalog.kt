@@ -9,6 +9,7 @@ import com.itexpert120.yomu.core.model.BookCollection
 import com.itexpert120.yomu.core.model.BookId
 import com.itexpert120.yomu.core.model.ManualStatus
 import com.itexpert120.yomu.data.books.BookRepository
+import com.itexpert120.yomu.data.books.FinishHolds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.util.UUID
@@ -25,6 +26,7 @@ class LibraryCatalog @Inject constructor(
     private val books: BookRepository,
     private val database: YomuDatabase,
     private val dao: CollectionDao,
+    private val finishHolds: FinishHolds,
 ) {
     fun observe(): Flow<Catalog> = combine(
         books.observeBooks(),
@@ -49,6 +51,7 @@ class LibraryCatalog @Inject constructor(
     suspend fun setManualStatus(ids: List<BookId>, status: ManualStatus?) {
         if (ids.isEmpty()) return
         dao.setManualStatus(ids.map { it.value }, status?.name, now())
+        if (status == ManualStatus.Finished) finishHolds.release(ids)
     }
 
     suspend fun setMembership(collectionId: String, ids: List<BookId>, member: Boolean) {

@@ -5,10 +5,14 @@ import org.xmlpull.v1.XmlPullParser
 import java.io.Closeable
 import java.io.File
 import java.net.URLDecoder
+import java.util.Locale
 import java.util.zip.ZipFile
 
 /** One file of the reading order (a chapter, usually), addressed by its path inside the zip. */
-data class SpineItem(val index: Int, val path: String, val mediaType: String)
+data class SpineItem(val index: Int, val path: String, val mediaType: String, val linear: Boolean = true)
+
+/** A place the book names by its role ([types]: `bodymatter`, `acknowledgments`, …). */
+data class EpubLandmark(val types: Set<String>, val path: String, val fragment: String?)
 
 /**
  * An opened EPUB: its title and reading order. Only the container and the package document are read
@@ -18,12 +22,34 @@ class EpubBook private constructor(
     private val zip: ZipFile,
     val title: String?,
     val spine: List<SpineItem>,
+    private val guide: List<EpubLandmark>,
+    private val navPath: String?,
 ) : Closeable {
+
+    /** The named places of the navigation document's landmarks and the package's guide. */
+    val landmarks: List<EpubLandmark> by lazy {
+        guide + (navPath?.let { path -> runCatching { landmarks(readText(path), path.substringBeforeLast('/', "")) }.getOrNull() }.orEmpty())
+    }
 
     /** The raw text of a file inside the book, e.g. a chapter's XHTML. */
     fun readText(path: String): String {
         val entry = zip.getEntry(path) ?: throw EpubException("Missing file in book: $path")
         return zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) }
+    }
+
+    /** The first few KB of a file inside the book: its head and what its body opens with. */
+    fun readHead(path: String, bytes: Int = 8 * 1024): String {
+        val entry = zip.getEntry(path) ?: throw EpubException("Missing file in book: $path")
+        val buffer = ByteArray(bytes)
+        var read = 0
+        zip.getInputStream(entry).use { input ->
+            while (read < bytes) {
+                val count = input.read(buffer, read, bytes - read)
+                if (count < 0) break
+                read += count
+            }
+        }
+        return String(buffer, 0, read, Charsets.UTF_8)
     }
 
     override fun close() = zip.close()
@@ -35,10 +61,12 @@ class EpubBook private constructor(
                 val opfPath = rootfilePath(zip)
                 val opfDir = opfPath.substringBeforeLast('/', missingDelimiterValue = "")
                 val pkg = parsePackage(zip, opfPath)
-                val spine = pkg.spineIds.mapNotNull { id -> pkg.manifest[id] }
-                    .mapIndexed { index, item -> SpineItem(index, resolve(opfDir, item.href), item.mediaType) }
+                val spine = pkg.spine.mapNotNull { ref -> pkg.manifest[ref.id]?.let { it to ref.linear } }
+                    .mapIndexed { index, (item, linear) -> SpineItem(index, resolve(opfDir, item.href), item.mediaType, linear) }
                 if (spine.isEmpty()) throw EpubException("Book has no reading order")
-                return EpubBook(zip, pkg.title, spine)
+                val guide = pkg.guide.map { (type, href) -> landmark(setOf(type), opfDir, href) }
+                val nav = pkg.manifest.values.firstOrNull { "nav" in it.properties.split(' ') }
+                return EpubBook(zip, pkg.title, spine, guide, nav?.let { resolve(opfDir, it.href) })
             } catch (e: Exception) {
                 zip.close()
                 throw if (e is EpubException) e else EpubException("Couldn't read book", e)
@@ -56,16 +84,45 @@ class EpubBook private constructor(
             throw EpubException("Not an EPUB: no package document")
         }
 
-        private class ManifestItem(val href: String, val mediaType: String)
+        private class ManifestItem(val href: String, val mediaType: String, val properties: String)
 
-        private class Package(val title: String?, val manifest: Map<String, ManifestItem>, val spineIds: List<String>)
+        private class SpineRef(val id: String, val linear: Boolean)
+
+        private class Package(
+            val title: String?,
+            val manifest: Map<String, ManifestItem>,
+            val spine: List<SpineRef>,
+            val guide: List<Pair<String, String>>,
+        )
+
+        private fun landmark(types: Set<String>, baseDir: String, href: String) = EpubLandmark(
+            types = types.mapTo(HashSet()) { it.lowercase(Locale.ROOT) },
+            path = resolve(baseDir, href),
+            fragment = href.substringAfter('#', "").ifEmpty { null },
+        )
+
+        /** The landmarks list of the navigation document [nav]; by pattern, as it may not parse as XML. */
+        internal fun landmarks(nav: String, baseDir: String): List<EpubLandmark> {
+            val list = LANDMARKS_NAV.find(nav)?.groupValues?.get(1) ?: return emptyList()
+            return LINK.findAll(list).mapNotNull { link ->
+                val href = HREF.find(link.value)?.groupValues?.get(1) ?: return@mapNotNull null
+                val types = TYPE.find(link.value)?.groupValues?.get(1)?.split(' ')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+                if (types.isEmpty()) null else landmark(types, baseDir, href.replace("&amp;", "&"))
+            }.toList()
+        }
+
+        private val LANDMARKS_NAV = Regex("""<nav\b[^>]*epub:type\s*=\s*["'][^"']*\blandmarks\b[^"']*["'][^>]*>(.*?)</nav>""", RegexOption.DOT_MATCHES_ALL)
+        private val LINK = Regex("""<a\b[^>]*>""")
+        private val HREF = Regex("""href\s*=\s*["']([^"']+)["']""")
+        private val TYPE = Regex("""epub:type\s*=\s*["']([^"']+)["']""")
 
         private fun parsePackage(zip: ZipFile, opfPath: String): Package {
             val entry = zip.getEntry(opfPath) ?: throw EpubException("Missing package document")
             val parser = newParser(zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) })
             var title: String? = null
             val manifest = HashMap<String, ManifestItem>()
-            val spine = ArrayList<String>()
+            val spine = ArrayList<SpineRef>()
+            val guide = ArrayList<Pair<String, String>>()
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
                 if (parser.eventType != XmlPullParser.START_TAG) continue
                 when (parser.name.localName()) {
@@ -75,14 +132,20 @@ class EpubBook private constructor(
                         val id = parser.getAttributeValue(null, "id")
                         val href = parser.getAttributeValue(null, "href")
                         if (id != null && href != null) {
-                            manifest[id] = ManifestItem(href, parser.getAttributeValue(null, "media-type").orEmpty())
+                            manifest[id] = ManifestItem(href, parser.getAttributeValue(null, "media-type").orEmpty(), parser.getAttributeValue(null, "properties").orEmpty())
                         }
                     }
 
-                    "itemref" -> parser.getAttributeValue(null, "idref")?.let(spine::add)
+                    "itemref" -> parser.getAttributeValue(null, "idref")?.let { spine += SpineRef(it, parser.getAttributeValue(null, "linear") != "no") }
+
+                    "reference" -> {
+                        val type = parser.getAttributeValue(null, "type")
+                        val href = parser.getAttributeValue(null, "href")
+                        if (type != null && href != null) guide += type to href
+                    }
                 }
             }
-            return Package(title, manifest, spine)
+            return Package(title, manifest, spine, guide)
         }
 
         /** Resolves an href relative to the package document's folder into a zip path. */

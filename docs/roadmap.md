@@ -8,7 +8,6 @@ What has been built, phase by phase, and what hasn't. The goals and deliverables
 
 - Whole-book read-aloud has a player and a media service but no controls, so nobody can start it.
 - `books.series` is never filled in at import.
-- A book is Finished only at the end of its last file, so one with notes or a preview chapter after the story tends to stay on Reading.
 
 ## Phase 0: Project Baseline
 
@@ -310,7 +309,7 @@ Acceptance criteria:
 [Kobalt](https://github.com/nicoverbruggen/kobalt) is an open-source EPUB reader for e-ink devices. Compared on 28 December 2026, these are the parts worth considering. None is planned until chosen.
 
 1. Turn pages with volume keys, page-turner remotes and keyboards. **Built.**
-2. Let a book finish at the end of the story, not its last file.
+2. Let a book finish at the end of the story, not its last file. **Built.**
 3. Read series and volume number at import, and sort by them.
 4. Controls for whole-book read-aloud.
 5. Fonts from the reader's own files, and importing a folder.

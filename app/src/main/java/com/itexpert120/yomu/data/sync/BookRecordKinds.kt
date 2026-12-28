@@ -11,6 +11,8 @@ import com.itexpert120.yomu.data.books.ChapterReadState
 import com.itexpert120.yomu.data.settings.ReaderSettingsRepository
 import com.itexpert120.yomu.data.stats.StatsRepository
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import javax.inject.Inject
@@ -41,12 +43,15 @@ internal class MetaKind @Inject constructor(private val dao: SyncDao) : RecordKi
 
 /** A newer reading position from another device, offered instead of silently moving this one. */
 @Serializable
+@OptIn(ExperimentalSerializationApi::class)
 data class ProgressOffer(
     val sha256: String,
     val locatorJson: String,
     val progress: Float,
     val device: String?,
     val hlc: String,
+    // When the other device finished the book; 0 = it hasn't (or an offer stored by an older version).
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val finishedAt: Long = 0L,
 )
 
 /** A book's reading position and read/unread state. */
@@ -83,7 +88,7 @@ internal class ProgressKind @Inject constructor(private val dao: SyncDao, privat
             state.clearOffer(id)
             return stored(remote)
         }
-        state.putOffer(ProgressOffer(id, remote.locator, remote.progress, ctx.device, ctx.hlc.encode()))
+        state.putOffer(ProgressOffer(id, remote.locator, remote.progress, ctx.device, ctx.hlc.encode(), remote.finishedAt))
         // The ledger keeps this device's position; reading on here will then be the newest change.
         return Applied(local.payload)
     }

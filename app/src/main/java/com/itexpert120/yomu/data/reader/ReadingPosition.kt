@@ -17,6 +17,10 @@ internal class ReadingPosition<T>(
     layout: ReaderLayout,
     initialHref: String? = null,
     initialProgression: Double? = null,
+    // Where the back matter begins, when the book says ([backMatterStart]).
+    private val storyEnd: StoryPlace? = null,
+    // The last resource reading on reaches; any after it are only linked to.
+    private val lastResource: Int = readingOrder.lastIndex,
 ) {
     /** A logical TOC section starting at [startProgression] of reading-order resource [resourceIndex]. */
     data class Section<out T>(
@@ -117,6 +121,10 @@ internal class ReadingPosition<T>(
             completedChapterId = completedSectionId,
             completedSharedChapterIds = completedSectionId?.let { sectionsSharingStart[it] }.orEmpty(),
             completed = metrics.completed,
+            pastStory = storyEnd?.let { end ->
+                val index = resourceIndexOf(href)
+                index > end.resourceIndex || (index == end.resourceIndex && (progression ?: 0.0) >= end.progression - 1e-6)
+            },
             chapterSizeLeft = metrics.sectionSizeLeft,
             bookSizeLeft = (metrics.totalSize - metrics.coordinate).coerceAtLeast(0.0),
             bookSizeRead = metrics.coordinate,
@@ -199,6 +207,7 @@ internal class ReadingPosition<T>(
             locatorProgress = locatorProgression ?: 0.0,
             resourceWeights = weights,
             sections = boundaries,
+            lastResource = lastResource,
         )
     }
 }
@@ -218,6 +227,7 @@ internal data class PositionSnapshot(
     val completedChapterId: String?,
     val completedSharedChapterIds: List<String>,
     val completed: Boolean,
+    val pastStory: Boolean? = null,
     // Resource weight (KB of text files) left in the section and the book, and before this point.
     val chapterSizeLeft: Double? = null,
     val bookSizeLeft: Double? = null,
@@ -238,6 +248,7 @@ internal data class PositionSnapshot(
         completedChapterId = completedChapterId,
         completedSharedChapterIds = completedSharedChapterIds,
         completed = completed,
+        pastStory = pastStory,
         chapterSizeLeft = chapterSizeLeft,
         bookSizeLeft = bookSizeLeft,
         bookSizeRead = bookSizeRead,
@@ -267,6 +278,7 @@ private fun calculateLogicalProgress(
     locatorProgress: Double,
     resourceWeights: List<Int>,
     sections: List<SectionBoundary>,
+    lastResource: Int,
 ): LogicalProgress {
     if (resourceIndex !in resourceWeights.indices || resourceWeights.isEmpty()) {
         return LogicalProgress(0.0, -1, null, false)
@@ -312,7 +324,7 @@ private fun calculateLogicalProgress(
         bookProgress = (coordinate / totalWeight).coerceIn(0.0, 1.0),
         sectionIndex = sectionIndex,
         sectionProgress = sectionProgress,
-        completed = resourceIndex == weights.lastIndex && resourceProgress >= 0.999,
+        completed = resourceIndex == lastResource && resourceProgress >= 0.999,
         coordinate = coordinate,
         totalSize = totalWeight,
         sectionSizeLeft = sectionSizeLeft,

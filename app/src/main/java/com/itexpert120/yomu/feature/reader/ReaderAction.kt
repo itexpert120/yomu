@@ -107,8 +107,8 @@ sealed interface ReaderAction {
     data object AcceptSyncOffer : ReaderAction
     data object DismissSyncOffer : ReaderAction
 
-    /** Puts back the highlight or bookmark the undo notice [key] is about. */
-    data class UndoDelete(val key: Long) : ReaderAction
+    /** Takes back what the undo notice [key] is about: a deletion, or the book finishing. */
+    data class Undo(val key: Long) : ReaderAction
     data class DismissUndo(val key: Long) : ReaderAction
 
     /** Export / import of the book's highlights and notes (Browse → Highlights). */
@@ -282,7 +282,7 @@ internal fun ReaderAction.toExperienceAction(): ReadingExperienceAction? = when 
 
     ReaderAction.DismissSyncOffer -> ReadingExperienceAction.DismissSyncOffer
 
-    is ReaderAction.UndoDelete -> ReadingExperienceAction.UndoDelete(key)
+    is ReaderAction.Undo -> ReadingExperienceAction.Undo(key)
 
     is ReaderAction.DismissUndo -> ReadingExperienceAction.DismissUndo(key)
 

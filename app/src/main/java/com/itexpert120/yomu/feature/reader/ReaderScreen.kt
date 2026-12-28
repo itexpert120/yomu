@@ -736,9 +736,9 @@ private fun ReaderNotices(state: ReaderUiState, onAction: (ReaderAction) -> Unit
     SaveFailureNotice(settingsError?.let { "Settings not saved" }) { onAction(ReaderAction.RetrySettings) }
     SaveFailureNotice(annotationError?.let { "Highlight not saved" }) { onAction(ReaderAction.RetryAnnotations) }
     val undo = state.experience.undo.takeIf { settingsError == null && annotationError == null }
-    AnnotationUndoNotice(
+    ReaderUndoNotice(
         undo = undo,
-        onUndo = { onAction(ReaderAction.UndoDelete(it)) },
+        onUndo = { onAction(ReaderAction.Undo(it)) },
         onTimeout = { onAction(ReaderAction.DismissUndo(it)) },
     )
     val transferNotice = state.annotationTransfer.notice.takeIf { settingsError == null && annotationError == null && undo == null }

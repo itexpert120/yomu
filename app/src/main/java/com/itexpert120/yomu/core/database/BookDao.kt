@@ -11,7 +11,7 @@ interface BookDao {
 
     /** Single-row projection used by the reader opening path. */
     @Query(
-        "SELECT storagePath, locatorJson, title FROM books WHERE id = :id",
+        "SELECT storagePath, locatorJson, title, progress, manualStatus FROM books WHERE id = :id",
     )
     suspend fun getReadingTarget(id: String): ReadingTargetRow?
 
@@ -79,7 +79,7 @@ interface BookDao {
             "lastOpenedAt = :lastOpenedAt, " +
             "startedAt = CASE WHEN startedAt = 0 THEN :lastOpenedAt ELSE startedAt END, " +
             "finishedAt = CASE WHEN :completed = 1 THEN " +
-            "CASE WHEN finishedAt = 0 THEN :lastOpenedAt ELSE finishedAt END " +
+            "CASE WHEN finishedAt = 0 THEN :finishedAt ELSE finishedAt END " +
             "ELSE 0 END WHERE id = :id",
     )
     suspend fun updateProgress(
@@ -91,6 +91,7 @@ interface BookDao {
         currentChapterId: String?,
         completed: Boolean,
         lastOpenedAt: Long,
+        finishedAt: Long,
     )
 
     @Query("DELETE FROM books WHERE id IN (:ids)")
@@ -252,6 +253,8 @@ data class ReadingTargetRow(
     val storagePath: String,
     val locatorJson: String?,
     val title: String,
+    val progress: Float,
+    val manualStatus: String?,
 )
 
 /** Lightweight projection of a reading session: when it started and how long it lasted. */

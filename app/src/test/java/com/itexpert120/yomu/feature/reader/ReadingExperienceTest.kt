@@ -4,6 +4,7 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentManager
 import com.itexpert120.yomu.core.model.Book
 import com.itexpert120.yomu.core.model.BookId
+import com.itexpert120.yomu.core.model.ManualStatus
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.reader.BookmarkAnchor
 import com.itexpert120.yomu.core.reader.HighlightStyle
@@ -497,6 +498,89 @@ class ReadingExperienceTest {
         )
     }
 
+    private fun page(name: String, pastStory: Boolean) = locator().copy(locatorJson = "{$name}", pastStory = pastStory)
+
+    private suspend fun ReadingExperience.openAt(session: FakeReaderSession, first: ReaderLocator) {
+        start()
+        awaitCondition { state.value.navigator === session }
+        session.renderState.value = ReaderRenderState.Ready("chapter.xhtml")
+        awaitCondition { state.value.renderState is ReaderRenderState.Ready }
+        moveTo(session, first)
+    }
+
+    private suspend fun ReadingExperience.moveTo(session: FakeReaderSession, to: ReaderLocator) {
+        session.currentLocator.value = to
+        awaitCondition { state.value.locator?.locatorJson == to.locatorJson }
+    }
+
+    @Test
+    fun readingPastTheStoryFinishesTheBookAndUndoHoldsIt() = runBlocking {
+        val books = FakeBookRepository()
+        val session = FakeReaderSession()
+        val experience = createExperience(
+            engine = FakeReaderEngine(ReaderOpenResult(session, ReaderPublicationCache())),
+            books = books,
+            scope = this,
+            progressSaveIntervalMillis = Long.MAX_VALUE,
+        )
+        experience.openAt(session, page("last", pastStory = false))
+        assertNull(experience.state.value.undo)
+
+        experience.moveTo(session, page("notes", pastStory = true))
+        awaitCondition { experience.state.value.undo is ReaderUndo.Finished }
+        // Saved at once, not at the next interval.
+        awaitCondition { books.savedProgress.lastOrNull()?.completed == true }
+
+        experience.dispatch(ReadingExperienceAction.Undo(experience.state.value.undo!!.key))
+        awaitCondition { books.savedProgress.last().completed.not() }
+        assertEquals(listOf(BOOK_ID), books.held)
+        assertNull(experience.state.value.undo)
+
+        // Going back and reading past the end again doesn't finish it a second time.
+        experience.moveTo(session, page("last", pastStory = false))
+        experience.moveTo(session, page("notes", pastStory = true))
+        assertNull(experience.state.value.undo)
+        experience.close()
+    }
+
+    @Test
+    fun jumpingPastTheStoryFinishesNothing() = runBlocking {
+        val books = FakeBookRepository()
+        val session = FakeReaderSession()
+        val experience = createExperience(
+            engine = FakeReaderEngine(ReaderOpenResult(session, ReaderPublicationCache())),
+            books = books,
+            scope = this,
+        )
+        experience.openAt(session, page("middle", pastStory = false))
+
+        experience.dispatch(ReadingExperienceAction.Navigate(ReaderNavigation.Locator("{notes}")))
+        experience.moveTo(session, page("notes", pastStory = true))
+        experience.close()
+        awaitCondition { books.savedProgress.lastOrNull()?.locatorJson == "{notes}" }
+
+        assertNull(experience.state.value.undo)
+        assertTrue(books.savedProgress.none { it.completed })
+    }
+
+    @Test
+    fun aBookOnHoldFinishesWithoutANotice() = runBlocking {
+        val books = FakeBookRepository()
+        books.book.value = Book(BOOK_ID, "Title", "Author", manualStatus = ManualStatus.OnHold)
+        val session = FakeReaderSession()
+        val experience = createExperience(
+            engine = FakeReaderEngine(ReaderOpenResult(session, ReaderPublicationCache())),
+            books = books,
+            scope = this,
+        )
+        experience.openAt(session, page("last", pastStory = false))
+        experience.moveTo(session, page("notes", pastStory = true))
+        awaitCondition { books.savedProgress.lastOrNull()?.completed == true }
+
+        assertNull(experience.state.value.undo)
+        experience.close()
+    }
+
     @Test fun wallClockChangesDoNotChangeElapsedReadingTime() = runBlocking {
         var wall = 10_000L
         var elapsed = 0L
@@ -717,9 +801,9 @@ class ReadingExperienceTest {
 
             experience.dispatch(ReadingExperienceAction.DeleteEditingHighlight)
             awaitCondition { highlights.items.value.isEmpty() }
-            val undo = experience.state.value.undo as AnnotationUndo.Highlight
+            val undo = experience.state.value.undo as ReaderUndo.Highlight
             assertEquals("highlight-1", undo.highlight.id)
-            experience.dispatch(ReadingExperienceAction.UndoDelete(undo.key))
+            experience.dispatch(ReadingExperienceAction.Undo(undo.key))
             awaitCondition { highlights.items.value.isNotEmpty() }
             val restored = highlights.items.value.single()
             assertEquals("highlight-1", restored.id)
@@ -733,11 +817,11 @@ class ReadingExperienceTest {
             awaitCondition { experience.state.value.currentPageBookmarked }
             experience.dispatch(ReadingExperienceAction.DeleteBookmark("bookmark-1"))
             awaitCondition { !experience.state.value.currentPageBookmarked }
-            val bookmarkUndo = experience.state.value.undo as AnnotationUndo.Bookmark
+            val bookmarkUndo = experience.state.value.undo as ReaderUndo.Bookmark
             // A stale notice's timeout leaves a newer one alone.
             experience.dispatch(ReadingExperienceAction.DismissUndo(undo.key))
             assertSame(bookmarkUndo, experience.state.value.undo)
-            experience.dispatch(ReadingExperienceAction.UndoDelete(bookmarkUndo.key))
+            experience.dispatch(ReadingExperienceAction.Undo(bookmarkUndo.key))
             awaitCondition { experience.state.value.currentPageBookmarked }
             assertEquals(listOf("bookmark-1"), bookmarks.restoredIds)
         } finally {
@@ -1181,7 +1265,8 @@ class ReadingExperienceTest {
 
     private class FakeBookRepository : BookRepository {
         var failWrites = false
-        private val book = MutableStateFlow<Book?>(null)
+        val book = MutableStateFlow<Book?>(null)
+        val held = mutableListOf<BookId>()
         val savedProgress = mutableListOf<ReadingProgressSnapshot>()
 
         override fun observeBooks(): Flow<List<Book>> = MutableStateFlow(emptyList())
@@ -1214,6 +1299,10 @@ class ReadingExperienceTest {
             locatorJson = "{saved}",
             title = "Stored title",
         )
+
+        override suspend fun holdFinish(id: BookId) {
+            held += id
+        }
 
         override suspend fun saveProgress(id: BookId, snapshot: ReadingProgressSnapshot) {
             check(!failWrites) { "progress failed" }

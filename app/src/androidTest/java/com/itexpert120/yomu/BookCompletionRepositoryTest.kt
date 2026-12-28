@@ -11,6 +11,7 @@ import com.itexpert120.yomu.core.reader.ReaderPublicationCache
 import com.itexpert120.yomu.core.reader.ReaderTocItem
 import com.itexpert120.yomu.core.storage.BookFiles
 import com.itexpert120.yomu.data.books.ChapterReading
+import com.itexpert120.yomu.data.books.FinishHolds
 import com.itexpert120.yomu.data.books.PublicationIndex
 import com.itexpert120.yomu.data.books.RoomBookRepository
 import kotlinx.coroutines.flow.first
@@ -45,7 +46,7 @@ class BookCompletionRepositoryTest {
             val dao = database.bookDao()
             val chapters = ChapterReading(dao, database)
             val publications = PublicationIndex(dao, database, engine, this)
-            val repository = RoomBookRepository(dao, database, database.highlightDao(), database.bookmarkDao(), database.collectionDao(), chapters, BookFiles(ApplicationProvider.getApplicationContext(), this), publications)
+            val repository = RoomBookRepository(dao, database, database.highlightDao(), database.bookmarkDao(), database.collectionDao(), chapters, BookFiles(ApplicationProvider.getApplicationContext(), this), publications, FinishHolds(ApplicationProvider.getApplicationContext()))
             publications.remember(
                 BookId("a"),
                 ReaderPublicationCache(toc = listOf(ReaderTocItem("chapter#one", "One", "{}", 0), ReaderTocItem("chapter#two", "Two", "{}", 0))),

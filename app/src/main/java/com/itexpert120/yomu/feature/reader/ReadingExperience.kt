@@ -34,6 +34,7 @@ import com.itexpert120.yomu.data.dictionary.LookupTerm
 import com.itexpert120.yomu.data.encyclopedia.WikipediaRepository
 import com.itexpert120.yomu.data.encyclopedia.WikipediaResult
 import com.itexpert120.yomu.data.highlights.HighlightRepository
+import com.itexpert120.yomu.data.reader.BookFinish
 import com.itexpert120.yomu.data.settings.ReaderSettingsRepository
 import com.itexpert120.yomu.data.stats.ReadingWriteQueue
 import com.itexpert120.yomu.data.stats.StatsRepository
@@ -91,17 +92,22 @@ enum class LookupTab(val label: String) {
 
 data class WikipediaUiState(val loading: Boolean = true, val result: WikipediaResult? = null)
 
-/** A highlight or bookmark just deleted, kept while its Undo notice is up. */
-sealed interface AnnotationUndo {
+/** What just happened that can be taken back, kept while its Undo notice is up. */
+sealed interface ReaderUndo {
     val key: Long
     val message: String
 
-    data class Highlight(override val key: Long, val highlight: ReaderHighlight) : AnnotationUndo {
+    data class Highlight(override val key: Long, val highlight: ReaderHighlight) : ReaderUndo {
         override val message: String get() = "Highlight deleted"
     }
 
-    data class Bookmark(override val key: Long, val bookmark: ReaderBookmark) : AnnotationUndo {
+    data class Bookmark(override val key: Long, val bookmark: ReaderBookmark) : ReaderUndo {
         override val message: String get() = "Bookmark deleted"
+    }
+
+    /** The story's end was read past: taken back, the book stays Reading until it is finished by hand. */
+    data class Finished(override val key: Long) : ReaderUndo {
+        override val message: String get() = "Book finished"
     }
 }
 
@@ -159,7 +165,7 @@ data class ReadingExperienceState(
     // A picture opened from the page, and what became of saving it.
     val viewedImage: ReaderImage? = null,
     val imageMessage: String? = null,
-    val undo: AnnotationUndo? = null,
+    val undo: ReaderUndo? = null,
 ) {
     /** The page on screen: its printed number, else its place by length. */
     val shownPage: String? get() = pageLabel?.trim()?.takeIf { it.isNotEmpty() } ?: page?.let(BookPages::number)
@@ -172,7 +178,7 @@ data class ReadingExperienceState(
 }
 
 /** Another device is further on in this book, [progress] (0..1) of the way through. */
-data class SyncOfferUi(val device: String?, val progress: Double, val locatorJson: String)
+data class SyncOfferUi(val device: String?, val progress: Double, val locatorJson: String, val finishedAt: Long = 0L)
 
 internal sealed interface ReadingExperienceEvent {
     data object ToggleChrome : ReadingExperienceEvent
@@ -220,7 +226,7 @@ internal sealed interface ReadingExperienceAction {
     data class SetHighlightNote(val id: String, val note: String) : ReadingExperienceAction
     data object CopyEditingHighlight : ReadingExperienceAction
     data object ShareEditingHighlight : ReadingExperienceAction
-    data class UndoDelete(val key: Long) : ReadingExperienceAction
+    data class Undo(val key: Long) : ReadingExperienceAction
     data class DismissUndo(val key: Long) : ReadingExperienceAction
     data class SelectLookupTab(val tab: LookupTab) : ReadingExperienceAction
     data object LookUpInEnglish : ReadingExperienceAction
@@ -382,6 +388,13 @@ internal class ReadingExperience(
     private val wikipediaCache = mutableMapOf<String, WikipediaResult>()
     private var bookAuthor: String? = null
     private var undoKey = 0L
+
+    // Whether this book is finished, by where reading has got to.
+    private var finish = BookFinish()
+    private var finishedElsewhereAt = 0L
+
+    // On hold or Dropped, which stand whatever is read.
+    private var statusPinned = false
     private data class AnnotationWrite(val message: String, val persist: suspend () -> Unit)
     private val annotationWrites = ArrayDeque<AnnotationWrite>()
     private var annotationJob: Job? = null
@@ -393,6 +406,7 @@ internal class ReadingExperience(
         scope.launch {
             books.observeBook(bookId).collect { book ->
                 bookAuthor = book?.author?.takeIf { it.isNotBlank() }
+                statusPinned = book?.manualStatus?.pinned == true
                 _state.update { it.copy(coverImagePath = book?.coverImagePath) }
             }
         }
@@ -427,7 +441,7 @@ internal class ReadingExperience(
         }
         scope.launch {
             syncOffer.collect { offer ->
-                val ui = offer?.let { SyncOfferUi(it.device, it.progress.toDouble().coerceIn(0.0, 1.0), it.locatorJson) }
+                val ui = offer?.let { SyncOfferUi(it.device, it.progress.toDouble().coerceIn(0.0, 1.0), it.locatorJson, it.finishedAt) }
                 _state.update { it.copy(syncOffer = ui) }
             }
         }
@@ -468,7 +482,13 @@ internal class ReadingExperience(
             ReadingExperienceAction.CloseEditingHighlight -> _state.update { it.copy(editingHighlight = null) }
 
             ReadingExperienceAction.AcceptSyncOffer -> {
-                _state.value.syncOffer?.let { navigate(ReaderNavigation.Locator(it.locatorJson)) }
+                _state.value.syncOffer?.let { offer ->
+                    navigate(ReaderNavigation.Locator(offer.locatorJson))
+                    if (offer.finishedAt > 0L) {
+                        finish.finishedElsewhere()
+                        finishedElsewhereAt = offer.finishedAt
+                    }
+                }
                 dismissSyncOffer()
             }
 
@@ -511,7 +531,7 @@ internal class ReadingExperience(
 
             ReadingExperienceAction.ShareEditingHighlight -> _state.value.editingHighlight?.let { selectionOutlet.share(it.text) }
 
-            is ReadingExperienceAction.UndoDelete -> undoDelete(action.key)
+            is ReadingExperienceAction.Undo -> undo(action.key)
 
             is ReadingExperienceAction.DismissUndo -> _state.update { if (it.undo?.key == action.key) it.copy(undo = null) else it }
 
@@ -547,8 +567,14 @@ internal class ReadingExperience(
     private fun recordJump(coalesce: Boolean = false) {
         val origin = lastLocator ?: return
         jumps.recordJump(origin, coalesce)
-        pagesRead.jumped()
+        leavePage()
         showJumpBack()
+    }
+
+    /** The next position is somewhere the reader jumped to, not read on to. */
+    private fun leavePage() {
+        pagesRead.jumped()
+        finish.jumped(elapsedMillis())
     }
 
     private fun showJumpBack() {
@@ -579,7 +605,7 @@ internal class ReadingExperience(
     private fun jumpBack() {
         val active = session ?: return
         val origin = jumps.pop() ?: return
-        pagesRead.jumped()
+        leavePage()
         active.goToLocator(origin.locatorJson)
         showJumpBack()
     }
@@ -661,6 +687,7 @@ internal class ReadingExperience(
                 if (!isCurrent(generation)) return@launch endTrace()
                 publication?.let { primeTocTitles(it.toc) }
 
+                target?.let { finish = BookFinish(finished = it.finished, held = it.finishHeld) }
                 ReaderOpenTrace.mark("reader.target-settings-resolved")
                 applySettings(initialSettings, persist = false)
                 val openedResult = target?.let {
@@ -790,7 +817,7 @@ internal class ReadingExperience(
                 launch {
                     opened.linkJumps.collect { origin ->
                         jumps.recordJump(origin)
-                        pagesRead.jumped()
+                        leavePage()
                         showJumpBack()
                     }
                 }
@@ -869,12 +896,12 @@ internal class ReadingExperience(
         val active = session ?: return
         when (target) {
             ReaderNavigation.NextChapter -> {
-                pagesRead.jumped()
+                leavePage()
                 active.nextChapter()
             }
 
             ReaderNavigation.PreviousChapter -> {
-                pagesRead.jumped()
+                leavePage()
                 active.previousChapter()
             }
 
@@ -1107,7 +1134,7 @@ internal class ReadingExperience(
     private fun deleteBookmark(id: String) {
         val deleted = _state.value.bookmarks.firstOrNull { it.id == id }
         mutateAnnotation("Bookmark wasn't deleted.") { bookmarks.delete(id) }
-        if (deleted != null) _state.update { it.copy(undo = AnnotationUndo.Bookmark(++undoKey, deleted)) }
+        if (deleted != null) _state.update { it.copy(undo = ReaderUndo.Bookmark(++undoKey, deleted)) }
     }
 
     private fun deleteEditingHighlight() {
@@ -1119,7 +1146,7 @@ internal class ReadingExperience(
         // The sheet's copy is the freshest (a note just typed); the list's otherwise.
         val deleted = _state.value.editingHighlight?.takeIf { it.id == id }
             ?: _state.value.highlights.firstOrNull { it.id == id }
-        if (deleted != null) _state.update { it.copy(undo = AnnotationUndo.Highlight(++undoKey, deleted)) }
+        if (deleted != null) _state.update { it.copy(undo = ReaderUndo.Highlight(++undoKey, deleted)) }
         mutateAnnotation("Highlight wasn't deleted.") {
             highlights.delete(id)
             _state.update { if (it.editingHighlight?.id == id) it.copy(editingHighlight = null) else it }
@@ -1152,12 +1179,13 @@ internal class ReadingExperience(
     }
 
     // Puts the row back with its own id, so sync sees the same highlight or bookmark return.
-    private fun undoDelete(key: Long) {
+    private fun undo(key: Long) {
         val undo = _state.value.undo?.takeIf { it.key == key } ?: return
         _state.update { it.copy(undo = null) }
         when (undo) {
-            is AnnotationUndo.Highlight -> mutateAnnotation("Highlight wasn't restored.") { highlights.restore(bookId, undo.highlight) }
-            is AnnotationUndo.Bookmark -> mutateAnnotation("Bookmark wasn't restored.") { bookmarks.restore(bookId, undo.bookmark) }
+            is ReaderUndo.Highlight -> mutateAnnotation("Highlight wasn't restored.") { highlights.restore(bookId, undo.highlight) }
+            is ReaderUndo.Bookmark -> mutateAnnotation("Bookmark wasn't restored.") { bookmarks.restore(bookId, undo.bookmark) }
+            is ReaderUndo.Finished -> undoFinish()
         }
     }
 
@@ -1214,6 +1242,9 @@ internal class ReadingExperience(
             jumpBackJob?.cancel()
             _state.update { it.copy(jumpBack = null) }
         }
+        val wasFinished = finish.finished
+        val finished = finish.onPosition(locator.locatorJson, locator.pastStory, locator.completed, elapsedMillis())
+        val justFinished = finished && !wasFinished && !statusPinned
         val progression = locator.bookProgress
         val resolved = locator.chapterTitle ?: locator.chapterId?.let { tocTitles[it] }
         if (!resolved.isNullOrBlank()) lastChapterTitle = resolved
@@ -1236,9 +1267,19 @@ internal class ReadingExperience(
         val chapterChanged = currentChapterId != null && locator.chapterId != currentChapterId
         if (progression != null && opened.renderState.value is ReaderRenderState.Ready) {
             scheduleProgressSave(locator.toProgressSnapshot(progression))
-            if (chapterChanged) persistPendingProgress()
+            if (chapterChanged || finished != wasFinished) persistPendingProgress()
+            if (justFinished) _state.update { it.copy(undo = ReaderUndo.Finished(++undoKey)) }
         }
+        if (!finished && _state.value.undo is ReaderUndo.Finished) _state.update { it.copy(undo = null) }
         currentChapterId = locator.chapterId
+    }
+
+    /** "Book finished" taken back: it is being read again, and stays so. */
+    private fun undoFinish() {
+        finish.undo()
+        readingWrites.enqueue { books.holdFinish(bookId) }
+        lastLocator?.let { locator -> locator.bookProgress?.let { scheduleProgressSave(locator.toProgressSnapshot(it)) } }
+        persistPendingProgress()
     }
 
     private fun failOpen(generation: Long, endTrace: () -> Unit) {
@@ -1343,7 +1384,8 @@ internal class ReadingExperience(
         sharedChapterIds = sharedChapterIds,
         completedChapterId = completedChapterId,
         completedSharedChapterIds = completedSharedChapterIds,
-        completed = completed,
+        completed = finish.finished,
+        finishedAt = finishedElsewhereAt,
     )
 
     /** One look-up in the sheet's history: a dictionary [word] in [language], or a short [phrase]. */
