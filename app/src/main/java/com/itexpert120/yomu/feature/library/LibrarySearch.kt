@@ -15,7 +15,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -60,10 +63,16 @@ internal fun LibrarySearchSheet(
     YomuBottomSheet(visible = state.searchActive, onDismiss = onDismiss, scrollable = false, tall = true) { dismiss ->
         Column(Modifier.yomuSheetHeight(fill = true)) {
             YomuSheetHeader(title = "Search", onClose = dismiss)
-            SearchField(state.searchQuery, onQueryChange, onSubmit)
+            // Kept here as well: the state comes back a moment later, which would undo fast typing.
+            var text by remember { mutableStateOf(state.searchQuery) }
+            val type = { value: String ->
+                text = value
+                onQueryChange(value)
+            }
+            SearchField(text, type, onSubmit)
             val query = state.searchQuery.trim()
             when {
-                query.isEmpty() -> RecentSearches(state.recentSearches, onQueryChange, onForget)
+                query.isEmpty() -> RecentSearches(state.recentSearches, type, onForget)
 
                 state.results.isEmpty() -> YomuEmptyState(
                     title = "No matches",

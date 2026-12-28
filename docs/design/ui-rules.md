@@ -58,6 +58,10 @@ Four, and only one open at a time. A choice card over its own sheet is the one e
 ## 5. Touch and motion
 
 - Every target is at least 48 by 48, even when it looks smaller.
+- Back shrinks the page in place under the finger, then swaps it for the one before in a fast short crossfade. The same everywhere.
+- On a phone the tabs float in a capsule with search beside it. Pages slide side by side with the pill; nothing is resized around it.
+- A page's title is one title: it shrinks as the page scrolls, and is never swapped for another.
+- A sheet floats, with a handle, at one of two heights. What scrolls under its title dissolves; no lines.
 - Things grow from where they were tapped: cards from the button, sheets from the bottom edge.
 - Sheets follow the finger and settle on a spring. Cards take about 0.2 s, sheets about 0.35 s.
 - No bounce, blur, zoom or 3D, except the page curl. Springs settle without passing their end.

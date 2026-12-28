@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -57,6 +58,7 @@ import com.itexpert120.yomu.core.designsystem.YomuIconButton
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
+import com.itexpert120.yomu.core.designsystem.yomuPinnedHeaderRule
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
 import com.itexpert120.yomu.core.designsystem.yomuSheetHeight
@@ -338,10 +340,12 @@ private fun ContentsPage(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .yomuScrollEdgeRule(top = listState.canScrollBackward),
+                        // A pinned volume heading does this itself.
+                        .yomuScrollEdgeRule(top = listState.canScrollBackward && rows.none { it is ContentsRow.Volume }),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 72.dp + LocalYomuSheetBottomInset.current),
                 ) {
                     contentsItems(
+                        list = listState,
                         rows = rows,
                         chapterProgress = chapterProgress,
                         onToggle = { section -> expanded = if (section in expanded) expanded - section else expanded + section },
@@ -375,6 +379,7 @@ private fun ContentsPage(
 }
 
 private fun LazyListScope.contentsItems(
+    list: LazyListState,
     rows: List<ContentsRow>,
     chapterProgress: Double?,
     onToggle: (Int) -> Unit,
@@ -405,7 +410,7 @@ private fun LazyListScope.contentsItems(
             is ContentsRow.Volume -> {
                 flush()
                 stickyHeader(key = row.key, contentType = "volume") {
-                    ContentsVolumeRow(row, onClick = { onToggle(row.section) })
+                    ContentsVolumeRow(row, pinned = { list.hasPinned(row.key) }, onClick = { onToggle(row.section) })
                 }
             }
         }
@@ -413,10 +418,16 @@ private fun LazyListScope.contentsItems(
     flush()
 }
 
+/** Whether the heading with [key] is held at the top with the list scrolled under it. */
+private fun LazyListState.hasPinned(key: Any): Boolean {
+    val heading = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return false
+    return heading.offset <= 0 && (firstVisibleItemIndex > heading.index || firstVisibleItemScrollOffset > 0)
+}
+
 /** A volume's heading, pinned while its chapters scroll under it; a tap folds it. */
 @Composable
-private fun ContentsVolumeRow(row: ContentsRow.Volume, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(YomuTheme.stack.sheet)) {
+private fun ContentsVolumeRow(row: ContentsRow.Volume, pinned: () -> Boolean, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().yomuPinnedHeaderRule(pinned).background(YomuTheme.stack.sheet)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -431,7 +442,6 @@ private fun ContentsVolumeRow(row: ContentsRow.Volume, onClick: () -> Unit) {
             ContentsVolumeTitle(row.title, row.chapters, row.read, here = row.holdsCurrent && !row.expanded)
             ContentsChevron(row.expanded)
         }
-        ReaderRule()
     }
 }
 
@@ -561,13 +571,12 @@ private fun <T> GroupedList(
     LazyColumn(
         state = listState,
         modifier = Modifier
-            .fillMaxSize()
-            .yomuScrollEdgeRule(top = listState.canScrollBackward),
+            .fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = YomuTheme.space.lg + LocalYomuSheetBottomInset.current),
     ) {
         groups.forEachIndexed { groupIndex, group ->
             stickyHeader(key = "g$groupIndex", contentType = "chapter") {
-                ReaderListHeading(group.title ?: "Elsewhere in the book", trailing = trailing.takeIf { groupIndex == 0 })
+                ReaderListHeading(group.title ?: "Elsewhere in the book", modifier = Modifier.yomuPinnedHeaderRule { listState.hasPinned("g$groupIndex") }, trailing = trailing.takeIf { groupIndex == 0 })
             }
             items(group.items.size, contentType = { "annotation" }) { index ->
                 row(group.items[index])

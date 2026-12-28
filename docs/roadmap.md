@@ -319,6 +319,10 @@ Acceptance criteria:
 
 Its own source is MIT, but its rendering engine is GPL and the combined app AGPL. Take ideas, not engine code.
 
+## Phase 14: Floating Navigation and Back
+
+**Status: Built, not fully checked on devices.** Five tuned reading fonts and new page colours; floating sheets with two heights; a back gesture that shrinks the page in place; floating tabs with search beside them; titles that shrink with the scroll. Not yet done: menus following a back gesture under the finger (they close towards their button on release).
+
 ## Phase 13: Mihon-Inspired Tablet Adaptation
 
 **Status: Complete, then redesigned.** Tablets now follow Apple Books on iPad: places along the top, a book beside the library in landscape, Settings and Statistics in two columns from 840dp, and sheets at the side.
