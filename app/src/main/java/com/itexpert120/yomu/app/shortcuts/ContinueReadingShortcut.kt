@@ -118,7 +118,7 @@ class ContinueReadingShortcut @Inject constructor(
     }
 
     /**
-     * The cover on the launcher's icon background, inside the adaptive icon's safe circle, with the
+     * The cover on the shortcuts' background, inside the adaptive icon's safe circle, with the
      * covers' small rounded corners. Null when there is no readable cover.
      */
     private fun coverIcon(path: String?): IconCompat? {
@@ -128,7 +128,7 @@ class ContinueReadingShortcut @Inject constructor(
         val cover = decodeCover(file, coverHeight) ?: return null
         val icon = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(icon)
-        canvas.drawColor(ContextCompat.getColor(context, R.color.yomu_launcher_background))
+        canvas.drawColor(ContextCompat.getColor(context, R.color.yomu_shortcut_background))
         val coverWidth = coverHeight * cover.width / cover.height.toFloat()
         val bounds = RectF((size - coverWidth) / 2f, (size - coverHeight) / 2f, (size + coverWidth) / 2f, (size + coverHeight) / 2f)
         val radius = size * CORNER_SHARE
