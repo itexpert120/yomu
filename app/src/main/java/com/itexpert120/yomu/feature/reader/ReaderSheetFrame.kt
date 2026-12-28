@@ -37,8 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.itexpert120.yomu.core.designsystem.LabelMinGap
+import com.itexpert120.yomu.core.designsystem.SheetCloseButton
 import com.itexpert120.yomu.core.designsystem.StackType
-import com.itexpert120.yomu.core.designsystem.YomuIconButton
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.fitted
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -80,7 +80,7 @@ internal fun <T> ReaderPagerTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = horizontalInset, end = horizontalInset - 12.dp),
+            .padding(start = horizontalInset, end = horizontalInset - 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BoxWithConstraints(Modifier.weight(1f)) {
@@ -155,6 +155,6 @@ internal fun <T> ReaderPagerTabs(
                 }
             }
         }
-        YomuIconButton(icon = StackIcons.Close, contentDescription = "Close", onClick = onClose, tint = stack.muted)
+        SheetCloseButton(onClose)
     }
 }

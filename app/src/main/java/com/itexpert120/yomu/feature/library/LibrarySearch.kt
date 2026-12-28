@@ -57,8 +57,8 @@ internal fun LibrarySearchSheet(
     onForget: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    YomuBottomSheet(visible = state.searchActive, onDismiss = onDismiss, scrollable = false) { dismiss ->
-        Column(Modifier.yomuSheetHeight(fraction = 0.9f, fill = true)) {
+    YomuBottomSheet(visible = state.searchActive, onDismiss = onDismiss, scrollable = false, tall = true) { dismiss ->
+        Column(Modifier.yomuSheetHeight(fill = true)) {
             YomuSheetHeader(title = "Search", onClose = dismiss)
             SearchField(state.searchQuery, onQueryChange, onSubmit)
             val query = state.searchQuery.trim()

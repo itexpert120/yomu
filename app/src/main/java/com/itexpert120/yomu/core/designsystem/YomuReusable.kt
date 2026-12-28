@@ -1,9 +1,10 @@
 package com.itexpert120.yomu.core.designsystem
 
 import android.view.WindowManager
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -40,30 +42,47 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import kotlin.math.roundToInt
 
 /**
  * The scroll state of the [YomuBottomSheet] around this content, while the sheet scrolls its
@@ -72,19 +91,19 @@ import androidx.core.view.WindowCompat
 internal val LocalYomuSheetScroll = staticCompositionLocalOf<ScrollState?> { null }
 
 /**
- * Stack's modal sheet. On phones it runs the full width of the window, flush to its bottom edge
- * and drawn behind the gesture bar (its content is padded clear of it): sheet-coloured, top radius
- * 32, no drag handle (the [YomuSheetHeader] title row carries the close ×). It rises on the default
- * spatial spring while the screen behind dims by 28% (no blur). From medium widths it
- * is a floating panel by the end edge instead (≤[wideMaxWidth], corners 32).
+ * The app's sheet. On phones it floats 8dp off the sides and bottom, with a handle, rounded to suit
+ * the display; the screen behind dims by 28% (no blur). From medium widths it is a panel floating
+ * by the end edge (≤[wideMaxWidth], no handle), or with [dim] off a card low in the middle.
  *
- * Every way out — the ×, back, a tap on the dim, a drag toward its edge (from the title row, or a
- * pull past the top of its content), the `dismiss` its content is handed — slides it off its edge
- * on the same spring before [onDismiss] runs. The system back gesture moves it with the finger
- * toward its edge, then completes or springs back ([YomuSheetMotion]). Turning [visible] off
- * removes it at once (its content may already be gone). Content taller than 60% of the window
- * scrolls ([scrollable]; pass false when the content has its own scroll container), under a
- * pinned header with Stack's scroll-edge rule. Previews draw it in place.
+ * It opens at a resting height (at most 62% of the window) and, when that can't show everything,
+ * goes to a tall one: by its handle (drag or tap), growing until it touches the display's edges.
+ * [tall] opens it tall, its only height (search, with the keyboard up).
+ *
+ * Every way out (the ×, a tap on the dim, a drag, the `dismiss` its content is handed) slides it off
+ * its edge before [onDismiss] runs; the back gesture shrinks it towards that edge first
+ * ([YomuSheetMotion]). Turning [visible] off removes it at once (its content may already be gone).
+ * Content scrolls under a pinned header and dissolves there ([scrollable]; pass false when the
+ * content has its own scroll container). Previews draw it in place.
  */
 @Composable
 fun YomuBottomSheet(
@@ -104,6 +123,7 @@ fun YomuBottomSheet(
     // is dimmed, a hairline and shadow set the sheet off, and over a wide page it is a card floating
     // at the bottom, as tall as its content.
     dim: Boolean = true,
+    tall: Boolean = false,
     content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
 ) {
     if (!visible || LocalYomuSheetsHeld.current) return
@@ -125,18 +145,18 @@ fun YomuBottomSheet(
             CompositionLocalProvider(
                 LocalYomuSheetScroll provides scrollState.takeIf { scrollable },
                 LocalYomuSheetRule provides showScrollEdgeShadow,
+                LocalYomuInSheet provides true,
+                LocalYomuSheetMotion provides motion,
                 LocalYomuSheetPresentation provides when {
                     floating -> YomuSheetPresentation.Floating
                     side -> YomuSheetPresentation.Side
                     else -> YomuSheetPresentation.Sheet
                 },
             ) {
-                if (floating) {
-                    FloatingSheetPanel(motion, scrollable, scrollState, gutter) { content(dismiss) }
-                } else if (side) {
+                if (side) {
                     SideSheetPanel(motion, scrollable, scrollState, wideMaxWidth, sideGutter, fill = dim) { content(dismiss) }
                 } else {
-                    BottomSheetPanel(motion, scrollable, scrollState, minHeight, gutter, outlined = !dim) { content(dismiss) }
+                    BottomSheetPanel(motion, scrollable, scrollState, minHeight, gutter, floating, tall, outlined = !dim) { content(dismiss) }
                 }
             }
         }
@@ -150,6 +170,9 @@ fun YomuBottomSheet(
  * presses. They rise again when the screen is back in front.
  */
 val LocalYomuSheetsHeld = staticCompositionLocalOf { false }
+
+/** The motion of the sheet around this content, for content that changes the sheet's height itself. */
+val LocalYomuSheetMotion = staticCompositionLocalOf<YomuSheetMotion?> { null }
 
 /** Whether a sheet's pinned header draws the scroll-edge rule. */
 internal val LocalYomuSheetRule = staticCompositionLocalOf { true }
@@ -222,7 +245,11 @@ private fun SheetWindow(
     }
 }
 
-/** The phone sheet: full width, flush to the bottom edge, rising from below. */
+/**
+ * The sheet that rises from the bottom: a phone's, or ([floating]) a card low in the middle of a wide
+ * page. Laid out against the whole window, so its height and its gaps can follow a finger without
+ * composing anything; its content keeps one width, and only its height changes with the sheet's.
+ */
 @Composable
 private fun BoxScope.BottomSheetPanel(
     motion: YomuSheetMotion,
@@ -230,112 +257,183 @@ private fun BoxScope.BottomSheetPanel(
     scrollState: ScrollState,
     minHeight: Dp,
     gutter: Dp,
+    floating: Boolean,
+    onlyTall: Boolean,
     outlined: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    // Tall content is capped at 60% of the window and scrolls inside the sheet.
-    val maxHeight = windowHeight * 0.6f
-    // The sheet's top corners echo the display's bottom corners (32dp where it reports none).
-    val corner = yomuSheetCorner()
-    val sheetShape = remember(corner) { RoundedCornerShape(topStart = corner, topEnd = corner) }
-    Column(
+    val stack = YomuTheme.stack
+    val status = WindowInsets.statusBarsIgnoringVisibility
+    val ime = WindowInsets.ime
+    val gap = if (floating) FloatingSheetGap else PhoneSheetGap
+    val display = rememberDisplayCornerRadii()?.bottom?.takeIf { it > 0.dp }
+    val shape = remember(motion, floating, display) {
+        if (floating) {
+            SheetShape(motion, SheetWideCorner, SheetWideCorner, SheetWideCorner)
+        } else {
+            // Concentric with the display at rest, its very corners once the sheet reaches the edges.
+            val bottom = ((display ?: SheetDisplayCornerFallback) - PhoneSheetGap).coerceAtLeast(MinSheetCorner)
+            SheetShape(motion, minOf(PhoneSheetCorner, bottom), bottom, display ?: SheetDisplayCornerFallback)
+        }
+    }
+    val rule = stack.rule
+    val lined = outlined || floating || stack.flat
+    Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            // Never under the status bar or a cutout, even while the reader hides the bars.
-            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.only(WindowInsetsSides.Top))
-            .padding(top = SheetTopClearance)
-            .onSizeChanged { motion.extentPx = it.height.toFloat() }
-            .graphicsLayer { translationY = size.height * motion.travel }
-            .then(if (outlined) Modifier.yomuStretchShadow(corner, UndimmedSheetShadow) else Modifier)
-            .clip(sheetShape)
+            .layout { measurable, constraints ->
+                val room = constraints.maxHeight
+                val gapPx = gap.toPx()
+                val keyboard = ime.getBottom(this)
+                val top = maxOf(status.getTop(this) + SheetTopClearance.roundToPx(), if (floating) FloatingSheetTop.roundToPx() else PhoneSheetTop.roundToPx())
+                // A wide card keeps its gap at every height.
+                val tallHeight = room - top - if (floating) gapPx.roundToInt() else 0
+                val cap = if (onlyTall) tallHeight else minOf((room * RestingShare).roundToInt(), RestingMaxHeight.roundToPx()) + keyboard
+                val rest = cap.coerceIn(0, tallHeight.coerceAtLeast(0))
+                val rise = motion.rise
+                val side = if (floating) gapPx else gapPx * (1f - rise.coerceAtMost(1f))
+                val width = if (floating) {
+                    minOf(constraints.maxWidth - gapPx.roundToInt() * 2, FloatingSheetMaxWidth.roundToPx())
+                } else {
+                    constraints.maxWidth - (side * 2).roundToInt()
+                }
+                val placeable = if (rise > 0f) {
+                    val base = (motion.extentPx - gapPx).roundToInt()
+                    val height = (base + motion.risePx * rise).roundToInt().coerceIn(0, room)
+                    measurable.measure(Constraints.fixed(width, height))
+                } else {
+                    measurable.measure(Constraints(minWidth = width, maxWidth = width, maxHeight = rest)).also {
+                        motion.extentPx = it.height + gapPx
+                        val more = tallHeight - it.height
+                        motion.canRise = !onlyTall && it.height >= rest - 1 && more > MinSheetRise.toPx()
+                        motion.risePx = if (motion.canRise) more.toFloat() else it.height.toFloat()
+                    }
+                }
+                layout(constraints.maxWidth, room) {
+                    placeable.place((constraints.maxWidth - placeable.width) / 2, room - side.roundToInt() - placeable.height)
+                }
+            }
+            .graphicsLayer {
+                translationY = (size.height + gap.toPx()) * motion.travel
+                val pulled = 1f - SheetPullShrink * motion.pull
+                scaleX = pulled
+                scaleY = pulled
+                transformOrigin = TransformOrigin(0.5f, 1f)
+            }
+            .yomuStretchShadow(PhoneSheetCorner, SheetShadow)
+            .graphicsLayer {
+                clip = true
+                this.shape = shape.current()
+            }
             .background(MaterialTheme.colorScheme.surface)
-            // Pure black: the sheet is as black as the dimmed page, so a hairline marks its edge.
-            .then(if (outlined || YomuTheme.stack.flat) Modifier.border(1.dp, YomuTheme.stack.rule, sheetShape) else Modifier)
+            // Undimmed, or pure black on a dimmed black page: a hairline marks its edge.
+            .drawWithContent {
+                drawContent()
+                if (lined) drawOutline(shape.current().createOutline(size, layoutDirection, this), rule, style = Stroke(2.dp.toPx()))
+            }
             .nestedScroll(motion.connection)
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { motion.dragBy(it) },
+                onDragStarted = { motion.held = true },
                 onDragStopped = { velocity -> motion.release(velocity) },
             )
             // Keep taps on empty sheet space from reaching the dim behind it.
-            .pointerInput(Unit) { detectTapGestures(onTap = {}) }
-            // Above the keyboard; the sheet's surface still runs down behind it.
-            .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))
-            .then(
-                if (scrollable) {
-                    Modifier
-                        .heightIn(min = minHeight.coerceAtMost(maxHeight), max = maxHeight)
-                        .verticalScroll(scrollState)
-                } else {
-                    Modifier.heightIn(min = minHeight.coerceAtMost(maxHeight))
-                },
-            )
-            .padding(horizontal = gutter)
-            .padding(top = YomuTheme.space.xs)
-            // Clear of the gesture bar (the IME padding above already covers it while typing). A sheet
-            // with its own scroll container gets this as LocalYomuSheetBottomInset instead.
-            .then(
-                if (scrollable) {
-                    Modifier
-                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                        .padding(bottom = YomuTheme.space.md)
-                } else {
-                    Modifier
-                },
-            ),
-        verticalArrangement = Arrangement.spacedBy(YomuTheme.space.xxs),
+            .pointerInput(Unit) { detectTapGestures(onTap = {}) },
     ) {
-        val inset = if (scrollable) 0.dp else navigationBarBottom() + YomuTheme.space.md
-        CompositionLocalProvider(LocalYomuSheetBottomInset provides inset, LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content() }
+        Column(
+            modifier = Modifier
+                // One width at every height, so growing never sets the text again.
+                .layout { measurable, constraints ->
+                    val spread = if (floating) 0 else (gap.toPx() * 2 * motion.rise.coerceAtMost(1f)).roundToInt()
+                    val placeable = measurable.measure(constraints.offset(horizontal = -spread))
+                    layout(constraints.constrainWidth(placeable.width + spread), placeable.height) { placeable.place(spread / 2, 0) }
+                }
+                // Above the keyboard; the sheet's surface still runs down behind it.
+                .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))
+                .heightIn(min = minHeight)
+                .then(if (scrollable) Modifier.verticalScroll(scrollState) else Modifier)
+                .padding(horizontal = gutter)
+                .padding(top = SheetHeaderTop)
+                // Clear of the gesture bar (the IME padding above already covers it while typing). A sheet
+                // with its own scroll container gets this as LocalYomuSheetBottomInset instead.
+                .then(
+                    if (scrollable) {
+                        Modifier
+                            .then(if (floating) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)))
+                            .padding(bottom = YomuTheme.space.md)
+                    } else {
+                        Modifier
+                    },
+                ),
+            verticalArrangement = Arrangement.spacedBy(YomuTheme.space.xxs),
+        ) {
+            val inset = if (scrollable) 0.dp else (if (floating) 0.dp else navigationBarBottom()) + YomuTheme.space.md
+            CompositionLocalProvider(LocalYomuSheetBottomInset provides inset, LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content() }
+        }
+        SheetHandle(motion, Modifier.align(Alignment.TopCenter))
     }
+}
+
+/** The bar at a sheet's top: drag it to size the sheet, tap it to switch between the two heights. */
+@Composable
+private fun SheetHandle(motion: YomuSheetMotion, modifier: Modifier) {
+    val quiet = YomuTheme.stack.muted
+    val held = animateFloatAsState(
+        if (motion.held) 1f else 0f,
+        if (yomuAnimationsEnabled()) MaterialTheme.motionScheme.fastEffectsSpec() else snap(),
+        label = "sheetHandle",
+    )
+    Box(
+        modifier
+            .size(96.dp, 32.dp)
+            .semantics {
+                contentDescription = "Sheet handle"
+                role = Role.Button
+                if (motion.canRise && !motion.tall) expand { motion.toggle().let { true } }
+                if (motion.tall) collapse { motion.settle().let { true } }
+                dismiss { motion.dismiss().let { true } }
+                onClick(
+                    label = if (motion.tall) {
+                        "Make smaller"
+                    } else if (motion.canRise) {
+                        "Make taller"
+                    } else {
+                        "Close"
+                    },
+                ) {
+                    if (motion.canRise) motion.toggle() else motion.dismiss()
+                    true
+                }
+            }
+            .pointerInput(motion) { detectTapGestures(onTap = { motion.toggle() }) }
+            .drawBehind {
+                val w = 36.dp.toPx() * (1f + 0.4f * held.value)
+                val h = 5.dp.toPx()
+                drawRoundRect(
+                    quiet.copy(alpha = 0.55f + 0.45f * held.value),
+                    topLeft = Offset((size.width - w) / 2, 10.dp.toPx()),
+                    size = Size(w, h),
+                    cornerRadius = CornerRadius(h / 2),
+                )
+            },
+    )
+}
+
+/** The sheet's outline: its bottom corners grow into the display's as it reaches the edges. Read while drawing. */
+private class SheetShape(private val motion: YomuSheetMotion, private val top: Dp, private val bottom: Dp, private val bottomTall: Dp) {
+    private val rest = shape(bottom)
+
+    fun current(): RoundedCornerShape {
+        val rise = motion.rise.coerceAtMost(1f)
+        return if (rise == 0f || bottom == bottomTall) rest else shape(lerp(bottom, bottomTall, rise))
+    }
+
+    private fun shape(bottom: Dp) = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }
 
 @Composable
 private fun navigationBarBottom(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-/** Over a wide page that stays in view: a card floating at the bottom, in the middle, rising from below. */
-@Composable
-private fun BoxScope.FloatingSheetPanel(
-    motion: YomuSheetMotion,
-    scrollable: Boolean,
-    scrollState: ScrollState,
-    gutter: Dp,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val density = LocalDensity.current
-    val maxHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.6f
-    val margin = maxOf(navigationBarBottom(), YomuFloatingPanelMargin)
-    val marginPx = with(density) { margin.toPx() }
-    Column(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility.only(WindowInsetsSides.Top))
-            .windowInsetsPadding(WindowInsets.ime.only(WindowInsetsSides.Bottom))
-            .padding(horizontal = YomuFloatingPanelMargin)
-            .padding(top = SheetTopClearance, bottom = margin)
-            .widthIn(max = FloatingSheetMaxWidth)
-            .fillMaxWidth()
-            .onSizeChanged { motion.extentPx = it.height + marginPx }
-            .graphicsLayer { translationY = (size.height + marginPx) * motion.travel }
-            .yomuFloatingPanel(YomuTheme.stack)
-            .nestedScroll(motion.connection)
-            .draggable(
-                orientation = Orientation.Vertical,
-                state = rememberDraggableState { motion.dragBy(it) },
-                onDragStopped = { velocity -> motion.release(velocity) },
-            )
-            .pointerInput(Unit) { detectTapGestures(onTap = {}) }
-            .then(if (scrollable) Modifier.heightIn(max = maxHeight).verticalScroll(scrollState) else Modifier)
-            .padding(horizontal = gutter)
-            .padding(top = YomuTheme.space.xs, bottom = if (scrollable) YomuTheme.space.md else 0.dp),
-        verticalArrangement = Arrangement.spacedBy(YomuTheme.space.xxs),
-    ) {
-        val inset = if (scrollable) 0.dp else YomuTheme.space.md
-        CompositionLocalProvider(LocalYomuSheetBottomInset provides inset, LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content() }
-    }
-}
 
 /** From medium widths: a panel floating by the end edge, sliding in from it. */
 @Composable
@@ -350,16 +448,22 @@ private fun BoxScope.SideSheetPanel(
 ) {
     // +1 when "toward the end edge" is +x.
     val towardEdge = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
-    val marginPx = with(LocalDensity.current) { YomuFloatingPanelMargin.toPx() }
+    val marginPx = with(LocalDensity.current) { SideSheetMargin.toPx() }
     Column(
         modifier = Modifier
             .align(if (fill) Alignment.CenterEnd else Alignment.BottomEnd)
-            .yomuFloatingPanelInsets()
+            .yomuFloatingPanelInsets(SideSheetMargin)
             .then(if (fill) Modifier.fillMaxHeight() else Modifier)
             .widthIn(max = maxWidth.coerceAtMost(SideSheetMaxWidth))
             .fillMaxWidth()
             .onSizeChanged { motion.extentPx = it.width + marginPx }
-            .graphicsLayer { translationX = (size.width + marginPx) * motion.travel * towardEdge }
+            .graphicsLayer {
+                translationX = (size.width + marginPx) * motion.travel * towardEdge
+                val pulled = 1f - SheetPullShrink * motion.pull
+                scaleX = pulled
+                scaleY = pulled
+                transformOrigin = TransformOrigin(if (towardEdge > 0f) 1f else 0f, 0.5f)
+            }
             // No dim behind it: a soft shadow and a hairline set it off the page.
             .yomuFloatingPanel(YomuTheme.stack)
             .draggable(
@@ -385,12 +489,34 @@ private fun BoxScope.SideSheetPanel(
     }
 }
 
-private val UndimmedSheetShadow = Shadow(radius = 40.dp, offset = DpOffset(0.dp, (-6).dp), color = Color.Black.copy(alpha = 0.12f))
+private val SheetShadow = Shadow(radius = 40.dp, offset = DpOffset(0.dp, 12.dp), color = Color.Black.copy(alpha = 0.2f))
 
-/** How far below the status bar a sheet at its tallest still leaves the screen showing. */
-private val SheetTopClearance = 24.dp
+/** How much a back gesture shrinks a sheet. */
+private const val SheetPullShrink = 0.07f
 
-private val FloatingSheetMaxWidth = 600.dp
+private const val RestingShare = 0.62f
+private val RestingMaxHeight = 556.dp
+
+/** A tall sheet's top, below the window's (and never closer than [SheetTopClearance] to the status bar). */
+private val PhoneSheetTop = 80.dp
+private val FloatingSheetTop = 80.dp
+private val SheetTopClearance = 16.dp
+
+/** Less than this isn't worth a second height. */
+private val MinSheetRise = 48.dp
+
+private val PhoneSheetGap = 8.dp
+private val FloatingSheetGap = 24.dp
+private val PhoneSheetCorner = 34.dp
+private val SheetDisplayCornerFallback = 46.dp
+private val MinSheetCorner = 24.dp
+private val SheetWideCorner = 32.dp
+
+/** Where a sheet's header row starts, under its handle. */
+private val SheetHeaderTop = 24.dp
+
+private val FloatingSheetMaxWidth = 560.dp
+private val SideSheetMargin = 12.dp
 private val FloatingSheetMinWindowHeight = 480.dp
 
 /** The side panel is as wide as the book's. */

@@ -208,7 +208,7 @@ internal fun ReaderBrowseSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .yomuSheetHeight(fraction = 0.82f, fill = true),
+            .yomuSheetHeight(fill = true),
     ) {
         ReaderPagerTabs(tabs = tabs, label = { it.label }, pager = pager, onClose = dismiss)
         HorizontalPager(

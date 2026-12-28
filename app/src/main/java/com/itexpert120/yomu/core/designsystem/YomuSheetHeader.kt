@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -86,9 +87,9 @@ fun YomuSheetHeader(
                 text = title,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = if (leading == null) HeaderBleed else 4.dp, end = if (trailing == null && onClose == null) HeaderBleed else 4.dp)
+                    .padding(start = if (leading == null) HeaderBleed else 12.dp, end = if (trailing == null && onClose == null) HeaderBleed else 4.dp)
                     .semantics { heading() },
-                style = if (LocalYomuSheetPresentation.current == YomuSheetPresentation.Side) SideSheetTitle else PhoneSheetTitle,
+                style = SheetHeaderTitle,
                 color = stack.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -128,19 +129,12 @@ fun YomuSheetTabsHeader(
     val line = stack.ink
     val ink = stack.ink
     val faint = stack.faint
-    val rule = stack.rule
     Row(
         modifier = modifier
             .sheetHeaderPinning(null, rule = false)
             .fillMaxWidth()
             .bleedHorizontally(HeaderBleed)
-            .heightIn(min = SheetHeaderHeight)
-            .drawBehind {
-                // The tab strip always stands on a rule, as the library's does.
-                val h = YomuScrollRuleWidth.toPx()
-                val bleed = SheetBackgroundBleed.toPx()
-                drawRect(rule, topLeft = Offset(-bleed, size.height - h), size = Size(size.width + bleed * 2, h))
-            },
+            .heightIn(min = SheetHeaderHeight),
         verticalAlignment = Alignment.Bottom,
     ) {
         BoxWithConstraints(Modifier.weight(1f)) {
@@ -193,10 +187,21 @@ fun YomuSheetTabsHeader(
     }
 }
 
-/** The quiet close: a muted × in a 48dp target. */
+/** A sheet's close: a 40dp raised disc in a 48dp target. */
 @Composable
-private fun SheetCloseButton(onClose: () -> Unit) {
-    YomuIconButton(icon = StackIcons.Close, contentDescription = "Close", onClick = onClose, tint = YomuTheme.stack.muted)
+fun SheetCloseButton(onClose: () -> Unit) = YomuSheetDisc(StackIcons.Close, "Close", onClose)
+
+/** A sheet header's round button (back, close): a 40dp raised disc in a 48dp target. */
+@Composable
+fun YomuSheetDisc(icon: ImageVector, contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val stack = YomuTheme.stack
+    YomuIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick,
+        tint = stack.ink,
+        modifier = modifier.drawBehind { drawCircle(stack.raised, radius = 20.dp.toPx()) },
+    )
 }
 
 /**
@@ -222,15 +227,13 @@ private fun Modifier.sheetHeaderPinning(scrolledUnder: (() -> Boolean)?, rule: B
             }
     }
     val shown: (() -> Boolean)? = scrolledUnder ?: scroll?.let { { it.value > 0 } }
-    return if (shown != null && ruled && rule) pinned.edgeRule(shown, atTop = false, bleed = SheetBackgroundBleed) else pinned
+    return if (shown != null && ruled && rule) pinned.edgeRule(shown, atTop = false, bleed = SheetBackgroundBleed, below = true) else pinned
 }
 
 private val SheetHeaderHeight = 48.dp
 
-// Stack's boards: a phone sheet's title is 20/26, a side sheet's the 26/28 Title.
-private val PhoneSheetTitle = StackType.SheetTitle.copy(fontSize = 20.sp, lineHeight = 26.sp, letterSpacing = (-0.3).sp)
-private val SideSheetTitle get() = StackType.Title
-private val HeaderBleed = 12.dp
+private val SheetHeaderTitle = StackType.SheetTitle.copy(fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.3).sp)
+private val HeaderBleed = 8.dp
 
 // Far enough past the header to reach the sheet's edges from inside its gutter.
 private val SheetBackgroundBleed: Dp = 48.dp

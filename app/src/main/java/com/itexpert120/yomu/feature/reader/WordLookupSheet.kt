@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -74,6 +75,7 @@ import coil3.compose.AsyncImage
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetBottomInset
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
+import com.itexpert120.yomu.core.designsystem.YomuSheetDisc
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuPressable
@@ -169,7 +171,7 @@ internal fun WordLookupSheetContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (state.canGoBack) {
-                    LookupIconButton(StackIcons.ArrowBack, "Back", onClick = actions.onBack)
+                    YomuSheetDisc(StackIcons.ArrowBack, "Back", onClick = actions.onBack, modifier = Modifier.offset(x = (-8).dp))
                 }
                 Text(
                     text = headword,
@@ -191,12 +193,7 @@ internal fun WordLookupSheetContent(
                         onClick = { activity.openWebSearchSheet(if (state.phrase) headword else "define $headword") },
                     )
                 }
-                LookupIconButton(
-                    StackIcons.Close,
-                    "Close",
-                    tint = stack.muted,
-                    onClick = dismiss,
-                )
+                YomuSheetDisc(StackIcons.Close, "Close", onClick = dismiss, modifier = Modifier.offset(x = 8.dp))
             }
             // The language (when it isn't English), the inflection note and IPA under the word;
             // pronounce beside them.

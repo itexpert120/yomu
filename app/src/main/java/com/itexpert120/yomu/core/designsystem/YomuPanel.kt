@@ -35,13 +35,13 @@ private val PanelShadow = Shadow(radius = 40.dp, spread = (-12).dp, offset = DpO
 /** Keeps the panel its margin from the top, end and bottom, and out of the system bars. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Modifier.yomuFloatingPanelInsets(): Modifier {
+fun Modifier.yomuFloatingPanelInsets(margin: Dp = YomuFloatingPanelMargin): Modifier {
     val top = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
     return padding(
-        top = maxOf(top, YomuFloatingPanelMargin),
-        end = YomuFloatingPanelMargin,
-        bottom = maxOf(bottom, YomuFloatingPanelMargin),
+        top = maxOf(top, margin),
+        end = margin,
+        bottom = maxOf(bottom, margin),
     )
 }
 

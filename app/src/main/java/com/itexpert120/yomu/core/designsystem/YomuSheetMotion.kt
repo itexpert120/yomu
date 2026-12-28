@@ -22,45 +22,45 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/** Where a sheet goes when it is let go. */
+internal enum class SheetRest { Rest, Tall, Away }
+
 /**
- * Whether a sheet let go after a drag of [offsetPx] toward its edge (of [extentPx] in all) at
- * [velocityPx] px/s (positive = toward the edge) goes away: past [dismissFraction] of its extent, or
- * flung toward its edge faster than [flingPx]. A fling back toward rest always keeps it.
+ * Where a sheet standing [size] px out of its edge, let go at [velocity] px/s (positive = growing),
+ * comes to rest: it is carried on for [CarrySeconds], then goes to the nearer of its heights, or away
+ * when that is under 62% of the resting one. [tall] is null for a sheet of one height.
  */
-internal fun sheetReleaseDismisses(
-    offsetPx: Float,
-    extentPx: Float,
-    velocityPx: Float,
-    flingPx: Float,
-    dismissFraction: Float = YomuSheetDismissFraction,
-): Boolean {
-    if (offsetPx <= 0f) return false
-    if (velocityPx < -flingPx) return false
-    return velocityPx > flingPx || (extentPx > 0f && offsetPx > extentPx * dismissFraction)
+internal fun sheetRest(size: Float, velocity: Float, rest: Float, tall: Float?): SheetRest {
+    val at = size + velocity * CarrySeconds
+    return when {
+        at < rest * AwayUnder -> SheetRest.Away
+        tall != null && at > (rest + tall) / 2f -> SheetRest.Tall
+        else -> SheetRest.Rest
+    }
 }
 
-/** A drag past this share of a sheet's extent dismisses it on release (Stack motion spec: 35%). */
-internal const val YomuSheetDismissFraction = 0.35f
+private const val CarrySeconds = 0.16f
+private const val AwayUnder = 0.62f
 
-/** A fling toward the edge faster than this dismisses a sheet (Stack motion spec: 1,000 dp/s). */
-internal val YomuSheetFlingVelocity: Dp = 1000.dp
+/** A sheet drawn past its tallest gives this share of the finger's way. */
+private const val SheetResistance = 0.18f
+
+private val SheetMoveSpring = spring(stiffness = 520f, visibilityThreshold = 0.0005f)
+private val SheetLeaveSpring = spring(stiffness = 1300f, visibilityThreshold = 0.0005f)
+private val SheetReturnSpring = spring(stiffness = 1500f, visibilityThreshold = 0.0005f)
 
 /**
- * Where a Stack sheet stands, as one value: [travel] is 0 at rest and 1 fully off its edge (below
- * the window for a bottom sheet, past the end edge for a side sheet). Everything that moves a sheet
- * moves this one value — rising in, a drag (from its title row, or a pull past the top of its
- * content), the system back gesture (the sheet follows the finger toward its edge, then completes
- * or springs back), and every dismissal — so two motions can never fight over it. Geometry runs on
- * the default spatial spring; the screen behind dims with `1 - travel`. Read [travel] only while
- * drawing.
+ * Where a Stack sheet stands, as one value: 0 at its resting height, 1 fully off its edge, -1 at its
+ * tall height. Everything that moves a sheet moves this one value (rising in, a drag by its handle or
+ * past the top of its content, a tap on the handle, every dismissal), so two motions never fight over
+ * it. The back gesture shrinks the sheet towards its edge first ([pull]); letting go drops it off.
+ * Read [travel], [rise] and [pull] only while laying out or drawing.
  */
 @Stable
 class YomuSheetMotion internal constructor(
@@ -72,25 +72,49 @@ class YomuSheetMotion internal constructor(
     private var value by mutableFloatStateOf(if (atRest) 0f else 1f)
     private var velocity = 0f
     private var running: Job? = null
+    private var returning: Job? = null
 
-    /** 0 at rest, 1 fully away. */
-    val travel: Float get() = value
+    /** 0 at rest or taller, 1 fully away. */
+    val travel: Float get() = value.coerceAtLeast(0f)
 
-    /** The sheet's size along its axis, in px (its height, or a side sheet's width). */
+    /** 0 at rest, 1 at the tall height (a little past it while it resists). */
+    val rise: Float get() = (-value).coerceAtLeast(0f)
+
+    /** How far a back gesture has pulled the sheet, 0 to 1. */
+    var pull by mutableFloatStateOf(0f)
+        private set
+
+    /** True while a finger moves the sheet: its handle widens. */
+    var held by mutableStateOf(false)
+        internal set
+
+    /** The sheet's size along its axis at rest, with its margin, in px. */
     var extentPx: Float = 0f
 
+    /** What the tall height adds, in px. */
+    internal var risePx: Float = 0f
+
+    /** Whether there is a tall height to go to: only when the resting one can't show everything. */
+    internal var canRise by mutableStateOf(false)
+
+    /** Whether the sheet stands (or is going) tall. */
+    var tall by mutableStateOf(false)
+        private set
+
     internal var spec: FiniteAnimationSpec<Float> = spring()
-    internal var flingPx: Float = 0f
     internal var onGone: () -> Unit = {}
 
     /** True once a dismissal has begun; the sheet only moves away from then on. */
     var leaving by mutableStateOf(false)
         private set
 
-    /** Moves the sheet to [target] on the spatial spring, carrying the current velocity (or [velocityPx]). */
-    private fun animateTo(target: Float, velocityPx: Float? = null, then: () -> Unit = {}) {
+    private fun scale() = if (value < 0f && risePx > 0f) risePx else extentPx
+
+    /** Moves the sheet to [target] on [with], carrying the current velocity (or [velocityPx], positive towards its edge). */
+    private fun animateTo(target: Float, with: FiniteAnimationSpec<Float>, velocityPx: Float? = null, then: () -> Unit = {}) {
         running?.cancel()
-        if (velocityPx != null) velocity = if (extentPx > 0f) velocityPx / extentPx else 0f
+        if (velocityPx != null) velocity = scale().let { if (it > 0f) velocityPx / it else 0f }
+        tall = target < 0f
         if (!animate) {
             value = target
             velocity = 0f
@@ -98,7 +122,7 @@ class YomuSheetMotion internal constructor(
             return
         }
         running = scope.launch {
-            animate(value, target, velocity, spec) { v, speed ->
+            animate(value, target, velocity, with) { v, speed ->
                 value = v
                 velocity = speed
             }
@@ -114,60 +138,84 @@ class YomuSheetMotion internal constructor(
     }
 
     internal fun show() {
-        if (!leaving) animateTo(0f)
+        if (!leaving) animateTo(0f, spec)
+    }
+
+    /** Between the two heights: what a tap on the handle does. */
+    fun toggle() {
+        if (leaving) return
+        if (canRise && !tall) animateTo(-1f, SheetMoveSpring) else settle()
+    }
+
+    /** Back to the resting height. */
+    fun settle() {
+        if (!leaving && value != 0f) animateTo(0f, SheetMoveSpring)
     }
 
     /** Slides the sheet off its edge, then calls the owner's dismissal. Safe to call repeatedly. */
     fun dismiss(velocityPx: Float? = null) {
         if (leaving) return
         leaving = true
-        animateTo(1f, velocityPx) { onGone() }
+        animateTo(1f, SheetLeaveSpring, velocityPx) { onGone() }
     }
 
     internal fun dragBy(deltaPx: Float) {
         if (leaving || extentPx <= 0f) return
-        stop()
-        value = (value + deltaPx / extentPx).coerceIn(0f, 1f)
+        if (running != null) stop()
+        val floor = if (canRise) -1f else 0f
+        // Past its tallest the sheet gives less and less way.
+        val moved = if (value < floor || (value == floor && deltaPx < 0f)) deltaPx * SheetResistance else deltaPx
+        value = (value + moved / scale().coerceAtLeast(1f)).coerceAtMost(1f)
     }
 
     internal fun release(velocityPx: Float) {
+        held = false
         if (leaving) return
-        if (sheetReleaseDismisses(value * extentPx, extentPx, velocityPx, flingPx)) dismiss(velocityPx) else animateTo(0f, velocityPx)
+        val size = if (value > 0f) extentPx * (1f - value) else extentPx + risePx * -value
+        when (sheetRest(size, -velocityPx, extentPx, (extentPx + risePx).takeIf { canRise })) {
+            SheetRest.Away -> dismiss(velocityPx.coerceAtLeast(0f))
+            SheetRest.Tall -> animateTo(-1f, SheetMoveSpring, velocityPx)
+            SheetRest.Rest -> animateTo(0f, SheetMoveSpring, velocityPx)
+        }
     }
 
-    // Back gesture: the sheet follows the finger toward its edge from wherever it stood.
-    private var backFrom = 0f
-
-    internal fun followBack(progress: Float, first: Boolean) {
+    internal fun followBack(amount: Float) {
         if (leaving || !animate) return
-        if (first) {
-            stop()
-            backFrom = value
-        }
-        value = backFrom + (1f - backFrom) * progress.coerceIn(0f, 1f)
+        returning?.cancel()
+        pull = amount
     }
 
     internal fun cancelBack() {
-        if (!leaving) animateTo(0f, 0f)
+        returning?.cancel()
+        returning = scope.launch { animate(pull, 0f, 0f, SheetReturnSpring) { v, _ -> pull = v } }
     }
 
-    /** Nested scrolling: content scrolls first; a pull past its top moves the sheet, and scrolling back takes the sheet to rest first. */
+    // Where the sheet stood when the content's own scroll began to move it.
+    private var pulledFrom: Float? = null
+
+    /** Nested scrolling: content scrolls first; a pull past its top moves the sheet, and scrolling back takes the sheet back first. */
     internal val connection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-            if (source != NestedScrollSource.UserInput || value <= 0f || available.y >= 0f || leaving) return Offset.Zero
-            val used = available.y.coerceAtLeast(-value * extentPx)
+            val from = pulledFrom ?: return Offset.Zero
+            if (source != NestedScrollSource.UserInput || available.y >= 0f || value <= from || leaving) return Offset.Zero
+            val used = available.y.coerceAtLeast((from - value) * scale())
             dragBy(used)
             return Offset(0f, used)
         }
 
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
             if (source != NestedScrollSource.UserInput || available.y <= 0f || leaving) return Offset.Zero
+            if (pulledFrom == null) pulledFrom = value.coerceAtMost(0f)
+            held = true
             dragBy(available.y)
             return Offset(0f, available.y)
         }
 
         override suspend fun onPreFling(available: Velocity): Velocity {
-            if (value <= 0f || leaving) return Velocity.Zero
+            val from = pulledFrom ?: return Velocity.Zero
+            pulledFrom = null
+            held = false
+            if (value <= from || leaving) return Velocity.Zero
             release(available.y)
             return available
         }
@@ -189,7 +237,6 @@ fun rememberYomuSheetMotion(onGone: () -> Unit): YomuSheetMotion {
     val latestOnGone by rememberUpdatedState(onGone)
     motion.onGone = { latestOnGone() }
     motion.spec = rememberSettlingSpatialSpring()
-    motion.flingPx = with(LocalDensity.current) { YomuSheetFlingVelocity.toPx() }
     LaunchedEffect(motion) {
         // The first layout of a full sheet can outlast a frame; a spring already running would skip
         // over that time. So it starts on the frame after the content is laid out, off its edge.
@@ -202,18 +249,19 @@ fun rememberYomuSheetMotion(onGone: () -> Unit): YomuSheetMotion {
 }
 
 /**
- * The system back gesture on a sheet: it follows the finger toward its edge, then completes the
- * dismissal (continuing from where it is) or springs back to rest. Call it inside the window that
- * owns the sheet (a Dialog has its own back dispatcher).
+ * The system back gesture on a sheet: it shrinks towards its edge with the finger, then drops off it
+ * or springs back. Call it inside the window that owns the sheet (a Dialog has its own back
+ * dispatcher).
  */
 @Composable
 fun YomuSheetBackHandler(motion: YomuSheetMotion, enabled: Boolean = true) {
+    val density = LocalDensity.current.density
     PredictiveBackHandler(enabled = enabled && !motion.leaving) { events ->
-        var first = true
+        val finger = BackFinger(density)
         try {
             events.collect {
-                motion.followBack(it.progress, first)
-                first = false
+                finger.add(it)
+                motion.followBack(finger.pull)
             }
             motion.dismiss()
         } catch (e: CancellationException) {

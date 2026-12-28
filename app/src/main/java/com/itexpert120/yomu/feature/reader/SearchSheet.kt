@@ -83,6 +83,7 @@ internal fun ReaderSearchSheet(
         visible = visible,
         onDismiss = onDismiss,
         scrollable = false,
+        tall = true,
         horizontalContentPadding = 0.dp,
         showScrollEdgeShadow = false,
     ) { dismiss ->
@@ -126,7 +127,7 @@ internal fun ReaderSearchSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .yomuSheetHeight(fraction = 0.82f, fill = true),
+            .yomuSheetHeight(fill = true),
     ) {
         YomuSheetHeader(title = "Search", onClose = dismiss, modifier = Modifier.padding(horizontal = YomuTheme.space.lg))
         ReaderFilterField(

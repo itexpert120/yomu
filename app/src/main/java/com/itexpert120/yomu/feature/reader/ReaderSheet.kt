@@ -56,10 +56,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetBottomInset
+import com.itexpert120.yomu.core.designsystem.LocalYomuSheetMotion
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
 import com.itexpert120.yomu.core.designsystem.YomuColorPicker
 import com.itexpert120.yomu.core.designsystem.YomuConnectedChoiceGroup
+import com.itexpert120.yomu.core.designsystem.YomuSheetDisc
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
 import com.itexpert120.yomu.core.designsystem.YomuTextField
 import com.itexpert120.yomu.core.designsystem.YomuTheme
@@ -142,10 +144,13 @@ internal fun ReaderControlsSheetContent(
     var page by rememberSaveable { mutableStateOf(initialPage) }
     val parent = page.parent
     BackHandler(enabled = parent != null) { if (parent != null) page = parent }
+    // The first page fits its resting height; the second may have been drawn taller.
+    val sheet = LocalYomuSheetMotion.current
+    LaunchedEffect(page) { if (page == ReaderDisplayPage.Main) sheet?.takeIf { it.tall }?.settle() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .yomuSheetHeight(fraction = 0.75f, fill = false),
+            .yomuSheetHeight(fill = false),
     ) {
         YomuSheetHeader(
             title = page.title,
@@ -154,9 +159,7 @@ internal fun ReaderControlsSheetContent(
                 null
             } else {
                 {
-                    IconButton(onClick = { page = parent }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(StackIcons.ArrowBack, contentDescription = "Back")
-                    }
+                    YomuSheetDisc(StackIcons.ArrowBack, "Back", onClick = { page = parent })
                 }
             },
             modifier = Modifier.padding(horizontal = gutter),
