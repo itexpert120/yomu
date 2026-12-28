@@ -25,14 +25,11 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -67,15 +64,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
-
-/** Material 3 drag handle compatibility wrapper for [YomuBottomSheet]s. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun YomuSheetDragHandle() {
-    BottomSheetDefaults.DragHandle(
-        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-    )
-}
 
 /**
  * The scroll state of the [YomuBottomSheet] around this content, while the sheet scrolls its

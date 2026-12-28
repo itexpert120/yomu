@@ -2,11 +2,7 @@ package com.itexpert120.yomu.core.designsystem
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.itexpert120.yomu.core.model.AccentColor
-import com.itexpert120.yomu.core.model.AccentSelection
-import com.itexpert120.yomu.core.model.ColorStyle
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -81,25 +77,5 @@ class YomuThemeTest {
         assertEquals(Color.Black, StackColors.forMode(YomuThemeMode.Oled).desk)
         assertTrue(StackColors.Light.desk.luminance() > 0.5f)
         assertTrue(StackColors.Dark.desk.luminance() < 0.1f)
-    }
-
-    @Test
-    fun storedMonochromeStyleMigratesToNeutral() {
-        assertEquals(ColorStyle.Neutral, ColorStyle.fromStoredName("Monochrome"))
-        assertEquals(ColorStyle.Vibrant, ColorStyle.fromStoredName("Vibrant"))
-        assertNull(ColorStyle.fromStoredName("NotAStyle"))
-    }
-
-    @Test
-    fun accentSelectionRoundTrips() {
-        listOf(
-            AccentSelection.Wallpaper,
-            AccentSelection.Preset(AccentColor.Rose),
-            AccentSelection.Custom(0xFF336699),
-        ).forEach { selection ->
-            assertEquals(selection, AccentSelection.deserialize(AccentSelection.serialize(selection)))
-        }
-        assertNull(AccentSelection.deserialize(null))
-        assertNull(AccentSelection.deserialize("NotAColour"))
     }
 }

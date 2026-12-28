@@ -1,13 +1,10 @@
 package com.itexpert120.yomu.data.settings
 
-import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.itexpert120.yomu.core.model.AccentSelection
-import com.itexpert120.yomu.core.model.ColorStyle
 import com.itexpert120.yomu.core.model.HeadingFont
 import com.itexpert120.yomu.core.model.ThemePreference
 import kotlinx.coroutines.flow.Flow
@@ -29,24 +26,10 @@ class AppSettingsRepository @Inject constructor(
     val oledDark: Flow<Boolean> = dataStore.data.map { prefs -> prefs[KeyOledDark] ?: false }
 
     /**
-     * App colour source. Defaults to the wallpaper palette where Android supports it, unless the
-     * user previously switched the old "Wallpaper colors" toggle off.
+     * Older versions' colour style. Nothing here uses it, but they sync it in the same record as the
+     * theme, so whatever they chose is kept and sent back as it came.
      */
-    val accentSelection: Flow<AccentSelection> = dataStore.data.map { prefs ->
-        AccentSelection.deserialize(prefs[KeyAccent]) ?: run {
-            val legacyDynamic = prefs[LegacyKeyDynamicColors] ?: prefs[LegacyKeyDynamicDarkColors]
-            if (legacyDynamic != false && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                AccentSelection.Wallpaper
-            } else {
-                AccentSelection.FallbackPreset
-            }
-        }
-    }
-
-    val colorStyle: Flow<ColorStyle> = dataStore.data.map { prefs ->
-        prefs[KeyColorStyle]?.let(ColorStyle::fromStoredName)
-            ?: ColorStyle.Balanced
-    }
+    val colorStyle: Flow<String> = dataStore.data.map { prefs -> prefs[KeyColorStyle] ?: "Balanced" }
 
     /** The face of the app's titles; each device keeps its own. */
     val headingFont: Flow<HeadingFont> = dataStore.data.map { prefs -> HeadingFont.fromStoredName(prefs[KeyHeadingFont]) }
@@ -63,25 +46,14 @@ class AppSettingsRepository @Inject constructor(
         dataStore.edit { it[KeyOledDark] = enabled }
     }
 
-    suspend fun setAccentSelection(selection: AccentSelection) {
-        dataStore.edit {
-            it[KeyAccent] = AccentSelection.serialize(selection)
-            it.remove(LegacyKeyDynamicColors)
-            it.remove(LegacyKeyDynamicDarkColors)
-        }
-    }
-
-    suspend fun setColorStyle(style: ColorStyle) {
-        dataStore.edit { it[KeyColorStyle] = style.name }
+    suspend fun setColorStyle(style: String) {
+        dataStore.edit { it[KeyColorStyle] = style }
     }
 
     private companion object {
         val KeyThemePreference = stringPreferencesKey("theme_preference")
         val KeyOledDark = booleanPreferencesKey("theme_oled_dark")
-        val LegacyKeyDynamicColors = booleanPreferencesKey("theme_dynamic_colors")
-        val LegacyKeyDynamicDarkColors = booleanPreferencesKey("theme_dynamic_dark_colors")
         val KeyHeadingFont = stringPreferencesKey("heading_font")
-        val KeyAccent = stringPreferencesKey("accent_color")
         val KeyColorStyle = stringPreferencesKey("color_style")
     }
 }

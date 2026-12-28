@@ -75,15 +75,3 @@ fun yomuSheetCorner(): Dp {
     val bottom = rememberDisplayCornerRadii()?.bottom?.takeIf { it > 0.dp } ?: return YomuSheetCornerFallback
     return max(bottom, YomuSheetCornerMinimum)
 }
-
-/**
- * The corner of a surface floating [gap] in from a screen edge (a floating notice, a card near an
- * edge): concentric with the display's corner — its radius less the gap — but never below
- * [minimum] (the surface's own corner) and the minimum wherever the display reports none.
- */
-@Composable
-fun yomuConcentricCorner(gap: Dp, minimum: Dp, bottom: Boolean = true): Dp {
-    val corners = rememberDisplayCornerRadii() ?: return minimum
-    val display = if (bottom) corners.bottom else corners.top
-    return max(display - gap, minimum)
-}

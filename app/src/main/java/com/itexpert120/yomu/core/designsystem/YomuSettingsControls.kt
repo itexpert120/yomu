@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -267,15 +266,5 @@ fun YomuSettingList(
     Column(
         modifier = modifier.fillMaxWidth(),
         content = content,
-    )
-}
-
-/** Divider between related rows in uncontained lists (rule colour). */
-@Composable
-fun YomuSettingDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(
-        modifier = modifier,
-        thickness = 1.dp,
-        color = YomuTheme.stack.rule,
     )
 }

@@ -2,7 +2,6 @@ package com.itexpert120.yomu.data.sync
 
 import com.itexpert120.yomu.core.database.CollectionDao
 import com.itexpert120.yomu.core.database.CollectionEntity
-import com.itexpert120.yomu.core.model.ColorStyle
 import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.core.model.CustomReaderTheme
 import com.itexpert120.yomu.core.model.LibraryViewMode
@@ -36,7 +35,7 @@ internal class SettingsKind @Inject constructor(
 
     // The payloads below carry exactly APP_FIELDS and LIBRARY_FIELDS (SyncedFieldsTest checks).
     override suspend fun snapshot(): List<LocalRecord> {
-        val app = AppSettingsPayload(appSettings.themePreference.first().name, appSettings.colorStyle.first().name)
+        val app = AppSettingsPayload(appSettings.themePreference.first().name, appSettings.colorStyle.first())
         val library = libraryPrefs.preferences.first().let { LibraryPayload(sort = it.syncedSort.name, view = it.viewMode.name, coverCrop = it.coverCrop) }
         return listOf(
             LocalRecord(key, SettingsId.APP, null, SyncJson.encodeToString(AppSettingsPayload.serializer(), app), 1),
@@ -51,7 +50,7 @@ internal class SettingsKind @Inject constructor(
             SettingsId.APP -> {
                 val app = SyncJson.decodeFromJsonElement(AppSettingsPayload.serializer(), payload)
                 runCatching { ThemePreference.valueOf(app.theme) }.getOrNull()?.let { appSettings.setThemePreference(it) }
-                ColorStyle.fromStoredName(app.colorStyle)?.let { appSettings.setColorStyle(it) }
+                appSettings.setColorStyle(app.colorStyle)
             }
 
             SettingsId.LIBRARY -> {
@@ -76,10 +75,10 @@ internal class SettingsKind @Inject constructor(
     }
 
     companion object {
-        /** AppSettingsRepository's settings; the accent and pure-black dark follow each screen. */
+        /** AppSettingsRepository's settings; pure black and the title font follow each screen. */
         val APP_FIELDS = SyncedFields(
             synced = mapOf("themePreference" to "theme", "colorStyle" to "colorStyle"),
-            deviceLocal = setOf("oledDark", "accentSelection", "headingFont"),
+            deviceLocal = setOf("oledDark", "headingFont"),
         )
 
         /** LibraryPreferences; columns and tabs are per device. */

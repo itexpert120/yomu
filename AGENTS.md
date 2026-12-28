@@ -25,8 +25,8 @@ Use the Gradle wrapper. On this Windows/PowerShell environment use `./gradlew` (
 ./gradlew :app:compileDebugKotlin  # fast compile-only check
 
 # run a single JVM unit test
-./gradlew test --tests "com.itexpert120.yomu.ExampleUnitTest"
-./gradlew test --tests "com.itexpert120.yomu.ExampleUnitTest.addition_isCorrect"
+./gradlew test --tests "com.itexpert120.yomu.data.reader.StoryEndTest"
+./gradlew test --tests "com.itexpert120.yomu.data.reader.StoryEndTest.an epilogue*"
 ```
 
 There is no separate "run tests" vs "lint" toolchain beyond Gradle. All external dependency versions live in `gradle/libs.versions.toml` (version catalog) — add dependencies there, referenced as `libs.*`, never inline in `build.gradle.kts`.
@@ -45,9 +45,9 @@ com.itexpert120.yomu
 │                                #   YomuDestinations}, di/*, AppViewModel, ExternalOpenViewModel,
 │                                #   EdgeToEdge, devgallery
 ├── core/
-│   ├── designsystem/            # custom design system (Yomu* primitives, YomuTwoPane, CompositionLocals, HSV color
+│   ├── designsystem/            # custom design system (Yomu* primitives, CompositionLocals, HSV color
 │   │                            #   picker, responsive YomuWidthClass)
-│   ├── model/                   # Book, ReaderSettings, LibraryPreferences, AccentColor, ThemePreference,
+│   ├── model/                   # Book, ReaderSettings, LibraryPreferences, ThemePreference,
 │   │                            #   CustomReaderTheme, ReadingStats, …
 │   ├── database/                # Room: YomuDatabase (v16) + BookEntity, ChapterReadEntity,
 │   │                            #   ChapterProgressEntity, ReaderSettingsEntity, BookTocEntity, ReadingDayEntity,

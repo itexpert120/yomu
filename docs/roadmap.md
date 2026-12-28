@@ -50,7 +50,7 @@ Acceptance criteria:
 - Library mock has a strong custom identity.
 - Tablet preview uses extra space intentionally.
 
-**Status: Complete.** Foundation tokens (colors, typography, spacing, radius), surface primitives, control primitives (YomuButton, YomuChip, YomuSegmentedControl, YomuTogglePill, YomuColorSwatch, YomuColorPicker), cards (YomuCard, YomuSettingGroup), scaffold/header (YomuScreenHeader, YomuScreenScaffold), and the bottom sheet are implemented and used across the real library, book-details, reader, settings, and about screens — not just previews.
+**Status: Complete.** Foundation tokens (colors, typography, spacing, radius), surface primitives, control primitives (YomuButton, YomuChip, YomuSegmentedControl, YomuTogglePill, YomuColorSwatch, YomuColorPicker), cards (YomuCard, YomuSettingGroup), scaffold/header (YomuScreenHeader), and the bottom sheet are implemented and used across the real library, book-details, reader, settings, and about screens — not just previews.
 
 ## Phase 2: Static Reader Mock
 

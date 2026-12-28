@@ -36,7 +36,6 @@ internal class YomuScreenTransitions(
 ) {
     val enter: EnterSpec = { slideIn(isForwardTopLevelMove(initialState.destination, targetState.destination)) }
     val exit: ExitSpec = { slideOut(isForwardTopLevelMove(initialState.destination, targetState.destination)) }
-    val popEnter: EnterSpec = { slideIn(forward = false) }
 
     // The root host opens child screens with a push (the old page stays under the new one) rather
     // than the tab fade-through, so a slow first frame never shows an empty screen.
@@ -54,7 +53,6 @@ internal class YomuScreenTransitions(
             yomuScreenPushExit(travelDistancePx = travelDistancePx, forward = physicalDirection(true, layoutDirection))
         }
     }
-    val popExit: ExitSpec = { slideOut(forward = false) }
 
     private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideIn(forward: Boolean): EnterTransition = if (initialState.id == targetState.id || !motionEnabled) {
         EnterTransition.None

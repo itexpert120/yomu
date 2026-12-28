@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -21,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,15 +29,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
@@ -54,8 +46,6 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.graphics.shapes.RoundedPolygon
-import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 
 /*
  * The shared Stack vocabulary every screen is built from:
@@ -96,54 +86,6 @@ object YomuShapeTokens {
 
     /** Chips, value readouts, status pills. */
     val pill: Shape = CircleShape
-}
-
-/**
- * Kept for source compatibility. Stack has no decorative badge shapes: [YomuShapeBadge] draws a
- * plain circle whatever shape is asked for.
- */
-enum class YomuBadgeShape(internal val polygon: RoundedPolygon) {
-    Cookie(MaterialShapes.Cookie12Sided),
-    Scallop(MaterialShapes.Cookie9Sided),
-    Sunny(MaterialShapes.Sunny),
-    Clover(MaterialShapes.Clover4Leaf),
-    Burst(MaterialShapes.SoftBurst),
-}
-
-enum class YomuBadgeTone { Primary, Secondary, Tertiary, Neutral, Error, Solid }
-
-/**
- * An icon in a raised circle (Stack has no badge shapes; [shape] is ignored). [YomuBadgeTone.Solid]
- * is an ink circle, [YomuBadgeTone.Error] tints the icon danger. [content] replaces the icon for
- * custom artwork (e.g. the app logo).
- */
-@Composable
-fun YomuShapeBadge(
-    icon: ImageVector?,
-    modifier: Modifier = Modifier,
-    size: Dp = 72.dp,
-    shape: YomuBadgeShape = YomuBadgeShape.Cookie,
-    tone: YomuBadgeTone = YomuBadgeTone.Primary,
-    content: (@Composable () -> Unit)? = null,
-) {
-    val stack = YomuTheme.stack
-    val (container, onContainer) = when (tone) {
-        YomuBadgeTone.Solid -> stack.ink to stack.onInk
-        YomuBadgeTone.Error -> stack.raised to stack.danger
-        YomuBadgeTone.Neutral -> stack.raised to stack.muted
-        else -> stack.raised to stack.ink
-    }
-    Box(
-        modifier = modifier.size(size).clip(CircleShape).background(container),
-        contentAlignment = Alignment.Center,
-    ) {
-        CompositionLocalProvider(LocalContentColor provides onContainer) {
-            when {
-                content != null -> content()
-                icon != null -> Icon(icon, contentDescription = null, modifier = Modifier.size(size * 0.44f))
-            }
-        }
-    }
 }
 
 /**

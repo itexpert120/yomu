@@ -1,26 +1,18 @@
 package com.itexpert120.yomu.core.designsystem
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /**
  * A container laid out narrower than it can be (the library beside a book pane): [fullExtra] is
@@ -92,41 +84,5 @@ private class SteadyAdaptiveCells(private val minSize: Dp, private val move: Yom
         val sizes = steadyCellSizes(availableSize, extra, minSize.roundToPx(), spacing, move.fullCellPx)
         if (extra <= 0) move.fullCellPx = sizes.first()
         return sizes
-    }
-}
-
-/**
- * Glides an element sideways to its new place when its container is laid out at a new width (the
- * library settling beside a book pane, [LocalYomuWidthMove]): it is held where it was and slides to
- * its new x on the default spatial spring, in the placement phase only. Nothing else (scrolling,
- * vertical moves) is delayed, and size changes are not animated.
- */
-fun Modifier.yomuGlidePlacement(): Modifier = composed {
-    val move = LocalYomuWidthMove.current
-    val scope = rememberCoroutineScope()
-    val spec: FiniteAnimationSpec<Float> = MaterialTheme.motionScheme.defaultSpatialSpec()
-    val animate = yomuAnimationsEnabled()
-    val shift = remember { Animatable(0f) }
-    // [x, generation] at the last placement.
-    val last = remember { floatArrayOf(Float.NaN, -1f) }
-    layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        layout(placeable.width, placeable.height) {
-            val x = coordinates?.positionInRoot()?.x
-            if (x != null) {
-                val generation = move.generation.toFloat()
-                val before = last[0]
-                if (animate && !before.isNaN() && last[1] != generation && before != x) {
-                    val from = before - x + shift.value
-                    scope.launch {
-                        shift.snapTo(from)
-                        shift.animateTo(0f, spec)
-                    }
-                }
-                last[0] = x - shift.value
-                last[1] = generation
-            }
-            placeable.place(IntOffset(shift.value.roundToInt(), 0))
-        }
     }
 }

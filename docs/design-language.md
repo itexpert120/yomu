@@ -60,7 +60,6 @@ Highlight colours are in `YomuTheme.reading`. Reading themes are in `ReaderSetti
 | Message | `YomuNotice` |
 | Nothing to show | `YomuEmptyState` |
 | Loading | `YomuSkeleton` where the layout is known, otherwise `YomuLoadingState` |
-| Two columns | `YomuTwoPane` |
 
 `YomuBottomSheet` picks its own form: a bottom sheet on phones; from 600dp, a panel at the end edge; and with `dim = false`, a card floating over the page.
 

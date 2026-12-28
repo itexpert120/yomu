@@ -11,7 +11,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -510,9 +509,6 @@ internal fun marginPageLabel(pageLabel: String?, lastPage: String?, progressPerc
         else -> page
     }
 }
-
-/** The chapters a reader can land on: TOC entries with a target. */
-internal fun List<ReaderTocItem>.readerChapters(): List<ReaderTocItem> = filter { it.locatorJson != null }
 
 /** The chapter being read: an exact section match first, else the first entry in its resource. */
 internal fun List<ReaderTocItem>.currentChapterIndex(currentHref: String?): Int {

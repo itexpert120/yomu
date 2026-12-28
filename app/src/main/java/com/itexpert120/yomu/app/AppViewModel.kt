@@ -3,8 +3,6 @@ package com.itexpert120.yomu.app
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
-import com.itexpert120.yomu.core.model.AccentSelection
-import com.itexpert120.yomu.core.model.ColorStyle
 import com.itexpert120.yomu.core.model.HeadingFont
 import com.itexpert120.yomu.core.model.ThemePreference
 import com.itexpert120.yomu.data.settings.AppSettingsRepository
@@ -14,7 +12,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -22,8 +19,6 @@ import javax.inject.Inject
 data class AppAppearance(
     val themePreference: ThemePreference = ThemePreference.System,
     val oledDark: Boolean = false,
-    val accentSelection: AccentSelection = AccentSelection.FallbackPreset,
-    val colorStyle: ColorStyle = ColorStyle.Balanced,
     val headingFont: HeadingFont = HeadingFont.Literata,
     val isLoaded: Boolean = false,
 )
@@ -60,15 +55,11 @@ class AppViewModel @Inject constructor(
     val appearance: StateFlow<AppAppearance> = combine(
         settings.themePreference,
         settings.oledDark,
-        settings.accentSelection,
-        settings.colorStyle,
         settings.headingFont,
-    ) { themePreference, oledDark, accentSelection, colorStyle, headingFont ->
+    ) { themePreference, oledDark, headingFont ->
         AppAppearance(
             themePreference = themePreference,
             oledDark = oledDark,
-            accentSelection = accentSelection,
-            colorStyle = colorStyle,
             headingFont = headingFont,
             isLoaded = true,
         )
@@ -81,26 +72,11 @@ class AppViewModel @Inject constructor(
         settings.setHeadingFont(font)
     }
 
-    /** Quick toggle (library header): System → Light → Dark → System. */
-    fun onCycleTheme() = viewModelScope.launch {
-        val values = ThemePreference.entries
-        val next = values[(settings.themePreference.first().ordinal + 1) % values.size]
-        settings.setThemePreference(next)
-    }
-
     fun onSelectTheme(preference: ThemePreference) = viewModelScope.launch {
         settings.setThemePreference(preference)
     }
 
     fun onSetOledDark(enabled: Boolean) = viewModelScope.launch {
         settings.setOledDark(enabled)
-    }
-
-    fun onSelectAccent(selection: AccentSelection) = viewModelScope.launch {
-        settings.setAccentSelection(selection)
-    }
-
-    fun onSelectColorStyle(style: ColorStyle) = viewModelScope.launch {
-        settings.setColorStyle(style)
     }
 }

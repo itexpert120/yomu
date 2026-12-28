@@ -45,8 +45,6 @@ object YomuMotion {
     val EmphasizedDecel = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
     val EmphasizedAccel = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
-    const val FadeInMillis = 220
-    const val FadeOutMillis = 160
     const val FadeThroughDurationMillis = 300
     const val FadeThroughScaleFrom = 0.92f
     const val ScreenTransitionDurationMillis = 300

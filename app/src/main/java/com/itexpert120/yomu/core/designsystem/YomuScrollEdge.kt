@@ -22,17 +22,13 @@ import androidx.compose.ui.unit.dp
  * out again at rest. Nothing else: no fades, gradients or shadows, and an open edge (a screen's or a
  * sheet's bottom edge, where content simply runs under the gesture bar) gets no rule at all.
  *
- * Use [yomuPinnedHeaderRule] on a pinned header (the rule sits on its bottom edge),
- * [yomuPinnedFooterRule] on a pinned footer (top edge), or [yomuScrollEdgeRule] on a scroll
- * container whose own top/bottom edge is the seam. `YomuScreenScaffold`, `YomuScreenHeader`,
- * `YomuBottomSheet` and `YomuSheetHeader` already apply it. Every value is read while drawing.
+ * Use [yomuPinnedHeaderRule] on a pinned header (the rule sits on its bottom edge), or
+ * [yomuScrollEdgeRule] on a scroll container whose own top/bottom edge is the seam.
+ * `YomuScreenHeader`, `YomuBottomSheet` and `YomuSheetHeader` already apply it. Every value is read while drawing.
  */
 
 /** A pinned header's rule, on its bottom edge, while [scrolledUnder] says content is beneath it. */
 fun Modifier.yomuPinnedHeaderRule(scrolledUnder: () -> Boolean): Modifier = edgeRule(scrolledUnder, atTop = false)
-
-/** A pinned footer's rule, on its top edge, while [scrolledUnder] says content continues beneath it. */
-fun Modifier.yomuPinnedFooterRule(scrolledUnder: () -> Boolean): Modifier = edgeRule(scrolledUnder, atTop = true)
 
 /**
  * Rules on a scroll container's own edges: [top] while content is scrolled up past its top edge
@@ -42,13 +38,6 @@ fun Modifier.yomuPinnedFooterRule(scrolledUnder: () -> Boolean): Modifier = edge
 fun Modifier.yomuScrollEdgeRule(top: Boolean = false, bottom: Boolean = false): Modifier = this
     .edgeRule({ top }, atTop = true)
     .edgeRule({ bottom }, atTop = false)
-
-@Deprecated("Stack has one scroll-edge treatment, the hairline rule.", ReplaceWith("yomuScrollEdgeRule(top, bottom)"))
-fun Modifier.yomuScrollEdgeShadow(
-    top: Boolean = false,
-    bottom: Boolean = false,
-    @Suppress("UNUSED_PARAMETER") height: Dp = 28.dp,
-): Modifier = yomuScrollEdgeRule(top, bottom)
 
 /** Pins a rule to [state]'s top edge (a header-less scroll area under a pinned title, say). */
 fun Modifier.yomuScrollEdgeRule(state: ScrollState, top: Boolean = true, bottom: Boolean = false): Modifier = this

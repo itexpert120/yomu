@@ -12,12 +12,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /**
  * The few theme values Material has no role for: the highlight palette (tuned separately for light
@@ -32,16 +28,6 @@ data class YomuReadingTokens(
     val highlightPink: Color,
 ) {
     companion object {
-        /** Monospace for figures that must not jitter as they change (clock, progress). */
-        val Mono = TextStyle(
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-        )
-
-        /** Serif body text that previews the reading page outside the reader. */
-        val ReaderSample: TextStyle get() = readerSampleStyle
 
         internal fun forMode(mode: YomuThemeMode): YomuReadingTokens = if (mode == YomuThemeMode.Light) Light else Dark
 
@@ -169,11 +155,3 @@ fun YomuDesignTheme(
         )
     }
 }
-
-private val readerSampleStyle = StackType.Body.copy(
-    fontFamily = FontFamily.Serif,
-    fontWeight = FontWeight.Normal,
-    fontSize = 20.sp,
-    lineHeight = 33.sp,
-    letterSpacing = 0.1.sp,
-)

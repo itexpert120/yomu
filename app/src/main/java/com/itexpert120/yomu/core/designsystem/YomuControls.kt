@@ -1,6 +1,5 @@
 package com.itexpert120.yomu.core.designsystem
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -55,7 +54,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -448,36 +446,6 @@ private const val SegmentArrived = 0.15f
 
 /** How long a delivered choice waits for the owner to report it back. */
 private const val SegmentConfirmMillis = 1000L
-
-/**
- * A springy "pop" when [selected] turns on: the element shrinks, tilts, and springs back on the
- * expressive fast spatial spec. Driven from the layer block, so the pop never recomposes the host.
- * Off when system animations are disabled. (Stack's own controls no longer use it.)
- */
-@Composable
-fun Modifier.yomuSelectionPop(selected: Boolean): Modifier {
-    val pop = remember { Animatable(1f) }
-    // The last seen value, so the first composition never pops.
-    val last = remember { booleanArrayOf(selected) }
-    val motion = yomuAnimationsEnabled()
-    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    LaunchedEffect(selected) {
-        val turnedOn = selected && !last[0]
-        last[0] = selected
-        if (turnedOn && motion) {
-            pop.snapTo(0.6f)
-            pop.animateTo(1f, spec)
-        } else if (pop.value != 1f) {
-            pop.snapTo(1f)
-        }
-    }
-    return graphicsLayer {
-        val scale = pop.value
-        scaleX = scale
-        scaleY = scale
-        rotationZ = (1f - scale) * -30f
-    }
-}
 
 /**
  * Multi-select chip for independent on/off options (footer items, screen behaviours), in the Stack

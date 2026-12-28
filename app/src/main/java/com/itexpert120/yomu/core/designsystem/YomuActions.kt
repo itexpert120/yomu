@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 
 /**
  * A labelled icon action (reader chrome, compact toolbars): the icon over a 12/600 label, in
@@ -135,21 +134,6 @@ private val QuietPress = RippleConfiguration(rippleAlpha = RippleAlpha(draggedAl
 @Composable
 private fun YomuNavigationLabel(label: String) {
     Text(text = label, style = StackType.Value.copy(fontWeight = FontWeight.Medium))
-}
-
-/** Small selected-state indicator for custom option rows that are not Material list items. */
-@Composable
-fun YomuSelectionMark(
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    if (selected) {
-        Icon(
-            imageVector = StackIcons.Check,
-            contentDescription = null,
-            modifier = modifier,
-        )
-    }
 }
 
 /** One labelled action in a [YomuFloatingToolbar]. */

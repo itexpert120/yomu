@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -106,9 +105,6 @@ internal fun ReaderSettings.chromeColors(): ReaderChromeColors {
         isLight = !colors.isDark,
     )
 }
-
-/** Stack's tabular figures, for numbers that tick (clock, battery, percentages). */
-internal val ReaderFigures: TextStyle = StackType.Caption.copy(fontFeatureSettings = "tnum")
 
 /** The bundled Literata, for reading-text previews in sheets (highlights, notes, search context). */
 @Composable

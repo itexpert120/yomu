@@ -5,8 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +45,6 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -233,29 +229,6 @@ private fun Explainer() {
         color = YomuTheme.stack.muted,
         modifier = Modifier.padding(top = 4.dp),
     )
-}
-
-/** The page every book opens on, cut to whatever size [modifier] gives it. */
-@Composable
-internal fun ReaderPageSample(settings: ReaderSettings, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .background(Color(settings.backgroundArgb))
-            .border(BorderStroke(1.dp, Color(settings.colorPalette.borderArgb)), RoundedCornerShape(24.dp))
-            .padding(start = 24.dp, end = 24.dp, top = 22.dp)
-            .clearAndSetSemantics { },
-    ) {
-        Text(
-            text = "$PreviewPassage The Mole was silent for a minute or two. But he began to feel more and more ashamed of himself.",
-            color = Color(settings.textArgb),
-            overflow = TextOverflow.Clip,
-            style = TextStyle(
-                fontFamily = rememberReadingFontFamily(settings),
-                fontSize = (18 * settings.renderedFontScale).sp,
-                lineHeight = (settings.lineHeight ?: PreviewAutoLineHeight).em,
-            ),
-        )
-    }
 }
 
 /** A miniature of the page itself: reading-theme colours, the chosen font, size and spacing. */

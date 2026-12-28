@@ -6,46 +6,34 @@
 package com.itexpert120.yomu.core.designsystem
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.zIndex
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 
@@ -147,82 +135,8 @@ fun YomuScreenHeader(
     }
 }
 
-/**
- * The screen title text on its own (for custom bars): 600 weight with Stack's tightened tracking, at
- * whatever size the surrounding style sets.
- */
-@Composable
-fun YomuScreenTitle(text: String, modifier: Modifier = Modifier, maxLines: Int = 2) {
-    Text(
-        text = text,
-        modifier = modifier,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.019).em,
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
 /** The 48dp back button (arrow, ink). */
 @Composable
 fun YomuBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     YomuIconButton(icon = StackIcons.ArrowBack, contentDescription = "Back", onClick = onClick, modifier = modifier)
-}
-
-/** Standard detail-screen shell with a Material 3 top app bar and capped tablet content. */
-@Composable
-fun YomuScreenScaffold(
-    title: String,
-    modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null,
-    subtitle: String? = null,
-    trailing: @Composable RowScope.() -> Unit = {},
-    // Stack's scroll-edge rule under the header while content is scrolled beneath it.
-    showScrollEdgeShadow: Boolean = true,
-    // Reading-width by default so forms and prose keep a comfortable line length on tablets;
-    // visual dashboards can pass YomuContentMaxWidth.
-    maxContentWidth: Dp = YomuReadableMaxWidth,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val scrollState = rememberScrollState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    YomuAppSurface(modifier = modifier) {
-        // Measured (not window) width, so a navigation rail beside this screen is accounted for.
-        val windowMargin = YomuWidthClass.fromWidth(maxWidth).margin
-        // The bar's own title inset is 24dp; shift it to the centred column's leading edge.
-        val headerGutter = ((maxWidth - maxContentWidth) / 2 - 24.dp).coerceAtLeast(0.dp)
-        Column(Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
-            YomuScreenHeader(
-                title = title,
-                onBack = onBack,
-                subtitle = subtitle,
-                contentGutter = headerGutter,
-                // Stack's scroll-edge rule under the pinned header; the bottom edge is open.
-                scrolledUnder = if (showScrollEdgeShadow) ({ scrollState.canScrollBackward }) else ({ false }),
-                trailing = trailing,
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    // Lift content above the keyboard; a focused field then scrolls itself into view.
-                    .imePadding()
-                    .verticalScroll(scrollState),
-                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = maxContentWidth + windowMargin * 2)
-                        .fillMaxWidth()
-                        .padding(horizontal = windowMargin)
-                        // Insets are consumption-aware: while the IME is up it already covers the
-                        // nav bar, so this collapses instead of double-padding.
-                        .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom))
-                        .padding(top = YomuTheme.space.xxs, bottom = YomuTheme.space.lg),
-                    verticalArrangement = Arrangement.spacedBy(YomuTheme.space.md),
-                    content = content,
-                )
-            }
-        }
-    }
 }

@@ -185,9 +185,6 @@ private fun instrument(weight: Int, width: Float = 100f) = Font(
 /** Instrument Sans, Stack's UI face (variable: weight and width). Reading fonts are separate. */
 val InstrumentSans = FontFamily(instrument(400), instrument(500), instrument(600), instrument(700))
 
-/** Instrument Sans at 80% width, for big figures. */
-val InstrumentSansCondensed = FontFamily(instrument(600, width = 80f), instrument(700, width = 80f))
-
 /**
  * Literata, a face drawn for books: the names of pages, sections and books. Everything you operate
  * stays in [InstrumentSans]. A cut-down copy (Latin, Greek, Cyrillic); other scripts fall back.

@@ -43,9 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -333,41 +330,5 @@ fun StackCompactHeader(
                 }
             }
         }
-    }
-}
-
-/**
- * How far a compact header has come in, from where the thing it pins over currently is: 0 while
- * [position] is [StackHeaderFadeDistance] or more below [pinnedAt], 1 once it reaches it.
- */
-fun stackHeaderProgress(position: Float, pinnedAt: Float, fadeDistance: Float): Float = if (fadeDistance <= 0f) {
-    if (position <= pinnedAt) 1f else 0f
-} else {
-    (1f - (position - pinnedAt) / fadeDistance).coerceIn(0f, 1f)
-}
-
-/**
- * Stack's scroll-edge rule for a scroll container whose content passes under a pinned header that
- * sits *inside* the container's bounds (a single scrolling column under an overlaid header): the
- * 1dp `rule` hairline at [edge] (px from the container's top, the header's bottom edge), at
- * [strength] (0–1) as content actually arrives under the header — the same one rule as
- * `yomuPinnedHeaderRule` (see YomuScrollEdge.kt). [height] is kept for source compatibility.
- * Everything is read while drawing.
- */
-fun Modifier.stackPinnedEdgeFade(
-    edge: () -> Float,
-    strength: () -> Float,
-    @Suppress("UNUSED_PARAMETER") height: Dp = 28.dp,
-): Modifier = composed {
-    val color = YomuTheme.stack.rule
-    drawWithContent {
-        drawContent()
-        val s = strength().coerceIn(0f, 1f)
-        if (s <= 0f) return@drawWithContent
-        drawRect(
-            color = color.copy(alpha = color.alpha * s),
-            topLeft = Offset(0f, edge()),
-            size = Size(size.width, YomuScrollRuleWidth.toPx()),
-        )
     }
 }

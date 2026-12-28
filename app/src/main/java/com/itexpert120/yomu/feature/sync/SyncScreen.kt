@@ -87,7 +87,6 @@ import com.itexpert120.yomu.core.designsystem.yomuFadeThroughEnter
 import com.itexpert120.yomu.core.designsystem.yomuFadeThroughExit
 import com.itexpert120.yomu.core.designsystem.yomuPopupEnter
 import com.itexpert120.yomu.core.designsystem.yomuPopupExit
-import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.data.sync.SyncStatus
 import com.itexpert120.yomu.data.sync.SyncStatus.Phase
 import com.itexpert120.yomu.data.sync.crypto.SyncPhrase
@@ -97,7 +96,6 @@ import com.itexpert120.yomu.feature.settings.SettingsInset
 import com.itexpert120.yomu.feature.settings.SettingsPageTitleStyle
 import com.itexpert120.yomu.feature.settings.SettingsParagraph
 import com.itexpert120.yomu.feature.settings.SettingsRow
-import com.itexpert120.yomu.feature.settings.SettingsSectionLabel
 import com.itexpert120.yomu.feature.settings.SettingsTopRow
 import com.itexpert120.yomu.feature.settings.clearOfCutout
 
@@ -171,19 +169,6 @@ private val SyncUiState.mode: SyncMode
 
 /** What the sync status reads as, in one place for the Settings card and the Sync page. */
 internal data class SyncSummary(val title: String, val detail: String, val icon: ImageVector)
-
-@Composable
-internal fun syncSummary(state: SyncUiState): SyncSummary = when (state.mode) {
-    SyncMode.Unavailable -> SyncSummary("Sync isn't available", "Not included in this build", StackIcons.SyncDisabled)
-
-    SyncMode.Off -> if (state.status.phase == Phase.GroupDeleted) {
-        SyncSummary("Sync is off", "Turned off on another device", StackIcons.SyncDisabled)
-    } else {
-        SyncSummary("Sync is off", "Keep your reading the same on every device", StackIcons.Sync)
-    }
-
-    SyncMode.On -> statusSummary(state.status)
-}
 
 @Composable
 private fun statusSummary(status: SyncStatus): SyncSummary = when (status.phase) {

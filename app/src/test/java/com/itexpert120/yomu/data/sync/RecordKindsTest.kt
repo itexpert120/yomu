@@ -7,7 +7,6 @@ import com.itexpert120.yomu.core.database.ChapterReadEntity
 import com.itexpert120.yomu.core.database.CollectionEntity
 import com.itexpert120.yomu.core.database.HighlightEntity
 import com.itexpert120.yomu.core.database.ReaderSettingsEntity
-import com.itexpert120.yomu.core.model.ColorStyle
 import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.core.model.CustomReaderTheme
 import com.itexpert120.yomu.core.model.LibraryViewMode
@@ -285,7 +284,7 @@ class RecordKindsTest {
     fun settings() {
         runBlocking {
             a.appSettings.setThemePreference(ThemePreference.Dark)
-            a.appSettings.setColorStyle(ColorStyle.Vibrant)
+            a.appSettings.setColorStyle("Vibrant")
             a.libraryPrefs.setSortMode(SortMode.Title)
             a.libraryPrefs.setViewMode(LibraryViewMode.List)
             a.libraryPrefs.setCoverCrop(false)

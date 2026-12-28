@@ -106,7 +106,7 @@ Every field must be declared synced or device-local in `ReaderSettingsSync`; a t
 
 ## App settings
 
-Also in DataStore: theme mode, pure black and the title font. `AccentSelection` and `ColorStyle` are still stored but nothing uses them. Installed fonts, saved reading themes and recent searches are kept in preferences too.
+Also in DataStore: theme mode, pure black and the title font. `color_style` is still kept, as text, only because older versions sync it. Installed fonts, saved reading themes and recent searches are kept in preferences too.
 
 ## Search
 

@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -94,9 +93,7 @@ import com.itexpert120.yomu.core.reader.ReaderNavigator
 import com.itexpert120.yomu.core.reader.ReaderRenderState
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
@@ -776,9 +773,6 @@ private fun ReadingExperienceState.currentChapterPages(): Pair<Int, Int>? {
     val next = contentsPages.drop(index + 1).firstOrNull { it != null } ?: pageCount?.plus(1) ?: return null
     return start to next
 }
-
-/** How far a newly revealed chapter travels into place. */
-private val ChapterRevealTravel = 40.dp
 
 /**
  * Whether the reader may take the window over (hide and colour the system bars, cutout mode):
