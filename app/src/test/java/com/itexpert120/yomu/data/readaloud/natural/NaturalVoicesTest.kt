@@ -3,9 +3,11 @@ package com.itexpert120.yomu.data.readaloud.natural
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,7 +30,13 @@ class NaturalVoicesTest {
     private val files = served.map { (name, bytes) -> ModelFile("https://test/$name", "voices/$name", bytes.size.toLong(), sha(bytes)) }
     private val dir get() = File(temp.root, "natural")
 
-    private fun voices(supported: Boolean = true) = NaturalVoices(dir, files, CoroutineScope(SupervisorJob() + Dispatchers.IO), { supported }) { url, from ->
+    private val work = SupervisorJob()
+
+    /** Nothing may still be at work in the folder when it is cleaned up. */
+    @After
+    fun finish() = runBlocking { work.cancelAndJoin() }
+
+    private fun voices(supported: Boolean = true) = NaturalVoices(dir, files, CoroutineScope(work + Dispatchers.IO), { supported }) { url, from ->
         val name = url.substringAfterLast('/')
         asked += name to from
         val bytes = served.getValue(name)
@@ -60,6 +68,8 @@ class NaturalVoicesTest {
         voices.remove()
         assertNull(voices.folder)
         assertEquals(NaturalVoicesState.Absent, voices.state.value)
+        runBlocking { withTimeout(5_000) { work.children.forEach { it.join() } } }
+        assertFalse(dir.exists())
     }
 
     @Test
