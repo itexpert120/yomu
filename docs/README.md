@@ -33,5 +33,6 @@ Not built: a screen for whole-book read-aloud (its player and service exist), OP
 | [Reader benchmarks](reader-benchmarks.md) | Running the benchmarks and the Baseline Profile. |
 | [Play Store checklist](play-store-release-checklist.md) | Before each upload. |
 | [Roadmap](roadmap.md) | Done, and not done. |
+| [To do](todo.md) | What to do next, in order. |
 
 `CLAUDE.md` at the repository root holds the finest implementation detail, and `CONTEXT.md` the product's vocabulary.
