@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.app.navigation
 
+import com.itexpert120.yomu.core.designsystem.backArrival
 import com.itexpert120.yomu.core.designsystem.backPull
 import com.itexpert120.yomu.core.designsystem.backResistance
 import com.itexpert120.yomu.core.designsystem.backShade
@@ -26,8 +27,15 @@ class BackSwapTest {
     @Test
     fun `the shade comes with the first of the pull and lifts as the page goes`() {
         assertEquals(0.3f, backShade(1f, 0f, dark = false), 0.001f)
-        assertEquals(0.5f, backShade(0.25f, 0f, dark = true), 0.001f)
+        assertEquals(0.5f, backShade(0.5f, 0f, dark = true), 0.001f)
         assertEquals(0f, backShade(1f, 0.8f, dark = false), 0.001f)
+    }
+
+    @Test
+    fun `the page underneath comes forward with the finger, then the rest of the way`() {
+        assertEquals(0f, backArrival(0f, 0f), 0f)
+        assertEquals(0.4f, backArrival(1f, 0f), 0.001f)
+        assertEquals(1f, backArrival(0.5f, 1f), 0f)
     }
 
     @Test
@@ -61,6 +69,6 @@ class BackSwapTest {
         val swap = BackSwap()
         swap.at(0.6f, tap = true)
         assertEquals(0f, swap.pull, 0f)
-        assertTrue(swap.gone > 0.95f)
+        assertTrue(swap.gone in 0.85f..1f)
     }
 }

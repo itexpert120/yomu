@@ -322,7 +322,7 @@ internal fun BoxScope.ReaderControls(
             place = place,
             bookmarked = bookmarked,
             actions = actions,
-            modifier = Modifier.padding(start = 24.dp, top = 40.dp, end = 16.dp, bottom = margins.numberBottom).yomuBackPreview(cardBack, cardOrigin),
+            modifier = Modifier.padding(start = 24.dp, top = 40.dp, end = 16.dp, bottom = margins.numberBottom).yomuBackPreview(cardBack, cardOrigin, shadowed = true),
         )
     }
 }

@@ -141,7 +141,7 @@ fun HomeScreen(
                     )
                 }
                 Spacer(Modifier.height(28.dp))
-                if (state.toRead.isNotEmpty() || state.small) {
+                if (!state.isLoading) {
                     BookRow(
                         label = "To read",
                         books = state.toRead,
@@ -149,7 +149,8 @@ fun HomeScreen(
                         gutter = gutter,
                         onOpenShelf = { onOpenShelf(LibraryTabKeys.TO_READ) },
                         onOpenDetails = onOpenDetails,
-                        onImport = onImport.takeIf { state.small },
+                        // With nothing left to read the row is where the next books come from.
+                        onImport = onImport.takeIf { state.small || state.toRead.isEmpty() },
                     )
                 }
             }

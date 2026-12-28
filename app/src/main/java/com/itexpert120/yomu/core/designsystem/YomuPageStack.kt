@@ -110,7 +110,7 @@ fun <T : Any> YomuPageStack(
                     if (top == null || back || pushed.value < 1f) drawContent()
                     if (back) drawRect(Color.Black.copy(alpha = backShade(pull.value, away.value, dark)))
                 }
-                .graphicsLayer { if (pull.value > 0f || away.value > 0f) returnByBack(away.value, 72.dp.toPx(), towardStart) },
+                .graphicsLayer { if (pull.value > 0f || away.value > 0f) returnByBack(pull.value, away.value) },
         ) { content(root) }
         val shown = top
         if (shown != null) {
@@ -136,7 +136,7 @@ fun <T : Any> YomuPageStack(
     }
 }
 
-internal val BackSpring = spring(stiffness = 2200f, visibilityThreshold = 0.002f)
+internal val BackSpring = spring(stiffness = 420f, visibilityThreshold = 0.002f)
 internal val BackCancelSpring = spring(stiffness = 1500f, visibilityThreshold = 0.002f)
 
 /** The pushed page is opaque within the first part of its push (as the app's own push). */

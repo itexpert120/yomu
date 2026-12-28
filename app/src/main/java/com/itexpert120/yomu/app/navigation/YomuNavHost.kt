@@ -401,7 +401,8 @@ private fun LibraryLayer(
     val homeOnTop = top?.hasRoute<Home>() == true
     // A back from a page straight over Home uncovers it from the gesture's first frame (Navigation
     // only lists Home among the visible entries once the pop has happened).
-    val backToHome = backMotion.backInProgress && navController.previousBackStackEntry?.destination?.hasRoute<Home>() == true
+    // Once let go Home is on top itself, and still has to come to rest.
+    val backToHome = backMotion.backInProgress && (homeOnTop || navController.previousBackStackEntry?.destination?.hasRoute<Home>() == true)
     val shown = backToHome ||
         readerEntrance.libraryUnder ||
         visible.any { it.destination.hasRoute<Home>() || (pane.openness != null && it.destination.hasRoute<BookDetails>()) }
@@ -440,7 +441,7 @@ private fun LibraryLayer(
                     drawContent()
                     swap()?.let { drawRect(Color.Black.copy(alpha = backShade(it.pull, it.gone, dark))) }
                 }
-                .graphicsLayer { swap()?.let { returnByBack(it.gone, BackShift.toPx(), towardStart) } },
+                .graphicsLayer { swap()?.let { returnByBack(it.pull, it.gone) } },
         ) {
             // Beside a pane the library ends where the pane begins. Its visible edge is a clip that follows the pane's edge every frame (a back
             // gesture scrubbing it 1:1); nothing in it changes size, and with its gutter and cell size

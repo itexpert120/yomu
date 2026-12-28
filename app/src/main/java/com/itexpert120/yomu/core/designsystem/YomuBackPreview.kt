@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -77,10 +78,13 @@ fun YomuBackPreviewHandler(state: YomuBackPreviewState, enabled: Boolean = true,
 fun Modifier.yomuBackPreview(
     state: YomuBackPreviewState,
     origin: TransformOrigin = TransformOrigin.Center,
+    // It draws a shadow outside itself, which being scaled as a picture would cut off.
+    shadowed: Boolean = false,
 ): Modifier = graphicsLayer {
     val pulled = 1f - 0.1f * state.progress.value
     val gone = state.gone.value.coerceIn(0f, 1f)
     val scale = pulled + (0.86f - pulled) * gone
+    if (scale < 1f && !shadowed) compositingStrategy = CompositingStrategy.Offscreen
     scaleX = scale
     scaleY = scale
     alpha = 1f - (gone / 0.7f).coerceIn(0f, 1f)

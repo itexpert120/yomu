@@ -58,7 +58,7 @@ Four, and only one open at a time. A choice card over its own sheet is the one e
 ## 5. Touch and motion
 
 - Every target is at least 48 by 48, even when it looks smaller.
-- Back shrinks the page in place under the finger, then swaps it for the one before in a fast short crossfade. The same everywhere.
+- Back shrinks the page in place under the finger, while the one before comes forward behind it; let go, and the two swap in a soft crossfade. The same everywhere.
 - On a phone the tabs float in a capsule with search beside it. Pages slide side by side with the pill; nothing is resized around it.
 - A page's title is one title: it shrinks as the page scrolls, and is never swapped for another.
 - A sheet floats, with a handle, at one of two heights. What scrolls under its title dissolves; no lines.

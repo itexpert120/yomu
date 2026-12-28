@@ -168,6 +168,11 @@ internal fun TopLevelTabs(
             // After any slide still under way.
             pages.lock()
             motion.pagesMoving = true
+            // Seen from the first of the pull.
+            slots.getValue(home).run {
+                alpha.snapTo(1f)
+                shift.snapTo(0f)
+            }
             val finger = BackFinger(density)
             var pulled = 0f
             val pill = { done: Float -> motion.follow(from.ordinal * (1f - done)) }

@@ -67,7 +67,7 @@ object YomuMotion {
     // underneath (sheets toward their own edge) — following the finger, then completing on the
     // spatial spring or retracing. Never a scale, corner rounding or darkening. A back runs as a
     // seekable transition this long (see app/navigation/BackSlide).
-    const val BackSlideMillis = 360
+    const val BackSlideMillis = 420
 }
 
 /**

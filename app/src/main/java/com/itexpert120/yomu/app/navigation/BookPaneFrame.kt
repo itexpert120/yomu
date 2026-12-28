@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -158,6 +159,7 @@ internal fun AnimatedContentScope.BookPaneFrame(
                     translationX = paneWidthPx * travel() * (if (rtl) -1f else 1f)
                     // A back gesture draws it in against its edge before it goes.
                     val pulled = 1f - PanePullShrink * if (motion.popping) swap.pull else 0f
+                    if (pulled < 1f) compositingStrategy = CompositingStrategy.Offscreen
                     scaleX = pulled
                     scaleY = pulled
                     transformOrigin = TransformOrigin(if (rtl) 0f else 1f, 0.5f)

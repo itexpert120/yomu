@@ -269,7 +269,7 @@ internal fun AnimatedContentScope.BackPreviewFrame(
                 if (leaving) {
                     leaveByBack(swap.pull, swap.gone, BackShift.toPx(), corner, towardStart)
                 } else {
-                    returnByBack(swap.gone, BackShift.toPx(), towardStart)
+                    returnByBack(swap.pull, swap.gone)
                 }
             }
             // The leaving page is one opaque sheet, whatever it draws itself.
@@ -281,7 +281,7 @@ internal fun AnimatedContentScope.BackPreviewFrame(
     }
 }
 
-/** How far the two pages of a back drift, one off and one in. */
+/** How far the leaving page of a back drifts off. */
 internal val BackShift = 72.dp
 
 /** A page drawn small has the display's corners; a large screen's window has softer ones. */

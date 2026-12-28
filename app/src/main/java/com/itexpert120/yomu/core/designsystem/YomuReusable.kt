@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -324,6 +325,8 @@ private fun BoxScope.BottomSheetPanel(
             .graphicsLayer {
                 clip = true
                 this.shape = shape.current()
+                // Scaled by a back gesture as a picture: text set anew at every size shimmers.
+                if (motion.pull > 0f) compositingStrategy = CompositingStrategy.Offscreen
             }
             .background(MaterialTheme.colorScheme.surface)
             // Undimmed, or pure black on a dimmed black page: a hairline marks its edge.
@@ -466,6 +469,7 @@ private fun BoxScope.SideSheetPanel(
             }
             // No dim behind it: a soft shadow and a hairline set it off the page.
             .yomuFloatingPanel(YomuTheme.stack)
+            .graphicsLayer { if (motion.pull > 0f) compositingStrategy = CompositingStrategy.Offscreen }
             .draggable(
                 orientation = Orientation.Horizontal,
                 state = rememberDraggableState { delta -> motion.dragBy(delta * towardEdge) },

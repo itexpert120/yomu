@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.itexpert120.yomu.core.designsystem.BackFinger
 import com.itexpert120.yomu.core.designsystem.BackInnerScale
+import com.itexpert120.yomu.core.designsystem.BackSpring
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetBottomInset
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetMotion
 import com.itexpert120.yomu.core.designsystem.StackType
@@ -76,6 +77,7 @@ import com.itexpert120.yomu.core.designsystem.YomuSheetDisc
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
 import com.itexpert120.yomu.core.designsystem.YomuTextField
 import com.itexpert120.yomu.core.designsystem.YomuTheme
+import com.itexpert120.yomu.core.designsystem.backReleaseVelocity
 import com.itexpert120.yomu.core.designsystem.backShade
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.leaveByBack
@@ -90,8 +92,6 @@ import com.itexpert120.yomu.core.model.ReaderSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * The Display sheet: the shared [ReaderDisplayMenu] with the reader's own light controls. Its first
@@ -251,7 +251,7 @@ private fun ReaderDisplayPages(
             withFrameNanos { }
         }
         val target = page.ordinal.toFloat()
-        if (yomuAnimationsEnabled()) at.animateTo(target, spring(stiffness = 2200f, visibilityThreshold = 0.002f), if (target > at.value) 11f else -11f) else at.snapTo(target)
+        if (yomuAnimationsEnabled()) at.animateTo(target, BackSpring, if (target > at.value) 4f else -backReleaseVelocity(0f)) else at.snapTo(target)
         back.reset()
         // Each visit starts at the top.
         scrolls.forEachIndexed { index, scroll -> if (index != page.ordinal) scroll.scrollTo(0) }
@@ -279,7 +279,7 @@ private fun ReaderDisplayPages(
                         if (opening && back.pull == 0f) {
                             translationX = -PageDrift.toPx() * at.value * if (rtl) -1f else 1f
                         } else {
-                            returnByBack(1f - at.value, PageDrift.toPx(), rtl, BackInnerScale)
+                            returnByBack(back.pull, 1f - at.value)
                         }
                     },
             ) { content(ReaderDisplayPage.Main, scrolls[0]) }

@@ -298,7 +298,7 @@ private fun TabNameBubble(name: String, shown: Boolean, position: () -> Float) {
 private fun Modifier.floatingSurface(): Modifier {
     val stack = YomuTheme.stack
     val dark = MaterialTheme.colorScheme.surface.red < 0.5f
-    val shadow = remember(dark) { Shadow(radius = 32.dp, offset = DpOffset(0.dp, 12.dp), color = Color.Black.copy(alpha = if (dark) 0.5f else 0.2f)) }
+    val shadow = remember(dark) { Shadow(radius = 20.dp, offset = DpOffset(0.dp, 4.dp), color = Color.Black.copy(alpha = if (dark) 0.3f else 0.1f)) }
     return yomuStretchShadow(FloatingTabsHeight / 2, shadow)
         .background(stack.elevated, CircleShape)
         .border(1.dp, stack.rule, CircleShape)

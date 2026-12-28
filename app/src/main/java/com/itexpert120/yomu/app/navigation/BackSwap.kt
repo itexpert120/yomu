@@ -9,7 +9,7 @@ import com.itexpert120.yomu.core.designsystem.backSpring
  * gone it is once let go ([gone], 0 to 1). Navigation runs every back as a seekable transition whose
  * linear clock lasts [YomuMotion.BackSlideMillis]: a gesture seeks it, then the platform plays the
  * rest on release (or seeks back to 0 on cancel); a back key plays it from 0. The release itself is
- * a spring in real time, about 0.2 s, made to land by the time the clock runs out.
+ * a spring in real time, about 0.35 s, made to land by the time the clock runs out.
  *
  * One per host; [update] is called while drawing, by every page the back moves.
  */
@@ -65,7 +65,7 @@ internal class BackSwap(private val stiffness: Float = PageStiffness) {
     }
 
     companion object {
-        const val PageStiffness = 2200f
-        const val PanelStiffness = 1300f
+        const val PageStiffness = 420f
+        const val PanelStiffness = 420f
     }
 }
