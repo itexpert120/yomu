@@ -5,6 +5,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -42,6 +43,7 @@ import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlin.math.abs
 
 /**
  * Which week or month the dashboard shows: a pager over [pages] (oldest first). A day is picked within
@@ -58,9 +60,14 @@ internal class StatsPeriodPager(
     /** The page that is (mostly) on screen; follows a swipe past its halfway point. */
     val current: StatsPage? get() = pages.getOrNull(pagerState.currentPage)
 
+    /** The finger moved the pages since a day was last picked: only then does the page decide the day. */
+    var swiped = false
+
+    /** Goes to the page of [date], also from halfway to another one, when a pick interrupts the last. */
     suspend fun show(date: LocalDate, animate: Boolean, spec: AnimationSpec<Float>) {
-        if (current?.let { date in it.start..it.end } != false) return
+        swiped = false
         val page = pages.indexOf(date)
+        if (page < 0 || (page == pagerState.currentPage && abs(pagerState.currentPageOffsetFraction) < 0.001f)) return
         if (animate) pagerState.animateScrollToPage(page, animationSpec = spec) else pagerState.scrollToPage(page)
     }
 }
@@ -112,7 +119,12 @@ internal fun PeriodOverview(
         val latestTrend by rememberUpdatedState(trend)
         val latestPick by rememberUpdatedState(onPick)
         LaunchedEffect(pager) {
+            pager.pagerState.interactionSource.interactions.collect { if (it is DragInteraction.Start) pager.swiped = true }
+        }
+        LaunchedEffect(pager) {
             snapshotFlow { pager.pagerState.settledPage }.drop(1).collect {
+                // A slide cut short by the next pick settles too, on a page nobody chose.
+                if (!pager.swiped) return@collect
                 val page = pager.pages.getOrNull(it) ?: return@collect
                 val shown = latestTrend.dayIn(page, latestDay)
                 if (shown != latestDay) latestPick(StatsPeriod.Day, shown)
