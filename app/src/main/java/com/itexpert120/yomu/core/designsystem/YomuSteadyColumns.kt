@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.LayoutDirection
 class YomuWidthMove(val fullExtra: () -> Int) {
     internal var fullCellPx = 0
 
+    /** The room a narrowed grid's columns leave at its end, as its own size keeps them from filling it. */
+    internal var leftoverPx = 0
+
     /** Bumped each time the container is laid out at a new width. */
     var generation = 0
 
@@ -44,6 +47,16 @@ fun Modifier.yomuFollowVisibleEnd(): Modifier = composed {
     val move = LocalYomuWidthMove.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     graphicsLayer { translationX = move.endShift() * if (rtl) 1f else -1f }
+}
+
+/** A full-width row of a [yomuSteadyAdaptiveCells] grid that reaches the grid's end, not its last column's. */
+internal fun Modifier.yomuToGridEnd(): Modifier = composed {
+    val move = LocalYomuWidthMove.current
+    layout { measurable, constraints ->
+        val extra = if (constraints.hasBoundedWidth) move.leftoverPx else 0
+        val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = if (extra > 0) constraints.maxWidth + extra else constraints.maxWidth))
+        layout(placeable.width - extra, placeable.height) { placeable.placeRelative(0, 0) }
+    }
 }
 
 val LocalYomuWidthMove = staticCompositionLocalOf { YomuWidthMove { 0 } }
@@ -83,6 +96,7 @@ private class SteadyAdaptiveCells(private val minSize: Dp, private val move: Yom
         val extra = move.fullExtra()
         val sizes = steadyCellSizes(availableSize, extra, minSize.roundToPx(), spacing, move.fullCellPx)
         if (extra <= 0) move.fullCellPx = sizes.first()
+        move.leftoverPx = (availableSize - sizes.sum() - spacing * (sizes.size - 1)).coerceAtLeast(0)
         return sizes
     }
 }

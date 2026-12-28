@@ -71,6 +71,7 @@ import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.stackPageBottom
 import com.itexpert120.yomu.core.designsystem.yomuPinnedHeaderRule
 import com.itexpert120.yomu.core.designsystem.yomuSteadyAdaptiveCells
+import com.itexpert120.yomu.core.designsystem.yomuToGridEnd
 import com.itexpert120.yomu.core.model.LibraryViewMode
 import com.itexpert120.yomu.core.model.SortMode
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
@@ -299,7 +300,7 @@ private fun ShelfPage(
                 ) {
                     if (large) {
                         item(key = "title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
-                            StackTitleRow(title, Modifier.bleedHorizontally(gutter), gutter = gutter, endPadding = gutter - 12.dp, pinned = true, actions = headerActions)
+                            StackTitleRow(title, (if (wide && !list) Modifier.yomuToGridEnd() else Modifier).bleedHorizontally(gutter), gutter = gutter, endPadding = gutter - 12.dp, pinned = true, actions = headerActions)
                         }
                     }
                     if (books.isEmpty() && collections.isEmpty()) {
