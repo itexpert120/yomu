@@ -14,17 +14,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -51,13 +48,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.itexpert120.yomu.app.navigation.LocalYomuNavigationBarShown
 import com.itexpert120.yomu.core.designsystem.LocalStackPlacesHeight
 import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
-import com.itexpert120.yomu.core.designsystem.StackCompactHeader
 import com.itexpert120.yomu.core.designsystem.StackHeaderFadeDistance
 import com.itexpert120.yomu.core.designsystem.StackHeaderSnap
 import com.itexpert120.yomu.core.designsystem.StackTitleRow
+import com.itexpert120.yomu.core.designsystem.StackTopHeader
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuAppSurface
 import com.itexpert120.yomu.core.designsystem.YomuButton
@@ -73,6 +69,7 @@ import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.rememberStackHeaderFling
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
+import com.itexpert120.yomu.core.designsystem.stackPageBottom
 import com.itexpert120.yomu.core.designsystem.yomuOpeningCover
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
@@ -95,11 +92,7 @@ fun HomeScreen(
         val fullExtra = with(LocalDensity.current) { LocalYomuWidthMove.current.fullExtra().toDp() }
         val wide = YomuWidthClass.fromWidth(maxWidth + fullExtra).isWide
         val gutter = if (wide) 40.dp else 24.dp
-        val navBottom = if (LocalYomuNavigationBarShown.current) {
-            0.dp
-        } else {
-            WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-        }
+        val navBottom = stackPageBottom()
         val gear: @Composable () -> Unit = {
             if (onOpenSettings != null && LocalStackPlacesHeight.current == null) YomuIconButton(StackIcons.Settings, "Settings", onOpenSettings, tint = stack.ink)
         }
@@ -120,7 +113,7 @@ fun HomeScreen(
                     .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                     .padding(bottom = navBottom + 24.dp),
             ) {
-                StackTitleRow("Home", gutter = gutter, endPadding = gutter - 12.dp) { gear() }
+                StackTitleRow("Home", gutter = gutter, endPadding = gutter - 12.dp, pinned = true) { gear() }
                 Spacer(Modifier.height(16.dp))
                 val inProgress = listOfNotNull(state.current) + state.reading
                 if (inProgress.isNotEmpty()) {
@@ -162,7 +155,7 @@ fun HomeScreen(
             }
             val fade = with(LocalDensity.current) { StackHeaderFadeDistance.toPx() }
             StackHeaderSnap(scroll)
-            StackCompactHeader(
+            StackTopHeader(
                 title = "Home",
                 progress = remember(scroll, fade) { { scroll.value / fade } },
                 gutter = gutter,

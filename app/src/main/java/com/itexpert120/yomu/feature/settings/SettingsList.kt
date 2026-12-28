@@ -43,7 +43,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -57,6 +56,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.itexpert120.yomu.core.designsystem.StackHeaderFadeDistance
+import com.itexpert120.yomu.core.designsystem.StackHeaderSnap
+import com.itexpert120.yomu.core.designsystem.StackTitleRow
+import com.itexpert120.yomu.core.designsystem.StackTopHeader
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuReadableMaxWidth
 import com.itexpert120.yomu.core.designsystem.YomuShapeTokens
@@ -64,6 +67,7 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuTogglePill
 import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.rememberStackHeaderFling
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 
 /*
@@ -260,11 +264,47 @@ internal fun SettingsSubpage(
     maxWidth: Dp = YomuReadableMaxWidth,
     // Off for content that scrolls itself down behind the gesture bar.
     bottomPadding: Boolean = true,
-    // Sets the title large at the top of the page; the bar takes it over once it has scrolled away.
+    // Sets the title large at the top of the page; it shrinks as the page scrolls.
     largeTitle: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
+    if (largeTitle && title != null && onBack != null) {
+        val fade = with(LocalDensity.current) { StackHeaderFadeDistance.toPx() }
+        StackHeaderSnap(scroll)
+        Box(modifier.fillMaxSize().background(background).clearOfCutout()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll, flingBehavior = rememberStackHeaderFling(scroll))
+                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                StackTitleRow(title, pinned = true)
+                Column(
+                    Modifier
+                        .widthIn(max = maxWidth + contentPadding * 2)
+                        .fillMaxWidth()
+                        .padding(horizontal = contentPadding)
+                        .padding(top = 12.dp)
+                        .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom))
+                        .padding(bottom = 24.dp),
+                    content = content,
+                )
+            }
+            StackTopHeader(
+                title = title,
+                progress = remember(scroll, fade) { { scroll.value / fade } },
+                background = background,
+                navigation = {
+                    IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+                        Icon(StackIcons.ArrowBack, contentDescription = "Back", tint = YomuTheme.stack.ink)
+                    }
+                },
+            )
+        }
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -275,12 +315,7 @@ internal fun SettingsSubpage(
         if (onBack == null && title != null) {
             SettingsPaneTitle(title, Modifier.padding(horizontal = 32.dp))
         } else if (onBack != null) {
-            val titleEnd = with(LocalDensity.current) { 56.dp.toPx() }
-            SettingsTopRow(
-                title = title,
-                onBack = onBack,
-                titleModifier = if (largeTitle) Modifier.graphicsLayer { alpha = ((scroll.value - titleEnd * 0.6f) / (titleEnd * 0.4f)).coerceIn(0f, 1f) } else Modifier,
-            )
+            SettingsTopRow(title = title, onBack = onBack)
         }
         Box(
             modifier = Modifier
@@ -303,9 +338,6 @@ internal fun SettingsSubpage(
                         },
                     ),
             ) {
-                if (largeTitle && title != null) {
-                    Text(title, style = StackType.Display, color = YomuTheme.stack.ink, modifier = Modifier.padding(top = 8.dp, bottom = 20.dp).semantics { heading() })
-                }
                 content()
             }
         }

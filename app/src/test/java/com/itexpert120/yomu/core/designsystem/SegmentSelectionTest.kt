@@ -68,32 +68,3 @@ class SegmentSelectionTest {
         assertEquals(0, s.shown)
     }
 }
-
-class SheetReleaseTest {
-    private val fling = 1000f
-
-    @Test
-    fun `a short drag springs back`() {
-        assertFalse(sheetReleaseDismisses(offsetPx = 200f, extentPx = 600f, velocityPx = 0f, flingPx = fling))
-    }
-
-    @Test
-    fun `a drag past the threshold dismisses`() {
-        assertTrue(sheetReleaseDismisses(offsetPx = 220f, extentPx = 600f, velocityPx = 0f, flingPx = fling))
-    }
-
-    @Test
-    fun `a fling toward the edge dismisses even from a short drag`() {
-        assertTrue(sheetReleaseDismisses(offsetPx = 20f, extentPx = 600f, velocityPx = 1500f, flingPx = fling))
-    }
-
-    @Test
-    fun `a fling back toward rest keeps the sheet`() {
-        assertFalse(sheetReleaseDismisses(offsetPx = 300f, extentPx = 600f, velocityPx = -1500f, flingPx = fling))
-    }
-
-    @Test
-    fun `a sheet at rest never dismisses`() {
-        assertFalse(sheetReleaseDismisses(offsetPx = 0f, extentPx = 600f, velocityPx = 5000f, flingPx = fling))
-    }
-}

@@ -22,7 +22,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -30,7 +29,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.zIndex
@@ -56,19 +54,18 @@ import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import com.itexpert120.yomu.app.AppViewModel
 import com.itexpert120.yomu.app.ExternalOpenViewModel
 import com.itexpert120.yomu.app.shortcuts.AppShortcut
+import com.itexpert120.yomu.core.designsystem.LocalFloatingTabsClearance
 import com.itexpert120.yomu.core.designsystem.LocalYomuBookOpening
 import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
 import com.itexpert120.yomu.core.designsystem.YomuBookOpening
 import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelMargin
 import com.itexpert120.yomu.core.designsystem.YomuMotion
 import com.itexpert120.yomu.core.designsystem.YomuTheme
-import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.YomuWidthMove
 import com.itexpert120.yomu.core.designsystem.backShade
 import com.itexpert120.yomu.core.designsystem.returnByBack
 import com.itexpert120.yomu.core.reader.ReaderOpenTrace
 import com.itexpert120.yomu.core.reader.ReaderRenderState
-import com.itexpert120.yomu.data.collections.LibraryTabKeys
 import com.itexpert120.yomu.feature.about.AboutRoute
 import com.itexpert120.yomu.feature.bookdetails.BookDetailsRoute
 import com.itexpert120.yomu.feature.bookdetails.bookPaneWidth
@@ -76,6 +73,7 @@ import com.itexpert120.yomu.feature.bookedit.EditBookRoute
 import com.itexpert120.yomu.feature.library.HomeRoute
 import com.itexpert120.yomu.feature.library.LibraryEntryAction
 import com.itexpert120.yomu.feature.library.LibraryRoute
+import com.itexpert120.yomu.feature.library.LibrarySheetsRoute
 import com.itexpert120.yomu.feature.library.LibraryViewModel
 import com.itexpert120.yomu.feature.reader.FontLibraryRoute
 import com.itexpert120.yomu.feature.reader.ReaderDefaultsRoute
@@ -537,7 +535,7 @@ private fun TopLevelNavigationShell(
         onLeaveLibrary()
     }
 
-    // A launcher quick action: Statistics is its tab; search and import are the library's to show.
+    // A launcher quick action: Statistics is its tab; search opens over any tab; import is the library's.
     LaunchedEffect(shortcut) {
         when (shortcut) {
             AppShortcut.Statistics -> {
@@ -545,14 +543,19 @@ private fun TopLevelNavigationShell(
                 onShortcutShown()
             }
 
-            AppShortcut.SearchLibrary, AppShortcut.ImportBooks ->
+            AppShortcut.SearchLibrary -> {
+                library.onExitSelection()
+                library.onOpenSearch()
+                onShortcutShown()
+            }
+
+            AppShortcut.ImportBooks ->
                 if (selected != YomuTopLevelDestination.Library) select(YomuTopLevelDestination.Library)
 
             is AppShortcut.Continue, null -> Unit
         }
     }
     val libraryAction = when (shortcut) {
-        AppShortcut.SearchLibrary -> LibraryEntryAction.Search
         AppShortcut.ImportBooks -> LibraryEntryAction.Import
         else -> null
     }
@@ -564,16 +567,20 @@ private fun TopLevelNavigationShell(
         library.onOpenShelf(key)
         if (selected != YomuTopLevelDestination.Library) select(YomuTopLevelDestination.Library)
     }
+    val motion = remember { TabMotion(selected.ordinal) }
     YomuTopLevelNavigation(
         selected = selected,
         onSelected = ::select,
         onOpenSettings = onOpenSettings,
+        onSearch = library::onOpenSearch,
+        motion = motion,
         barVisible = !librarySelecting,
     ) { hostModifier ->
         TopLevelTabs(
             selected = selected,
             onSelectedChange = { selected = it },
             modifier = hostModifier,
+            motion = motion.takeIf { LocalFloatingTabsClearance.current != null },
         ) { tab ->
             when (tab) {
                 YomuTopLevelDestination.Home -> HomeRoute(
@@ -601,6 +608,7 @@ private fun TopLevelNavigationShell(
             }
         }
     }
+    LibrarySheetsRoute(library, onOpenDetails)
 }
 
 /** With animations off the book opening is a short crossfade into the reader. */

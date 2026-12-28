@@ -13,13 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import com.itexpert120.yomu.app.navigation.LocalYomuNavigationBarShown
 import com.itexpert120.yomu.core.designsystem.YomuDialog
 import com.itexpert120.yomu.core.designsystem.YomuNotice
 import com.itexpert120.yomu.core.designsystem.YomuNoticeTone
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.stackPageBottom
 import com.itexpert120.yomu.core.designsystem.yomuChromeEnter
 import com.itexpert120.yomu.core.designsystem.yomuChromeExit
 
@@ -64,12 +63,8 @@ internal fun ImportNotice(
     modifier: Modifier = Modifier,
     aboveSelectionBar: Boolean = false,
 ) {
-    // Over the navigation bar the page already ends above the gesture area.
-    val navBottom = if (LocalYomuNavigationBarShown.current) {
-        0.dp
-    } else {
-        WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-    }
+    val gestureArea = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    val under = if (aboveSelectionBar) gestureArea + SelectionBarHeight else stackPageBottom()
     val text = when {
         importing && importingCount > 1 -> "Importing $importingCount books"
         importing -> "Importing"
@@ -90,7 +85,7 @@ internal fun ImportNotice(
             onAction = onRetry,
             modifier = Modifier
                 .padding(horizontal = YomuTheme.space.md)
-                .padding(bottom = navBottom + YomuTheme.space.md + if (aboveSelectionBar) SelectionBarHeight else 0.dp)
+                .padding(bottom = under + YomuTheme.space.md)
                 .fillMaxWidth()
                 .semantics { liveRegion = if (failed) LiveRegionMode.Assertive else LiveRegionMode.Polite },
         )

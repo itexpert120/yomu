@@ -2,6 +2,8 @@ package com.itexpert120.yomu.app.navigation
 
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -14,11 +16,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
@@ -33,6 +38,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
+import com.itexpert120.yomu.core.designsystem.BackFinger
 import com.itexpert120.yomu.core.designsystem.YomuMotion
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.rememberSettlingSpatialSpring
@@ -40,7 +46,10 @@ import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * One tab's place in [TopLevelTabs]: how visible it is and how far it is shifted, both read only
@@ -50,6 +59,9 @@ import kotlinx.coroutines.launch
 private class TabSlot(shown: Boolean) {
     val alpha = Animatable(if (shown) 1f else 0f)
     val shift = Animatable(0f)
+
+    // How far aside it is while pages slide side by side, in its own widths.
+    var aside by mutableFloatStateOf(0f)
 
     // Placed (laid out, drawn, touchable) — the selected tab, and one still fading out or uncovered
     // by a back gesture. Every other visited tab stays composed but is not placed.
@@ -67,6 +79,10 @@ private class TabSlot(shown: Boolean) {
  * drawn; a hidden tab's lifecycle sits at STARTED (it stays current, and its back handlers are
  * off), the selected one's follows the host's.
  *
+ * On a phone ([motion] given) switching slides the two pages side by side at full width, the pill of
+ * the floating tabs in step, and a tap meanwhile waits for them (only the last counts); a back
+ * between tabs pulls the same two pages with the finger. On a wide window, as below.
+ *
  * Switching is Stack's top-level move (motion spec): the content slides 24dp and fades through —
  * the outgoing tab fades out on the fast effects spring while sliding 24dp away, and the incoming
  * one fades in on the default effects spring while sliding the last 24dp into place, overlapping,
@@ -83,6 +99,7 @@ internal fun TopLevelTabs(
     selected: YomuTopLevelDestination,
     onSelectedChange: (YomuTopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
+    motion: TabMotion? = null,
     ahead: List<YomuTopLevelDestination> = PrewarmOrder,
     content: @Composable (YomuTopLevelDestination) -> Unit,
 ) {
@@ -111,7 +128,29 @@ internal fun TopLevelTabs(
     // The tab on screen; a new [selected] (a tab tapped in the bar, "open library" on Statistics)
     // switches to it. A back gesture's commit updates both itself.
     var shownTab by remember { mutableStateOf(selected) }
+    val pages = remember { Mutex() }
+    val wanted by rememberUpdatedState(selected)
+    val animated by rememberUpdatedState(animate)
+    if (motion != null) {
+        LaunchedEffect(motion) {
+            snapshotFlow { wanted }.conflate().collect { to ->
+                pages.withLock {
+                    val from = shownTab
+                    if (from == to) return@withLock
+                    shownTab = to
+                    val start = motion.pill
+                    motion.pagesMoving = true
+                    try {
+                        slidePages(slots, from, to, 0f, 0f, SlideStiffness.takeIf { animated }) { motion.follow(start + (to.ordinal - start) * it) }
+                    } finally {
+                        motion.pagesMoving = false
+                    }
+                }
+            }
+        }
+    }
     LaunchedEffect(selected) {
+        if (motion != null) return@LaunchedEffect
         val from = shownTab
         if (from == selected) return@LaunchedEffect
         shownTab = selected
@@ -121,8 +160,49 @@ internal fun TopLevelTabs(
 
     // Back from any other tab: it slides away over Home with the finger.
     val spatial = rememberSettlingSpatialSpring()
+    val density = LocalDensity.current.density
     PredictiveBackHandler(enabled = selected != YomuTopLevelDestination.Home) { events ->
         val from = selected
+        if (motion != null) {
+            val home = YomuTopLevelDestination.Home
+            // After any slide still under way.
+            pages.lock()
+            motion.pagesMoving = true
+            val finger = BackFinger(density)
+            var pulled = 0f
+            val pill = { done: Float -> motion.follow(from.ordinal * (1f - done)) }
+            try {
+                events.collect { event ->
+                    finger.add(event)
+                    if (!animate) return@collect
+                    val width = slots.getValue(from).width.coerceAtLeast(1f)
+                    pulled = (finger.distanceDp * density / width).coerceIn(0f, 1f)
+                    slots.placePages(from, home, pulled)
+                    pill(pulled)
+                }
+                shownTab = home
+                onSelectedChange(home)
+                val speed = finger.velocityDp * density / slots.getValue(from).width.coerceAtLeast(1f)
+                slidePages(slots, from, home, pulled, speed, BackSlideStiffness.takeIf { animate }, pill)
+                motion.pagesMoving = false
+                pages.unlock()
+            } catch (e: CancellationException) {
+                scope.launch {
+                    try {
+                        if (shownTab == from) {
+                            slidePages(slots, home, from, 1f - pulled, 0f, BackSlideStiffness.takeIf { animate }) { pill(1f - it) }
+                        } else {
+                            slidePages(slots, from, home, 1f, 0f, null, pill)
+                        }
+                    } finally {
+                        motion.pagesMoving = false
+                        pages.unlock()
+                    }
+                }
+                throw e
+            }
+            return@PredictiveBackHandler
+        }
         val home = slots.getValue(YomuTopLevelDestination.Home)
         val leaving = slots.getValue(from)
         home.placed = true
@@ -180,10 +260,10 @@ internal fun TopLevelTabs(
                                 .graphicsLayer {
                                     slot.width = size.width
                                     alpha = slot.alpha.value
-                                    translationX = slot.shift.value
+                                    translationX = slot.shift.value + slot.aside * size.width * if (rtl) -1f else 1f
                                 }
                                 // A tab sliding over Home is one opaque sheet of desk.
-                                .drawBehind { if (slot.shift.value != 0f) drawRect(desk) }
+                                .drawBehind { if (slot.shift.value != 0f || slot.aside != 0f) drawRect(desk) }
                                 .then(if (tab == selected) Modifier else Modifier.clearAndSetSemantics { }),
                         ) { content(tab) }
                     }
@@ -200,6 +280,52 @@ internal fun TopLevelTabs(
         }
     }
 }
+
+/** [from] and [to] side by side in the tabs' order, [done] of the way across. */
+private fun Map<YomuTopLevelDestination, TabSlot>.placePages(from: YomuTopLevelDestination, to: YomuTopLevelDestination, done: Float) {
+    val side = if (to.ordinal > from.ordinal) 1f else -1f
+    getValue(from).apply {
+        placed = true
+        aside = -side * done
+    }
+    getValue(to).apply {
+        placed = true
+        aside = side * (1f - done)
+    }
+}
+
+/** Slides from [from] to [to], from [start] at [speed]; [stiffness] null is at once. */
+private suspend fun slidePages(
+    slots: Map<YomuTopLevelDestination, TabSlot>,
+    from: YomuTopLevelDestination,
+    to: YomuTopLevelDestination,
+    start: Float,
+    speed: Float,
+    stiffness: Float?,
+    onMove: (Float) -> Unit,
+) {
+    slots.getValue(to).run {
+        alpha.snapTo(1f)
+        shift.snapTo(0f)
+    }
+    if (stiffness != null) {
+        slots.placePages(from, to, start)
+        animate(start, 1f, speed, spring(stiffness = stiffness, visibilityThreshold = 0.001f)) { value, _ ->
+            slots.placePages(from, to, value)
+            onMove(value)
+        }
+    }
+    slots.placePages(from, to, 1f)
+    onMove(1f)
+    slots.getValue(from).run {
+        placed = false
+        aside = 0f
+        alpha.snapTo(0f)
+    }
+}
+
+private const val SlideStiffness = 700f
+private const val BackSlideStiffness = 620f
 
 private fun switchTabs(
     scope: CoroutineScope,

@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
@@ -45,11 +43,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.itexpert120.yomu.app.navigation.LocalYomuNavigationBarShown
-import com.itexpert120.yomu.core.designsystem.StackCompactHeader
 import com.itexpert120.yomu.core.designsystem.StackHeaderFadeDistance
 import com.itexpert120.yomu.core.designsystem.StackHeaderSnap
 import com.itexpert120.yomu.core.designsystem.StackTitleRow
+import com.itexpert120.yomu.core.designsystem.StackTopHeader
 import com.itexpert120.yomu.core.designsystem.YomuAppSurface
 import com.itexpert120.yomu.core.designsystem.YomuButton
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
@@ -58,6 +55,7 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.rememberStackHeaderFling
+import com.itexpert120.yomu.core.designsystem.stackPageBottom
 import com.itexpert120.yomu.core.model.BookReadingTime
 import com.itexpert120.yomu.core.model.DailyReading
 import com.itexpert120.yomu.core.model.FinishedBook
@@ -167,11 +165,7 @@ private fun StatsContent(
     gutter: Dp,
     scroll: ScrollState = rememberScrollState(),
 ) {
-    val navBottom = if (LocalYomuNavigationBarShown.current) {
-        0.dp
-    } else {
-        WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-    }
+    val navBottom = stackPageBottom()
     val fadeDistance = with(LocalDensity.current) { StackHeaderFadeDistance.toPx() }
     val headerProgress = remember(scroll, fadeDistance) { { (scroll.value / fadeDistance).coerceIn(0f, 1f) } }
     StackHeaderSnap(scroll)
@@ -184,7 +178,7 @@ private fun StatsContent(
                 .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .padding(bottom = navBottom + 24.dp),
         ) {
-            StackTitleRow(title = "Statistics", gutter = gutter, collapse = headerProgress)
+            StackTitleRow(title = "Statistics", gutter = gutter, collapse = headerProgress, pinned = true)
             YearOverview(state.year, gutter, onOpenBook, Modifier.padding(top = 16.dp))
             ActivityGrid(
                 weeks = state.activity,
@@ -226,7 +220,7 @@ private fun StatsContent(
             )
             BookTimeSection(state.bookTimes, state.tones, state.habits.paceByBook, onOpenBook, Modifier.padding(horizontal = gutter).padding(top = 16.dp))
         }
-        StackCompactHeader(title = "Statistics", progress = headerProgress, gutter = gutter)
+        StackTopHeader(title = "Statistics", progress = headerProgress, gutter = gutter)
     }
 }
 

@@ -51,12 +51,12 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.itexpert120.yomu.app.navigation.LocalYomuNavigationBarShown
 import com.itexpert120.yomu.core.designsystem.LocalStackPlacesHeight
 import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
-import com.itexpert120.yomu.core.designsystem.StackCompactHeader
 import com.itexpert120.yomu.core.designsystem.StackHeaderFadeDistance
+import com.itexpert120.yomu.core.designsystem.StackHeaderSpring
 import com.itexpert120.yomu.core.designsystem.StackTitleRow
+import com.itexpert120.yomu.core.designsystem.StackTopHeader
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuAppSurface
 import com.itexpert120.yomu.core.designsystem.YomuBackButton
@@ -68,14 +68,13 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.stackPageBottom
 import com.itexpert120.yomu.core.designsystem.yomuPinnedHeaderRule
 import com.itexpert120.yomu.core.designsystem.yomuSteadyAdaptiveCells
 import com.itexpert120.yomu.core.model.LibraryViewMode
-import com.itexpert120.yomu.core.model.ManualStatus
 import com.itexpert120.yomu.core.model.SortMode
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
 import com.itexpert120.yomu.feature.collections.ManageTabsSheet
-import com.itexpert120.yomu.feature.collections.OrganizeSheet
 
 /** The library itself, as against the page of one collection. */
 private const val RootPage = "root"
@@ -91,10 +90,6 @@ fun LibraryScreen(
     onOpenDetails: (String) -> Unit,
     onImport: () -> Unit,
     onOpenSearch: () -> Unit,
-    onCloseSearch: () -> Unit,
-    onSearchQueryChange: (String) -> Unit,
-    onRememberSearch: (String) -> Unit,
-    onForgetSearch: (String) -> Unit,
     onSortModeChange: (SortMode) -> Unit,
     onViewModeChange: (LibraryViewMode) -> Unit,
     onOpenShelf: (String) -> Unit,
@@ -114,9 +109,6 @@ fun LibraryScreen(
     onDeleteCollection: (String) -> Unit = {},
     onReorderTabs: (order: List<String>) -> Unit = {},
     onSetTabHidden: (key: String, hidden: Boolean) -> Unit = { _, _ -> },
-    onSetOrganizedInCollection: (id: String, member: Boolean) -> Unit = { _, _ -> },
-    onSetOrganizedStatus: (ManualStatus?) -> Unit = {},
-    onOrganizeClosed: () -> Unit = {},
     // Shown on the empty library when the app can take the user to join sync.
     onHaveSyncWords: (() -> Unit)? = null,
 ) {
@@ -216,17 +208,8 @@ fun LibraryScreen(
                 onRemove = { removing = Removing(null, state.selectedTitles) },
             )
         }
-        if (wide) {
-            AnimatedVisibility(visible = selecting, enter = fadeIn(fade), exit = fadeOut(fade), modifier = Modifier.align(Alignment.BottomCenter)) {
-                selectionBar(Modifier)
-            }
-        } else {
-            // The navigation bar fades out and in over this place, so the selection bar doesn't move or
-            // fade itself: it is there from when that bar gives up the place until it stands again.
-            val navigationStands = LocalYomuNavigationBarShown.current
-            val inPlace = remember { booleanArrayOf(false) }
-            inPlace[0] = !navigationStands && (selecting || inPlace[0])
-            if (inPlace[0]) selectionBar(Modifier.align(Alignment.BottomCenter))
+        AnimatedVisibility(visible = selecting, enter = fadeIn(fade), exit = fadeOut(fade), modifier = Modifier.align(Alignment.BottomCenter)) {
+            selectionBar(Modifier)
         }
         ImportNotice(
             importing = state.isImporting,
@@ -238,36 +221,6 @@ fun LibraryScreen(
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
-
-    LibrarySearchSheet(
-        state = state,
-        actions = LibraryBookActions(
-            onOpen = { book ->
-                onRememberSearch(state.searchQuery)
-                onCloseSearch()
-                onOpenDetails(book.id)
-            },
-            onOrganize = bookActions.onOrganize,
-            onMarkFinished = bookActions.onMarkFinished,
-            onRemove = bookActions.onRemove,
-            onToggleSelect = {},
-        ),
-        onQueryChange = onSearchQueryChange,
-        onSubmit = onRememberSearch,
-        onForget = onForgetSearch,
-        onDismiss = onCloseSearch,
-    )
-
-    OrganizeSheet(
-        visible = state.organizing > 0,
-        title = if (state.organizing == 1) "Add to collection" else "Organize ${state.organizing} books",
-        status = state.organize.status,
-        collections = state.organize.collections,
-        onSetStatus = onSetOrganizedStatus,
-        onSetCollection = onSetOrganizedInCollection,
-        onCreateCollection = onCreateCollection,
-        onDismiss = onOrganizeClosed,
-    )
 
     ManageTabsSheet(
         visible = editCollections,
@@ -292,7 +245,7 @@ fun LibraryScreen(
     )
 }
 
-private class Removing(val bookId: String?, val titles: List<String>)
+internal class Removing(val bookId: String?, val titles: List<String>)
 
 /**
  * One page of books. The top-level library has the large title, which scrolls away under the compact
@@ -316,13 +269,9 @@ private fun ShelfPage(
     val collections = if (key == LibraryTabKeys.DEFAULT) state.collections else emptyList()
     val large = onBack == null
     val statusTop = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding()
-    // Over the navigation bar the page already ends above the gesture area.
-    val navBottom = if (LocalYomuNavigationBarShown.current) {
-        0.dp
-    } else {
-        WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-    }
-    val bottom = navBottom + 24.dp + if (state.selectionMode) SelectionBarHeight else 0.dp
+    val navBottom = stackPageBottom()
+    val gestureArea = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    val bottom = 24.dp + if (state.selectionMode) maxOf(navBottom, gestureArea + SelectionBarHeight) else navBottom
     val list = state.viewMode == LibraryViewMode.List
     val small = state.viewMode == LibraryViewMode.CompactGrid || state.viewMode == LibraryViewMode.CoverOnlyGrid
 
@@ -350,7 +299,7 @@ private fun ShelfPage(
                 ) {
                     if (large) {
                         item(key = "title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
-                            StackTitleRow(title, Modifier.bleedHorizontally(gutter), gutter = gutter, endPadding = gutter - 12.dp, actions = headerActions)
+                            StackTitleRow(title, Modifier.bleedHorizontally(gutter), gutter = gutter, endPadding = gutter - 12.dp, pinned = true, actions = headerActions)
                         }
                     }
                     if (books.isEmpty() && collections.isEmpty()) {
@@ -411,7 +360,7 @@ private fun ShelfPage(
             if (large && !state.isLoading) {
                 val fade = with(LocalDensity.current) { StackHeaderFadeDistance.toPx() }
                 GridHeaderSnap(grid, fade)
-                StackCompactHeader(
+                StackTopHeader(
                     title = title,
                     progress = remember(grid, fade) { { grid.headerScroll(fade) / fade } },
                     gutter = gutter,
@@ -429,11 +378,10 @@ private fun LazyGridState.headerScroll(fade: Float): Float = if (firstVisibleIte
 /** Never rests with the large title and the compact header both half shown: settles to the nearer. */
 @Composable
 private fun GridHeaderSnap(grid: LazyGridState, fade: Float) {
-    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     LaunchedEffect(grid, fade) {
         snapshotFlow { grid.isScrollInProgress }.collect { scrolling ->
             val at = grid.headerScroll(fade)
-            if (!scrolling && at > 0f && at < fade) grid.animateScrollBy(if (at < fade / 2f) -at else fade - at, spring)
+            if (!scrolling && at > 0f && at < fade) grid.animateScrollBy(if (at < fade / 2f) -at else fade - at, StackHeaderSpring)
         }
     }
 }
@@ -527,7 +475,8 @@ private fun RowScope.LibraryHeaderActions(
         open = null
         action()
     }
-    YomuIconButton(StackIcons.Search, contentDescription = "Search", onClick = onSearch, tint = ink)
+    // A phone has it beside the tabs.
+    if (LocalStackPlacesHeight.current != null) YomuIconButton(StackIcons.Search, contentDescription = "Search", onClick = onSearch, tint = ink)
     YomuIconButton(StackIcons.Add, contentDescription = "Import books", onClick = onImport, tint = ink)
     Box {
         YomuIconButton(StackIcons.MoreHoriz, contentDescription = "Library menu", onClick = { open = MenuPage.Main }, tint = ink)

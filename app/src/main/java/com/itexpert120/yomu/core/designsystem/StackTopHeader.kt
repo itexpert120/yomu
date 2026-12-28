@@ -8,6 +8,7 @@ import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -17,20 +18,21 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,31 +43,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import kotlin.math.roundToInt
 
 /*
- * The top of Stack's three top-level screens (Library, Statistics, Settings): one title row, so the
- * titles sit at exactly the same place on all three, and one compact header that pins under the
- * status bar once that title has scrolled (or been covered) away: the name small, with the
- * screen's actions, above whatever else pins on that screen (the library tabs, the stats period).
- * Both are driven by a progress lambda read only in the draw/layer phase, so scrolling never
- * recomposes them.
+ * The top of Stack's top-level screens (Home, Library, Statistics, Settings): one title at the same
+ * place on all of them, which on a phone shrinks as the page scrolls. Driven by a progress lambda
+ * read only while laying out and drawing, so scrolling never recomposes it.
  */
 
 /** Space between the status bar and the large title row on a phone… */
-val StackTitleRowTop: Dp = 20.dp
+val StackTitleRowTop: Dp = 16.dp
 
 /** …and beside a navigation rail (from 600dp wide), as on the tablet boards. */
 val StackTitleRowTopWide: Dp = 16.dp
@@ -94,8 +98,7 @@ fun stackSnapRest(projected: Float, low: Float, high: Float): Float? {
 fun rememberStackHeaderFling(fadeDistance: Dp = StackHeaderFadeDistance): FlingBehavior {
     val fade = with(LocalDensity.current) { fadeDistance.toPx() }
     val decay = rememberSplineBasedDecay<Float>()
-    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    return remember(fade, decay, spring) { StackHeaderFling(fade, decay, spring) }
+    return remember(fade, decay) { StackHeaderFling(fade, decay, StackHeaderSpring) }
 }
 
 private class StackHeaderFling(
@@ -146,13 +149,12 @@ fun rememberStackHeaderFling(scroll: ScrollState, fadeDistance: Dp = StackHeader
 @Composable
 fun StackHeaderSnap(scroll: ScrollState, fadeDistance: Dp = StackHeaderFadeDistance) {
     val fade = with(LocalDensity.current) { fadeDistance.toPx() }
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     LaunchedEffect(scroll, fade) {
         snapshotFlow { scroll.isScrollInProgress }.collect { scrolling ->
             if (scrolling) return@collect
             val value = scroll.value
             if (value > 0 && value < fade) {
-                scroll.animateScrollTo(if (value < fade / 2f) 0 else fade.roundToInt(), spec)
+                scroll.animateScrollTo(if (value < fade / 2f) 0 else fade.roundToInt(), StackHeaderSpring)
             }
         }
     }
@@ -172,10 +174,25 @@ private val StackPlacesGear = 52.dp
 /** From this width the row of places has room for a scrolled screen's actions too. */
 private val StackPlacesActionsWidth = 600.dp
 
-/** Height of the compact header's row under the status bar. */
-val StackCompactHeaderHeight: Dp = 52.dp
+/** How a header let go part-way settles to its nearer end. */
+val StackHeaderSpring: AnimationSpec<Float> = spring(stiffness = 700f, visibilityThreshold = 0.5f)
 
-/** How far before the compact header is fully in place it starts to appear. */
+/** Height of a phone's header under the status bar: at rest, and once the page has scrolled. */
+private val StackHeaderHeight: Dp = StackTitleRowTop + StackTitleRowHeight
+private val StackHeaderSmallHeight: Dp = 52.dp
+
+/** The title once small, against its size at rest: 17 over 32. */
+private const val StackTitleSmall = 17f / 32f
+
+/** From the bottom of a phone's screen to the top of its floating tabs, or null where there are none. */
+val LocalFloatingTabsClearance = compositionLocalOf<Dp?> { null }
+
+/** What a top-level page leaves clear at its end: the floating tabs, or the gesture area. */
+@Composable
+fun stackPageBottom(): Dp = LocalFloatingTabsClearance.current
+    ?: WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+
+/** Over how much scrolling the title goes from large to small. */
 val StackHeaderFadeDistance: Dp = 56.dp
 
 /**
@@ -193,9 +210,15 @@ fun StackTitleRow(
     // Icon-button actions carry their own 12dp inset, so the row ends 12dp (8dp beside a rail) in
     // by default; a bare control (e.g. a segmented choice) asks for its own.
     endPadding: Dp? = null,
+    // The page has a [StackTopHeader] over it: on a phone that is the title, and this only its room.
+    pinned: Boolean = false,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val places = LocalStackPlacesHeight.current
+    if (pinned && places == null) {
+        Spacer(modifier.height(StackHeaderHeight))
+        return
+    }
     val stack = YomuTheme.stack
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     // The boards end an icon-button row 12dp in on a phone and 8dp in beside a rail.
@@ -244,20 +267,21 @@ fun StackTitleRow(
 }
 
 /**
- * The compact header that pins under the status bar on a scrolled top-level screen: the screen
- * name (17/600) and the screen's [actions], on the desk colour. The status bar band behind it is
- * always desk, so nothing scrolls under the status bar icons; the row itself fades and settles in
- * with [progress] (0 hidden, 1 in place). While hidden it isn't composed at all, so touches reach
- * the large title row underneath; once shown it takes the touches in its area.
+ * The header of a top-level screen, over the content that scrolls under it. On a phone it is the one
+ * title and set of [actions]: over the first [StackHeaderFadeDistance] of scrolling ([progress], 0 to
+ * 1) the drawn title shrinks from 32 to 17 about its start edge, following the finger, and the row
+ * moves up a little; nothing is swapped. On a wide window it is the ground of the row of places, with
+ * the actions fading in beside the gear.
  */
 @Composable
-fun StackCompactHeader(
+fun StackTopHeader(
     title: String,
     progress: () -> Float,
     modifier: Modifier = Modifier,
     gutter: Dp = 24.dp,
     background: Color = YomuTheme.stack.desk,
     endPadding: Dp? = null,
+    navigation: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val stack = YomuTheme.stack
@@ -287,48 +311,55 @@ fun StackCompactHeader(
         }
         return
     }
-    Column(modifier.fillMaxWidth()) {
-        Spacer(
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Box(
+        modifier
+            .fillMaxWidth()
+            .background(background)
+            .drawBehind {
+                // Comes in over the last of the shrinking.
+                val line = ((progress() - 40f / 56f) / (16f / 56f)).coerceIn(0f, 1f)
+                val y = size.height - 0.5.dp.toPx()
+                if (line > 0f) drawLine(stack.rule, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx(), alpha = line)
+            }
+            .pointerInput(Unit) { detectTapGestures { } }
+            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+            .layout { measurable, constraints ->
+                val p = progress().coerceIn(0f, 1f)
+                val row = measurable.measure(constraints.copy(minHeight = 0))
+                val top = lerp(StackTitleRowTop, (StackHeaderSmallHeight - StackTitleRowHeight) / 2, p).roundToPx()
+                layout(row.width, lerp(StackHeaderHeight, StackHeaderSmallHeight, p).roundToPx()) { row.place(0, top) }
+            },
+    ) {
+        Row(
             Modifier
                 .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBarsIgnoringVisibility)
-                .background(background),
-        )
-        if (shown) {
-            val settle = with(LocalDensity.current) { 6.dp.toPx() }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(StackCompactHeaderHeight)
-                    .drawBehind { drawRect(background.copy(alpha = background.alpha * progress().coerceIn(0f, 1f))) }
-                    // Swallows taps so they don't fall through to the faded title row under it.
-                    .pointerInput(Unit) { detectTapGestures { } }
-                    .padding(start = gutter, end = end),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .graphicsLayer {
-                            val p = progress().coerceIn(0f, 1f)
-                            alpha = p
-                            translationY = settle * (1f - p)
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = title,
-                        style = StackType.PageBar,
-                        color = stack.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .semantics { heading() },
-                    )
-                    if (actions != null) Row(Modifier.yomuFollowVisibleEnd(), verticalAlignment = Alignment.CenterVertically, content = actions)
-                }
+                .height(StackTitleRowHeight)
+                .padding(start = if (navigation != null) 12.dp else gutter, end = end),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (navigation != null) {
+                navigation()
+                Spacer(Modifier.width(8.dp))
             }
+            Text(
+                text = title,
+                style = StackType.Display,
+                color = stack.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .wrapContentHeight(unbounded = true)
+                    .graphicsLayer {
+                        transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0.5f)
+                        val scale = 1f - (1f - StackTitleSmall) * progress().coerceIn(0f, 1f)
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .semantics { heading() },
+            )
+            if (actions != null) Row(Modifier.yomuFollowVisibleEnd(), verticalAlignment = Alignment.CenterVertically, content = actions)
         }
     }
 }

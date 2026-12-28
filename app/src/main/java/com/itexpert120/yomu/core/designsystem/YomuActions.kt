@@ -5,32 +5,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RippleConfiguration
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,7 +28,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
@@ -78,62 +66,6 @@ fun YomuLabeledIconAction(
         Icon(imageVector = icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(24.dp))
         Text(text = label, color = contentColor, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
-}
-
-/** Material navigation container with Yomu surface roles and selection semantics. */
-@Composable
-fun YomuNavigationBar(
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val stackRule = YomuTheme.stack.rule
-    // The page's own colour under a hairline; no tonal container.
-    ShortNavigationBar(
-        windowInsets = yomuStableSystemBarInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-        modifier = modifier.drawBehind {
-            drawLine(stackRule, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-        content = content,
-    )
-}
-
-@Composable
-fun YomuNavigationBarItem(
-    selected: Boolean,
-    onClick: () -> Unit,
-    icon: ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-    selectedIcon: ImageVector = icon,
-) {
-    val stack = YomuTheme.stack
-    CompositionLocalProvider(LocalRippleConfiguration provides QuietPress) {
-        ShortNavigationBarItem(
-            selected = selected,
-            onClick = onClick,
-            modifier = modifier,
-            icon = { Icon(if (selected) selectedIcon else icon, contentDescription = null) },
-            label = { YomuNavigationLabel(label) },
-            // Active is ink with the filled icon; there is no indicator.
-            colors = ShortNavigationBarItemDefaults.colors(
-                selectedIconColor = stack.ink,
-                selectedTextColorTopIconPosition = stack.ink,
-                selectedTextColorStartIconPosition = stack.ink,
-                selectedIndicatorColor = Color.Transparent,
-                unselectedIconColor = stack.muted,
-                unselectedTextColor = stack.muted,
-            ),
-        )
-    }
-}
-
-// The icon filling in answers a tap; only keyboard focus and a mouse's hover show Material's tint.
-private val QuietPress = RippleConfiguration(rippleAlpha = RippleAlpha(draggedAlpha = 0f, focusedAlpha = 0.1f, hoveredAlpha = 0.08f, pressedAlpha = 0f))
-
-@Composable
-private fun YomuNavigationLabel(label: String) {
-    Text(text = label, style = StackType.Value.copy(fontWeight = FontWeight.Medium))
 }
 
 /** One labelled action in a [YomuFloatingToolbar]. */

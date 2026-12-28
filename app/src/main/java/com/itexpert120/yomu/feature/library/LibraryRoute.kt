@@ -9,9 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itexpert120.yomu.app.navigation.LocalYomuContentReady
+import com.itexpert120.yomu.feature.collections.OrganizeSheet
 
 /** Home, over the same [viewModel] as the library: it is the start screen, so it also lets the splash go. */
 @Composable
@@ -66,7 +69,6 @@ fun LibraryRoute(
         if (state.isLoading) return@LaunchedEffect
         viewModel.onExitSelection()
         when (action) {
-            LibraryEntryAction.Search -> viewModel.onOpenSearch()
             LibraryEntryAction.Import -> openImportPicker()
         }
         onEntryActionHandled()
@@ -77,10 +79,6 @@ fun LibraryRoute(
         onOpenDetails = onOpenDetails,
         onImport = openImportPicker,
         onOpenSearch = viewModel::onOpenSearch,
-        onCloseSearch = viewModel::onCloseSearch,
-        onSearchQueryChange = viewModel::onSearchQueryChange,
-        onRememberSearch = viewModel::onRememberSearch,
-        onForgetSearch = viewModel::onForgetSearch,
         onSortModeChange = viewModel::onSortModeChange,
         onViewModeChange = viewModel::onViewModeChange,
         onOpenShelf = viewModel::onOpenShelf,
@@ -99,9 +97,6 @@ fun LibraryRoute(
         onDeleteCollection = viewModel::onDeleteCollection,
         onReorderTabs = viewModel::onReorderTabs,
         onSetTabHidden = viewModel::onSetTabHidden,
-        onSetOrganizedInCollection = viewModel::onSetOrganizedInCollection,
-        onSetOrganizedStatus = viewModel::onSetOrganizedStatus,
-        onOrganizeClosed = viewModel::onOrganizeClosed,
         onHaveSyncWords = onHaveSyncWords,
     )
 }
@@ -136,5 +131,52 @@ private fun rememberImportPicker(onPicked: (List<Uri>) -> Unit): () -> Unit {
     }
 }
 
+/**
+ * Search over whichever top-level page is open, and the sheets its books (and the library's) lead to.
+ * Outside the pages, which may not be there yet.
+ */
+@Composable
+fun LibrarySheetsRoute(viewModel: LibraryViewModel, onOpenDetails: (String) -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var removing by remember { mutableStateOf<Removing?>(null) }
+    LibrarySearchSheet(
+        state = state,
+        actions = LibraryBookActions(
+            onOpen = { book ->
+                viewModel.onRememberSearch(state.searchQuery)
+                viewModel.onCloseSearch()
+                onOpenDetails(book.id)
+            },
+            onOrganize = { viewModel.onOrganize(it.id) },
+            onMarkFinished = { book, finished -> viewModel.onMarkFinished(finished, book.id) },
+            onRemove = { removing = Removing(it.id, listOf(it.title)) },
+            onToggleSelect = {},
+        ),
+        onQueryChange = viewModel::onSearchQueryChange,
+        onSubmit = viewModel::onRememberSearch,
+        onForget = viewModel::onForgetSearch,
+        onDismiss = viewModel::onCloseSearch,
+    )
+    OrganizeSheet(
+        visible = state.organizing > 0,
+        title = if (state.organizing == 1) "Add to collection" else "Organize ${state.organizing} books",
+        status = state.organize.status,
+        collections = state.organize.collections,
+        onSetStatus = viewModel::onSetOrganizedStatus,
+        onSetCollection = viewModel::onSetOrganizedInCollection,
+        onCreateCollection = viewModel::onCreateCollection,
+        onDismiss = viewModel::onOrganizeClosed,
+    )
+    ConfirmRemoveDialog(
+        visible = removing != null,
+        titles = removing?.titles.orEmpty(),
+        onCancel = { removing = null },
+        onConfirm = {
+            removing?.let { viewModel.onRemove(it.bookId) }
+            removing = null
+        },
+    )
+}
+
 /** What the library was opened to do from outside it (a launcher quick action). */
-enum class LibraryEntryAction { Search, Import }
+enum class LibraryEntryAction { Import, }

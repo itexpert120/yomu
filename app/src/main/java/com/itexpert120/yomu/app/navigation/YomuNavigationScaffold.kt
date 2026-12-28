@@ -1,19 +1,19 @@
 package com.itexpert120.yomu.app.navigation
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
@@ -25,7 +25,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,21 +33,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itexpert120.yomu.core.designsystem.LocalFloatingTabsClearance
 import com.itexpert120.yomu.core.designsystem.LocalStackPlacesHeight
 import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
 import com.itexpert120.yomu.core.designsystem.StackPlaces
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
-import com.itexpert120.yomu.core.designsystem.YomuMotion
-import com.itexpert120.yomu.core.designsystem.YomuNavigationBar
-import com.itexpert120.yomu.core.designsystem.YomuNavigationBarItem
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
@@ -77,29 +71,24 @@ class YomuBottomChromeInset {
 val LocalYomuBottomChromeInset = staticCompositionLocalOf { YomuBottomChromeInset() }
 
 /**
- * Whether the bottom navigation bar is showing under this content: the content then ends above the
- * bar (which pads itself for the gesture area), so it doesn't pad for the gesture area again.
- * False on wide screens (the places are along the top) and while a contextual toolbar has replaced the bar.
- */
-val LocalYomuNavigationBarShown = compositionLocalOf { false }
-
-/**
  * Called by the start screen once its first frame shows real content (not a loading placeholder),
  * so the platform splash can hand over straight to it. A no-op outside the app shell.
  */
 val LocalYomuContentReady = staticCompositionLocalOf<() -> Unit> { {} }
 
 /**
- * The top-level navigation: three words with icons along the bottom of a phone, and from medium
- * widths the same three along the top ([StackPlaces]), with the gear at the end. Either
- * stays put while the content scrolls or changes; picking books in the library replaces it
- * ([barVisible]).
+ * The top-level navigation: on a phone a capsule of three icons and a search button floating over the
+ * page ([FloatingTabs]), and from medium widths three words along the top ([StackPlaces]), with the
+ * gear at the end. Either stays put while the content scrolls or changes; picking books in the
+ * library replaces it ([barVisible]).
  */
 @Composable
 internal fun YomuTopLevelNavigation(
     selected: YomuTopLevelDestination,
     onSelected: (YomuTopLevelDestination) -> Unit,
     onOpenSettings: () -> Unit,
+    onSearch: () -> Unit,
+    motion: TabMotion,
     modifier: Modifier = Modifier,
     barVisible: Boolean = true,
     content: @Composable (Modifier) -> Unit,
@@ -132,66 +121,40 @@ internal fun YomuTopLevelNavigation(
                 }
             }
         } else {
-            val density = LocalDensity.current
-            val showBar = barVisible
             val inset = LocalYomuBottomChromeInset.current
-            var barHeight by remember { mutableStateOf(0.dp) }
-            // While the bar is away nothing covers the bottom but the system gesture area.
-            val covered = if (showBar) barHeight else 0.dp
-            SideEffect { inset.height = covered }
+            val gestureArea = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+            // Clear of three buttons; the gesture handle is well below it anyway.
+            val under = maxOf(TabsBottom, if (gestureArea > ButtonsFrom) gestureArea + 8.dp else 0.dp)
+            val clearance = under + FloatingTabsHeight
+            SideEffect { inset.height = if (barVisible) clearance else 0.dp }
             DisposableEffect(inset) { onDispose { inset.height = 0.dp } }
-            // The bar fades where it stands. The content takes the whole height as soon as the bar
-            // starts to go and ends above it again only once it is fully back, so a contextual
-            // toolbar (picking books) stands exactly in its place under both fades.
-            val bar = remember { MutableTransitionState(showBar) }.apply { targetState = showBar }
-            val barStands = bar.currentState && bar.isIdle
-            NavigationBarLayout(
-                barStands = barStands,
-                content = {
-                    CompositionLocalProvider(LocalYomuNavigationBarShown provides barStands) {
-                        content(Modifier.fillMaxSize())
-                    }
-                },
-            ) {
+            Box(Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalFloatingTabsClearance provides clearance) { content(Modifier.fillMaxSize()) }
                 val fade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                AnimatedVisibility(visibleState = bar, enter = fadeIn(fade), exit = fadeOut(fade)) {
-                    YomuNavigationBar(
-                        modifier = Modifier.onSizeChanged { size ->
-                            barHeight = with(density) { size.height.toDp() }
-                        },
-                    ) {
-                        YomuTopLevelDestination.entries.forEach { destination ->
-                            YomuNavigationBarItem(
-                                selected = selected == destination,
-                                onClick = { onSelected(destination) },
-                                icon = destination.icon,
-                                selectedIcon = destination.selectedIcon,
-                                label = destination.label,
-                            )
-                        }
-                    }
+                AnimatedVisibility(
+                    visible = barVisible,
+                    enter = fadeIn(fade),
+                    exit = fadeOut(fade),
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    // Room around it, or the fade's layer would clip the shadow and the tab's name.
+                    FloatingTabs(
+                        selected = selected,
+                        motion = motion,
+                        onSelected = onSelected,
+                        onSearch = onSearch,
+                        modifier = Modifier.padding(top = 64.dp, bottom = under),
+                    )
                 }
             }
         }
     }
 }
 
-/** [content] over the whole height, or down to the [bar] at the bottom while it stands there ([barStands]). */
-@Composable
-private fun NavigationBarLayout(barStands: Boolean, content: @Composable () -> Unit, bar: @Composable () -> Unit) {
-    Layout(contents = listOf(content, bar), modifier = Modifier.fillMaxSize()) { (contents, bars), constraints ->
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val barPlaceables = bars.map { it.measure(Constraints(maxWidth = width, maxHeight = height)) }
-        val barHeight = barPlaceables.maxOfOrNull { it.height } ?: 0
-        val room = if (barStands) (height - barHeight).coerceAtLeast(0) else height
-        val contentPlaceables = contents.map { it.measure(Constraints.fixed(width, room)) }
-        layout(width, height) {
-            contentPlaceables.forEach { it.place(0, 0) }
-            barPlaceables.forEach { it.place(0, height - it.height) }
-        }
-    }
-}
+private val TabsBottom = 26.dp
+
+/** A gesture area taller than this holds three buttons. */
+private val ButtonsFrom = 40.dp
 
 /** Below this height (a landscape phone) the row of places is lower. */
 private val ShortWindowHeight = 480.dp
@@ -206,7 +169,7 @@ private fun ShellPreview(mode: YomuThemeMode) {
                 .fillMaxSize()
                 .background(YomuTheme.stack.desk),
         ) {
-            YomuTopLevelNavigation(selected = YomuTopLevelDestination.Library, onSelected = {}, onOpenSettings = {}) { modifier ->
+            YomuTopLevelNavigation(selected = YomuTopLevelDestination.Library, onSelected = {}, onOpenSettings = {}, onSearch = {}, motion = remember { TabMotion(1) }) { modifier ->
                 Box(modifier.background(YomuTheme.stack.desk))
             }
         }

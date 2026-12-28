@@ -38,7 +38,7 @@ internal object LibraryJourneys {
     fun MacrobenchmarkScope.waitForHome(): UiObject2 = required(By.desc("Continue $NORMAL_TITLE"), 15_000L)
 
     fun MacrobenchmarkScope.openLibrary(): UiObject2 {
-        tap(By.text("Library"))
+        tap(By.desc("Library"))
         return required(By.res("library-grid"), 15_000L)
     }
 
@@ -49,7 +49,7 @@ internal object LibraryJourneys {
             grid.setGestureMargin(device.displayHeight / 6)
             grid.fling(Direction.DOWN)
             device.waitForIdle()
-            tap(By.text("Statistics"))
+            tap(By.desc("Statistics"))
             device.waitForIdle()
             tap(By.text("Home"))
             waitForHome()
