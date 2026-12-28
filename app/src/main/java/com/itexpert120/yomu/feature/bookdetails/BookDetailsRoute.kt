@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +34,7 @@ import com.itexpert120.yomu.core.designsystem.yomuChromeExit
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferHost
 import com.itexpert120.yomu.feature.annotations.rememberAnnotationImportPicker
+import com.itexpert120.yomu.feature.bookedit.EditBookRoute
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -43,7 +46,6 @@ private const val NoticeMillis = 4_000L
 fun BookDetailsRoute(
     onBack: () -> Unit,
     onRead: () -> Unit,
-    onEdit: () -> Unit,
     onOpenChapter: (String) -> Unit,
     libraryBeside: Boolean = false,
     showing: Boolean = true,
@@ -52,6 +54,8 @@ fun BookDetailsRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val toc by viewModel.toc.collectAsStateWithLifecycle()
     val annotationTransfer by viewModel.annotationTransfer.collectAsStateWithLifecycle()
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var edits by rememberSaveable { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf<String?>(null) }
     val pickAnnotationFile = rememberAnnotationImportPicker(viewModel::onAnnotationAction)
     val onAnnotationAction: (AnnotationTransferAction) -> Unit = { action ->
@@ -78,6 +82,8 @@ fun BookDetailsRoute(
     // The page is in its cover's colour up to the top edge, so the status bar's icons are light on it.
     if (showing && !libraryBeside && state.book?.tone != null) LightStatusBarIcons(restoreDark = !YomuTheme.stack.isDark)
 
+    if (editing) EditBookRoute(opening = edits, onClosed = { editing = false })
+
     // Its cards and sheets are the floating ones, also as a page.
     YomuFloatingSurface {
         Box(Modifier.fillMaxSize()) {
@@ -88,7 +94,10 @@ fun BookDetailsRoute(
                 libraryBeside = libraryBeside,
                 onBack = onBack,
                 onRead = onRead,
-                onEdit = onEdit,
+                onEdit = {
+                    edits++
+                    editing = true
+                },
                 onRemove = {
                     viewModel.remove()
                     onBack()

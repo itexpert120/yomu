@@ -45,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
@@ -74,9 +73,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Full-screen, dismissable cover viewer with close + save-to-gallery affordances. */
-// Tints the dialogue's system bars transparent via the (deprecated) window setters so the backdrop
-// bleeds edge-to-edge; the replacement API doesn't apply to a Dialogue window the same way.
-@Suppress("DEPRECATION")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CoverViewerDialog(
@@ -103,28 +99,11 @@ internal fun CoverViewerDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        // Let the dialog draw edge-to-edge (behind the status/nav bars) and tint those bars
-        // transparent so the black backdrop bleeds under them instead of leaving padding.
         val view = LocalView.current
         SideEffect {
+            // Only the icons: with decorFitsSystemWindows off the window already fills the screen, and
+            // setting its size or bar colours by hand puts black bands behind the system bars.
             val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-            window.setLayout(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            window.statusBarColor = Color.Transparent.toArgb()
-            window.navigationBarColor = Color.Transparent.toArgb()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                window.isStatusBarContrastEnforced = false
-                window.isNavigationBarContrastEnforced = false
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val attributes = window.attributes
-                attributes.layoutInDisplayCutoutMode =
-                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                window.attributes = attributes
-            }
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = false
                 isAppearanceLightNavigationBars = false

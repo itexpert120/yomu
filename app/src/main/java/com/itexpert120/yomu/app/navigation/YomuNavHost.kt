@@ -69,7 +69,6 @@ import com.itexpert120.yomu.core.reader.ReaderRenderState
 import com.itexpert120.yomu.feature.about.AboutRoute
 import com.itexpert120.yomu.feature.bookdetails.BookDetailsRoute
 import com.itexpert120.yomu.feature.bookdetails.bookPaneWidth
-import com.itexpert120.yomu.feature.bookedit.EditBookRoute
 import com.itexpert120.yomu.feature.library.HomeRoute
 import com.itexpert120.yomu.feature.library.LibraryEntryAction
 import com.itexpert120.yomu.feature.library.LibraryRoute
@@ -273,7 +272,6 @@ fun YomuNavHost(
                             BookDetailsRoute(
                                 onBack = { popWhenSettled(entry) },
                                 onRead = { navigateToReader(Reader(args.bookId), "details-resume") },
-                                onEdit = { navController.navigate(EditBook(args.bookId)) },
                                 onOpenChapter = { locator ->
                                     navigateToReader(Reader(args.bookId, locator), "chapter")
                                 },
@@ -281,11 +279,6 @@ fun YomuNavHost(
                                 showing = showing,
                             )
                         }
-                    }
-                }
-                composable<EditBook> { entry ->
-                    BackPreviewFrame(backMotion) {
-                        EditBookRoute(onBack = { popWhenSettled(entry) })
                     }
                 }
                 composable<ReaderDefaults> { entry ->

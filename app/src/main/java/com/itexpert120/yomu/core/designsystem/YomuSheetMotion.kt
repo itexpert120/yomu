@@ -108,6 +108,9 @@ class YomuSheetMotion internal constructor(
     var leaving by mutableStateOf(false)
         private set
 
+    /** Asked before the sheet goes; false keeps it (it comes back to rest), say to ask about unsaved changes. */
+    var mayLeave: () -> Boolean = { true }
+
     private fun scale() = if (value < 0f && risePx > 0f) risePx else extentPx
 
     /** Moves the sheet to [target] on [with], carrying the current velocity (or [velocityPx], positive towards its edge). */
@@ -152,9 +155,14 @@ class YomuSheetMotion internal constructor(
         if (!leaving && value != 0f) animateTo(0f, SheetMoveSpring)
     }
 
-    /** Slides the sheet off its edge, then calls the owner's dismissal. Safe to call repeatedly. */
-    fun dismiss(velocityPx: Float? = null) {
+    /** Slides the sheet off its edge, then calls the owner's dismissal. Safe to call repeatedly. [asked]: [mayLeave] has had its say. */
+    fun dismiss(velocityPx: Float? = null, asked: Boolean = false) {
         if (leaving) return
+        if (!asked && !mayLeave()) {
+            cancelBack()
+            animateTo(if (tall) -1f else 0f, SheetMoveSpring)
+            return
+        }
         leaving = true
         animateTo(1f, SheetLeaveSpring, velocityPx) { onGone() }
     }
