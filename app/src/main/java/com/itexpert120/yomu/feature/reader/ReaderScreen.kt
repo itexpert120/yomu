@@ -586,7 +586,6 @@ fun ReaderScreen(
                         lastPage = reading.lastPage,
                         pageCount = reading.pageCount,
                         chapterTitle = reading.chapterTitle,
-                        onSeekChapter = { onAction(ReaderAction.SeekInChapter(it)) },
                         currentPercent = reading.progressPercent,
                         chapterProgress = reading.chapterProgression,
                         chapterReads = state.chapterReads,

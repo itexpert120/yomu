@@ -33,9 +33,9 @@ With system animations off, pages change at once. Volume keys, page-turner remot
 
 ## Finding a place
 
-- **Contents, Bookmarks, Highlights** are one tall sheet with three tabs. Contents looks like a printed contents page: number, name, page, and a check once read. In a long book only the volume being read starts open. One field finds a chapter by name or a printed page by number. The slider at the top moves within the chapter.
+- **Contents, Bookmarks, Highlights** are one tall sheet with three tabs. Contents looks like a printed contents page: number, name, page, and a check once read. In a long book only the volume being read starts open. One field finds a chapter by name or a printed page by number. The line at the top says how long is left in the chapter and which page this is.
 - **Search** covers the whole book, ignores case and accents, and remembers the last five searches on this device. It has no whole-word or range options.
-- **Back to page 112** appears after any jump (contents, search, slider, link), once the controls have gone, and leaves after three page turns or eight seconds.
+- **Back to page 112** appears after any jump (contents, search, progress bar, link), once the controls have gone, and leaves after three page turns or eight seconds.
 - **Footnotes** open in a card over the page.
 - **Pictures** open full screen with zoom, Save and Share.
 

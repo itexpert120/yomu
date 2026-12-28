@@ -24,7 +24,7 @@ sealed interface ReaderAction {
     data object CloseDisplay : ReaderAction
     data class SelectChapter(val locatorJson: String) : ReaderAction
 
-    /** The controls panel's slider: go to [progression] (0..1) of the chapter being read. */
+    /** The progress bar: go to [progression] (0..1) of the chapter being read. */
     data class SeekInChapter(val progression: Double) : ReaderAction
     data object NextChapter : ReaderAction
     data object PreviousChapter : ReaderAction

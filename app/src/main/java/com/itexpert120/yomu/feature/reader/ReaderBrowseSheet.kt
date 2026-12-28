@@ -117,7 +117,6 @@ internal fun ReaderBrowseSheet(
     minutesLeft: Int? = null,
     pageLabel: String? = null,
     chapterTitle: String? = null,
-    onSeekChapter: (Double) -> Unit = {},
     // The page each contents entry starts on.
     contentsPages: List<Int?> = emptyList(),
     // The book's printed pages, for Go to page at the top of Contents (empty: none).
@@ -155,7 +154,6 @@ internal fun ReaderBrowseSheet(
             minutesLeft = minutesLeft,
             pageLabel = pageLabel,
             chapterTitle = chapterTitle,
-            onSeekChapter = onSeekChapter,
             contentsPages = contentsPages,
             pages = pages,
             onGoToPage = onGoToPage,
@@ -189,7 +187,6 @@ internal fun ReaderBrowseSheetContent(
     minutesLeft: Int? = null,
     pageLabel: String? = null,
     chapterTitle: String? = null,
-    onSeekChapter: (Double) -> Unit = {},
     contentsPages: List<Int?> = emptyList(),
     pages: List<ReaderPageTarget> = emptyList(),
     onGoToPage: (String) -> Unit = {},
@@ -236,7 +233,6 @@ internal fun ReaderBrowseSheetContent(
                                 chapterProgression = chapterProgress,
                                 minutesLeft = minutesLeft,
                                 place = placeLabel(pageLabel, lastPage, currentPercent),
-                                onSeek = onSeekChapter,
                             )
                         }
                     },
@@ -470,39 +466,14 @@ private fun ContentsChapterRow(
     )
 }
 
-/**
- * Where you are in the book: a slider through the chapter, the time left in it and the page. It
- * follows the finger and goes there on release; until the page reports the new place, the knob stays
- * where it was let go.
- */
+/** Where you are in the book: the time left in the chapter, and the page. */
 @Composable
-private fun ReaderPosition(chapterProgression: Double, minutesLeft: Int?, place: String?, onSeek: (Double) -> Unit) {
+private fun ReaderPosition(chapterProgression: Double, minutesLeft: Int?, place: String?) {
     val stack = YomuTheme.stack
-    val seek = rememberChapterSeek(chapterProgression)
-    val shown = seek.shown
-    Column(Modifier.fillMaxWidth().padding(horizontal = YomuTheme.space.lg).padding(top = 6.dp, bottom = YomuTheme.space.sm)) {
-        ReaderChromeSlider(
-            fraction = shown,
-            fill = stack.ink,
-            track = stack.track,
-            contentDescription = "Position in chapter",
-            stateDescription = "${100 - chapterPercentLeft(shown.toDouble())}% of chapter read",
-            onDrag = { seek.preview = it },
-            onDragEnd = { seek.preview = null },
-            onSeek = {
-                seek.goTo(it)
-                onSeek(it.toDouble())
-            },
-            look = ReaderSliderLook.Knob,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(Modifier.fillMaxWidth()) {
-            val left = seek.preview?.let { "${chapterPercentLeft(it.toDouble())}% of chapter left" }
-                ?: ReadingTime.chapterLabel(minutesLeft)
-                ?: "${chapterPercentLeft(shown.toDouble())}% of chapter left"
-            Text(left, color = stack.muted, style = StackType.Value, maxLines = 1, modifier = Modifier.weight(1f))
-            if (place != null) Text(place, color = stack.muted, style = StackType.Value, maxLines = 1)
-        }
+    Row(Modifier.fillMaxWidth().padding(horizontal = YomuTheme.space.lg).padding(top = YomuTheme.space.sm, bottom = YomuTheme.space.sm)) {
+        val left = ReadingTime.chapterLabel(minutesLeft) ?: "${chapterPercentLeft(chapterProgression)}% of chapter left"
+        Text(left, color = stack.muted, style = StackType.Value, maxLines = 1, modifier = Modifier.weight(1f))
+        if (place != null) Text(place, color = stack.muted, style = StackType.Value, maxLines = 1)
     }
 }
 
