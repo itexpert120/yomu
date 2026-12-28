@@ -62,15 +62,16 @@ class ReaderSettingsTest {
     }
 
     @Test
-    fun unreadableCustomTextIsCorrected() {
+    fun customTextIsShownAsChosenAndOnlyTheControlsAreCorrected() {
         val settings = ReaderSettings(
             theme = ReaderThemeMode.Custom,
             customBackground = 0xFFFFFFFF,
             customText = 0xFFFDFDFD,
         )
 
-        assertNotEquals(0xFFFDFDFD, settings.textArgb)
-        assertEquals(0xFF171717, settings.textArgb)
+        assertEquals(0xFFFDFDFD, settings.textArgb)
+        assertEquals(0xFF171717, settings.colorPalette.controlsInkArgb)
+        assertEquals(false, settings.hasReadableColors)
     }
 
     @Test

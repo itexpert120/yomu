@@ -15,12 +15,21 @@ import com.itexpert120.yomu.core.model.ReaderThemeMode
  */
 internal fun ReaderSettings.pageColors(): StackColors = when (theme) {
     ReaderThemeMode.Light -> White
+
     ReaderThemeMode.Mist -> Paper
+
     ReaderThemeMode.Sepia -> Sepia
+
     ReaderThemeMode.Dusk -> Grey
+
     ReaderThemeMode.Dark -> Night
+
     ReaderThemeMode.Black -> Black
-    ReaderThemeMode.Custom -> customPageColors(Color(backgroundArgb), Color(textArgb), Color(colorPalette.secondaryTextArgb), !isLightBackground)
+
+    ReaderThemeMode.Custom -> Color(colorPalette.controlsInkArgb).let { ink ->
+        val page = Color(backgroundArgb)
+        customPageColors(page, ink, lerp(page, ink, 0.72f), !isLightBackground)
+    }
 }
 
 /**

@@ -95,6 +95,8 @@ data class ReaderColorPalette(
     val selectionArgb: Long,
     val linkArgb: Long,
     val borderArgb: Long,
+    /** [textArgb] for the reader's own controls: a custom theme may pick text that is hard to read. */
+    val controlsInkArgb: Long = textArgb,
 )
 
 /**
@@ -187,11 +189,12 @@ data class ReaderSettings(
             }
 
             val background = customBackground ?: DARK_PALETTE.backgroundArgb
-            val requested = customText ?: DARK_PALETTE.textArgb
+            // The page is set in exactly the colours chosen, whatever their contrast.
+            val text = customText ?: DARK_PALETTE.textArgb
             val darkInk = 0xFF171717
             val lightInk = 0xFFF1F3F5
-            val text = if (contrastRatio(requested, background) >= 4.5) {
-                requested
+            val controlsInk = if (contrastRatio(text, background) >= READABLE_CONTRAST) {
+                text
             } else if (contrastRatio(darkInk, background) >= contrastRatio(lightInk, background)) {
                 darkInk
             } else {
@@ -205,8 +208,12 @@ data class ReaderSettings(
                 selectionArgb = blendArgb(text, background, 0.16f),
                 linkArgb = if (lightBackground) LIGHT_PALETTE.linkArgb else DARK_PALETTE.linkArgb,
                 borderArgb = blendArgb(text, background, 0.14f),
+                controlsInkArgb = controlsInk,
             )
         }
+
+    /** Whether the page's text stands out enough from it to be read with ease; only a custom theme's may not. */
+    val hasReadableColors: Boolean get() = contrastRatio(textArgb, backgroundArgb) >= READABLE_CONTRAST
 
     /** The size the page is set at: [fontScale] evened out for the font ([ReaderFont.sizeAdjust]). */
     val renderedFontScale: Float get() = fontScale * if (customFont == null) font.sizeAdjust else 1f
@@ -311,6 +318,8 @@ data class ReaderSettings(
         const val MAX_DIM_ALPHA = 0.85f
     }
 }
+
+private const val READABLE_CONTRAST = 4.5
 
 private fun contrastRatio(foreground: Long, background: Long): Double {
     val a = relativeLuminance(foreground)
