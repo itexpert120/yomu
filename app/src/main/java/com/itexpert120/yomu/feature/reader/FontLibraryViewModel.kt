@@ -48,7 +48,8 @@ class FontLibraryViewModel @Inject constructor(
         catalog,
     ) { installed, downloading, err, cat ->
         FontLibraryUiState(installed, downloading, err, cat)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FontLibraryUiState())
+        // Yours are there from the first frame: arriving later, they would land above what is on screen.
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FontLibraryUiState(installedFonts = fonts.installedNow.value))
 
     /** The few letters that show [family]'s name in its own face. */
     suspend fun preview(family: String): File? = fonts.preview(family)

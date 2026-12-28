@@ -480,10 +480,13 @@ internal fun ReaderThemeGrid(
     val family = rememberReadingFontFamily(settings) ?: StackType.Body.fontFamily
     val custom = settings.theme == ReaderThemeMode.Custom
     val saved = customThemes.inUse(settings)
+    val unsaved = (custom || settings.customBackground != null || settings.customText != null) &&
+        customThemes.inUse(settings.copy(theme = ReaderThemeMode.Custom)) == null
     val cards = buildList<@Composable (Modifier) -> Unit> {
         ReaderThemeOrder.forEach { mode ->
-            // Custom stands only for colours in use that no saved theme has.
-            if (mode == ReaderThemeMode.Custom && (saved != null || !custom)) return@forEach
+            // Custom stands for colours made by hand that no saved theme has, also while another theme is
+            // in use: gone, a tap on that one would have thrown them away.
+            if (mode == ReaderThemeMode.Custom && !unsaved) return@forEach
             val palette = settings.copy(theme = mode)
             add { slot ->
                 ReaderThemeCard(
