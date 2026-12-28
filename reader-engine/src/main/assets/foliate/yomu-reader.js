@@ -131,7 +131,8 @@ const applyAlignmentEverywhere = () => {
 const pageTinted = s => !!s.colors && s.adaptPictures !== false
     && (s.colors.dark || !/^#?f{6}$/i.test(s.colors.page ?? ''))
 
-const readerCSS = s => {
+/** What a page theme changes: colours, how pictures sit on them, and the text's weight. */
+const colorCSS = s => {
     const c = s.colors
     const colors = c ? `
         html {
@@ -147,6 +148,23 @@ const readerCSS = s => {
         }
         a:any-link { color: ${c.link} !important; }
     ` : SYSTEM_COLORS
+    const weight = s.textWeight ?? 400
+    return `
+        ${colors}
+        html { --yomu-weight: ${weight}; font-weight: ${weight}; }
+        ${pageTinted(s) ? `
+        img[data-yomu-pending], image[data-yomu-pending] { visibility: hidden !important; }` : `
+        img[data-yomu-pending], image[data-yomu-pending] { visibility: visible !important; }`}
+        ${c && s.adaptPictures !== false ? (c.dark ? `
+        img[data-yomu-ink], image[data-yomu-ink] {
+            filter: invert(1) hue-rotate(180deg) !important;
+            mix-blend-mode: screen;
+        }` : `
+        img[data-yomu-ink], image[data-yomu-ink] { filter: none !important; mix-blend-mode: multiply; }`) : ''}
+    `
+}
+
+const readerCSS = s => {
     const faces = (s.font?.faces ?? []).map(f => `
         @font-face { font-family: "${s.font.family}"; font-style: ${f.style ?? 'normal'};
             font-weight: ${f.weight ?? 'normal'}; src: url("${fontURL(f.src)}"); }`).join('')
@@ -155,19 +173,16 @@ const readerCSS = s => {
             font-family: "${s.font.family}", serif !important;
         }` : ''
     const lineHeight = s.lineHeight ?? s.fontLineHeight ?? 1.5
-    const weight = s.textWeight ?? 400
     const lineImportant = s.lineHeight != null ? '!important' : ''
     const hyphens = s.align === 'start' ? 'manual' : 'auto'
     return `
         @namespace epub "http://www.idpf.org/2007/ops";
         ${faces}
-        ${colors}
+        ${colorCSS(s)}
         html {
             font-size: ${16 * (s.fontScale ?? 1)}px !important;
             line-height: ${lineHeight} ${lineImportant};
-            --yomu-weight: ${weight};
             --yomu-bolder: 700;
-            font-weight: ${weight};
             orphans: 2;
             widows: 2;
             hanging-punctuation: allow-end last;
@@ -185,14 +200,6 @@ const readerCSS = s => {
         [align="center"] { text-align: center; }
         [align="justify"] { text-align: justify; }
         h1, h2, h3, h4, h5, h6, hgroup { text-wrap: balance; }
-        ${pageTinted(s) ? `
-        img[data-yomu-pending], image[data-yomu-pending] { visibility: hidden !important; }` : ''}
-        ${c && s.adaptPictures !== false ? (c.dark ? `
-        img[data-yomu-ink], image[data-yomu-ink] {
-            filter: invert(1) hue-rotate(180deg) !important;
-            mix-blend-mode: screen;
-        }` : `
-        img[data-yomu-ink], image[data-yomu-ink] { mix-blend-mode: multiply; }`) : ''}
         pre { white-space: pre-wrap !important; }
         img, svg image { -webkit-touch-callout: none; -webkit-user-drag: none; }
         aside[epub|type~="endnote"],
@@ -1775,9 +1782,38 @@ const showScrollbar = () => {
     scrollbarTimer = setTimeout(() => scrollbar.style.opacity = '0', 900)
 }
 
+const COLOR_KEYS = new Set(['colors', 'textWeight'])
+const onlyColorsDiffer = (a, b) => typeof view.renderer?.setColors === 'function' && !!b.colors
+    && [...new Set([...Object.keys(a), ...Object.keys(b)])]
+        .every(key => COLOR_KEYS.has(key) || JSON.stringify(a[key]) === JSON.stringify(b[key]))
+
+// The room the app paints around the page fades for as long (PageColorFade).
+const FADE_MS = 160
+let lastColors = 0
+/** A page theme: nothing is laid out again (but for a weight of its own), and the preview keeps up. */
+const applyColors = next => {
+    settings = next
+    view.renderer.holdPlace?.()
+    // A colour being picked arrives many times a second, and is followed as it is.
+    const fades = performance.now() - lastColors > 300 && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    lastColors = performance.now()
+    const over = property => fades ? `${property} ${FADE_MS}ms linear` : 'none'
+    document.documentElement.style.transition = over('background-color')
+    applyPageColor()
+    const css = `${colorCSS(settings)}
+        html { transition: ${fades ? `${over('background-color')}, ${over('color')}` : 'none'} !important; }
+        a:any-link { transition: ${over('color')} !important; }`
+    for (const renderer of [view.renderer, preview?.el]) {
+        if (typeof renderer?.setColors !== 'function') continue
+        renderer.setColors(css, readerCSS(settings), settings.colors.page, over('background-color'))
+        for (const { doc, index } of renderer.getContents?.() ?? []) markPictures(doc, index)
+    }
+}
+
 globalThis.yomuApplySettings = async next => {
-    // A new reading font is loaded first, so the restyle lands with it; otherwise (a theme, an
-    // alignment) it all lands in this task, in one frame.
+    if (onlyColorsDiffer(settings, next)) return applyColors(next)
+    // A new reading font is loaded first, so the restyle lands with it; otherwise (an alignment, a
+    // size) it all lands in this task, in one frame.
     const newFont = JSON.stringify(next.font) !== JSON.stringify(settings.font)
     if (newFont) await preloadFonts(next)
     const apply = () => {
@@ -1794,21 +1830,25 @@ globalThis.yomuApplySettings = async next => {
     else apply()
 }
 
-/** Runs [change] behind a picture of the page, which then fades into the new one (yomu-reader.css). */
-const crossfade = change => {
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        change()
-        return
-    }
-    const fade = document.startViewTransition(async () => {
-        change()
-        // The chapter lays out again as its own copy of the font arrives. No frames run in here.
-        const doc = view.renderer?.getContents()?.[0]?.doc
-        if (doc?.fonts) await within(doc.fonts.ready, 500)
-    })
-    // Another change, or the app in the background, ends a fade early.
-    fade.ready.catch(() => {})
-    fade.finished.catch(() => {})
+let fading = 0
+/**
+ * Makes [change] with the text out of sight, then fades it in over the page's colour. (A view
+ * transition did this until Android's WebView was seen drawing its picture of the old page upside down.)
+ */
+const crossfade = async change => {
+    const turn = ++fading
+    view.style.transition = 'none'
+    view.style.opacity = '0'
+    change()
+    // The chapter lays out again as its own copy of the font arrives.
+    const doc = view.renderer?.getContents()?.[0]?.doc
+    if (doc?.fonts) await within(doc.fonts.ready, 500)
+    await nextFrame()
+    if (turn !== fading) return
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) view.style.transition = `opacity ${FADE_MS}ms linear`
+    view.style.opacity = ''
+    // A pull past the chapter's end sets the opacity frame by frame.
+    setTimeout(() => { if (turn === fading) view.style.transition = '' }, FADE_MS + 40)
 }
 
 /** Forgets the laid-out preview (the settings or the page size changed); the next relocate makes another. */

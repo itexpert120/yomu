@@ -9,7 +9,6 @@ import com.itexpert120.yomu.core.model.ReaderThemeMode
 import com.itexpert120.yomu.data.fonts.FontRepository
 import com.itexpert120.yomu.data.settings.ReaderSettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -24,7 +23,6 @@ data class ReaderDefaultsUiState(
     val settingsPending: Boolean = false,
     val settings: ReaderSettings = ReaderSettings(),
     val customThemes: List<CustomReaderTheme> = emptyList(),
-    val customSheetVisible: Boolean = false,
     val installedFonts: List<CustomFontRef> = emptyList(),
 )
 
@@ -35,7 +33,6 @@ class ReaderDefaultsViewModel @Inject constructor(
     fonts: FontRepository,
 ) : ViewModel() {
 
-    private val customSheetVisible = MutableStateFlow(false)
     private val editor = ReaderSettingsEditor(viewModelScope, settingsRepository::setGlobal) { settingsRepository.global.first() }
 
     init {
@@ -47,15 +44,13 @@ class ReaderDefaultsViewModel @Inject constructor(
     val state: StateFlow<ReaderDefaultsUiState> = combine(
         editor.state,
         settingsRepository.customThemes,
-        customSheetVisible,
         fonts.installed,
-    ) { settings, themes, sheet, installed ->
+    ) { settings, themes, installed ->
         ReaderDefaultsUiState(
             settings = settings.settings,
             settingsError = settings.error,
             settingsPending = settings.pending,
             customThemes = themes,
-            customSheetVisible = sheet,
             installedFonts = installed,
         )
     }.stateIn(
@@ -69,14 +64,6 @@ class ReaderDefaultsViewModel @Inject constructor(
     }
 
     fun onRetrySettings() = editor.retry()
-
-    fun onOpenCustomTheme() {
-        customSheetVisible.value = true
-    }
-
-    fun onCloseCustomTheme() {
-        customSheetVisible.value = false
-    }
 
     fun onApplyCustomTheme(theme: CustomReaderTheme) {
         onUpdate(

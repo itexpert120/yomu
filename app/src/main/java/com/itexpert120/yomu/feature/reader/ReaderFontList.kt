@@ -60,20 +60,12 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** How many installed fonts the list shows before "All fonts". */
-private const val InstalledShown = 2
+internal fun ReaderFont.isAlso(family: String) = displayName.equals(family, ignoreCase = true) || cssFamily.equals(family, ignoreCase = true)
 
-/**
- * The [installed] fonts (latest first) the list shows: all of them while there are at most two or
- * the list is [expanded], otherwise the latest two, the second giving way to the one in use
- * ([chosen]) when that is an older one.
- */
-internal fun visibleInstalledFonts(installed: List<CustomFontRef>, chosen: String?, expanded: Boolean): List<CustomFontRef> {
-    if (expanded || installed.size <= InstalledShown) return installed
-    val latest = installed.take(InstalledShown)
-    val inUse = installed.firstOrNull { it.family == chosen }
-    return if (inUse == null || inUse in latest) latest else latest.dropLast(1) + inUse
-}
+/** The [installed] fonts that aren't one of the [builtIn] ones as well, latest first: a font is listed once. */
+internal fun listedInstalledFonts(installed: List<CustomFontRef>, builtIn: List<ReaderFont>): List<CustomFontRef> = installed.asReversed()
+    .distinctBy { it.family.lowercase() }
+    .filter { custom -> builtIn.none { it.isAlso(custom.family) } }
 
 /** A bundled reading font at the weight its text is set in. */
 @OptIn(ExperimentalTextApi::class)
@@ -88,7 +80,7 @@ internal fun bundledReadingFamily(font: ReaderFont, weight: Int, assets: AssetMa
 /**
  * The reading fonts, a row each: the name in its own face as the page sets it, and what it is good
  * for, or a tick on the one in use, which sits on a pill that glides to the next choice. The
- * installed ones follow, the latest two until "All fonts"; then the way to get more.
+ * installed ones follow; then the way to get more.
  */
 @Composable
 internal fun ReaderFontList(
@@ -99,15 +91,14 @@ internal fun ReaderFontList(
 ) {
     val assets = LocalContext.current.assets
     val chosen = settings.customFont?.family
-    var expanded by rememberSaveable { mutableStateOf(false) }
     // An earlier version's font stays in the list while it is open, so choosing another one can be undone.
     val opened = rememberSaveable { settings.font }
     val builtIn = ReaderFont.choices(opened)
-    val installed = remember(customFonts) { customFonts.asReversed() }
-    val shown = visibleInstalledFonts(installed, chosen, expanded)
-    ReaderGroup("Font") {
+    val installed = remember(customFonts, builtIn) { listedInstalledFonts(customFonts, builtIn) }
+    ReaderGroup {
         row {
-            FontRows(selected = chosen ?: settings.font) {
+            // A download of a font the app has shows as that one.
+            FontRows(selected = chosen?.let { family -> builtIn.firstOrNull { it.isAlso(family) } ?: family.lowercase() } ?: settings.font) {
                 builtIn.forEach { font ->
                     val on = settings.copy(font = font, customFont = null)
                     val weight = on.textWeight
@@ -119,17 +110,14 @@ internal fun ReaderFontList(
                         purpose = font.purpose,
                     ) { onUpdateSettings(on) }
                 }
-                shown.forEach { custom ->
+                installed.forEach { custom ->
                     FontRow(
-                        key = custom.family,
+                        key = custom.family.lowercase(),
                         name = custom.family,
                         family = remember(custom.regularPath) { runCatching { FontFamily(Font(file = File(custom.regularPath))) }.getOrNull() },
                     ) { onUpdateSettings(settings.copy(customFont = custom)) }
                 }
             }
-        }
-        if (shown.size < installed.size) {
-            row { ReaderActionRow("All fonts", StackIcons.KeyboardArrowDown, value = "${builtIn.size + installed.size}") { expanded = true } }
         }
         row { ReaderActionRow("Get more fonts", StackIcons.KeyboardArrowRight, onClick = onGetFonts) }
     }

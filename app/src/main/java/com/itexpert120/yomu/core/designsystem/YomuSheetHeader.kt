@@ -53,8 +53,7 @@ import kotlin.math.floor
 
 /**
  * The title row for every [YomuBottomSheet], one line: the title (17/600) at the content's leading
- * edge, then any [trailing] actions, then a quiet close × at the end (its glyph lines up with the
- * content edge). [subtitle] is accepted for source compatibility and not shown: a Stack sheet
+ * edge, then any [trailing] actions, then, on a side panel only, a quiet close × ([onClose]). [subtitle] is accepted for source compatibility and not shown: a Stack sheet
  * header carries no second line.
  *
  * Inside a sheet that scrolls its own content the header stays pinned at the sheet's top while the
@@ -102,7 +101,7 @@ fun YomuSheetHeader(
 
 /**
  * A sheet whose tabs are its header: the tab words on one line where the title would be, the ink
- * line under the selected tab, Stack's rule under the row, and the quiet close × at the end. Pass
+ * line under the selected tab, and a side panel's quiet close × at the end. Pass
  * [position] (the pager's live `currentPage + currentPageOffsetFraction`) and the line and the
  * labels' ink follow a swipe 1:1; without it they follow [selectedIndex]. Everything that moves is
  * read while drawing. Pinned like [YomuSheetHeader] inside a sheet that scrolls its content.
@@ -187,9 +186,14 @@ fun YomuSheetTabsHeader(
     }
 }
 
-/** A sheet's close: a 40dp raised disc in a 48dp target. */
+/**
+ * A side panel's close: a 40dp raised disc in a 48dp target. A sheet with a handle has none: a drag
+ * down, a tap outside, back, and the handle's own dismiss action for TalkBack all close it.
+ */
 @Composable
-fun SheetCloseButton(onClose: () -> Unit) = YomuSheetDisc(StackIcons.Close, "Close", onClose)
+fun SheetCloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
+    if (LocalYomuSheetPresentation.current == YomuSheetPresentation.Side) YomuSheetDisc(StackIcons.Close, "Close", onClose, modifier)
+}
 
 /** A sheet header's round button (back, close): a 40dp raised disc in a 48dp target. */
 @Composable

@@ -3,12 +3,10 @@ package com.itexpert120.yomu.feature.reader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -294,14 +292,15 @@ private fun ReadingSettingsSample(
         dismiss = {},
         onUpdateSettings = {},
         onResetSettings = {},
-        onOpenCustomTheme = {},
         onApplyCustomTheme = {},
+        onSaveTheme = {},
+        onDeleteTheme = {},
         onOpenFontLibrary = {},
         onPreviewBrightness = {},
         onCommitBrightness = {},
         onPreviewDim = {},
         onCommitDim = {},
-        initialPage = page,
+        initialPath = if (page == ReaderDisplayPage.Main) listOf(page) else listOf(ReaderDisplayPage.Main, page),
     )
 }
 
@@ -315,11 +314,19 @@ private fun DisplayCustomiseLargeTextPreview() = YomuDesignTheme(themeMode = Yom
     ReadingSettingsSample(settings = SampleSettings.copy(theme = ReaderThemeMode.Dusk, font = ReaderFont.Merriweather), page = ReaderDisplayPage.Customise)
 }
 
+@Preview(widthDp = 360, heightDp = 780)
+@Composable
+private fun DisplayFontPagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReadingSettingsSample(page = ReaderDisplayPage.Font) }
+
+@Preview(widthDp = 360, heightDp = 780)
+@Composable
+private fun DisplayThemePagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReadingSettingsSample(theme = ReaderThemeMode.Custom, page = ReaderDisplayPage.Theme) }
+
 // Two columns, and an earlier version's font still in use.
 @Preview(widthDp = 560, heightDp = 780)
 @Composable
-private fun DisplayCustomiseWidePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
-    ReadingSettingsSample(settings = SampleSettings.copy(theme = ReaderThemeMode.Dark, font = ReaderFont.Literata), page = ReaderDisplayPage.Customise)
+private fun DisplayFontWidePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
+    ReadingSettingsSample(settings = SampleSettings.copy(theme = ReaderThemeMode.Dark, font = ReaderFont.Literata), page = ReaderDisplayPage.Font)
 }
 
 // As it opens on a phone (capped, scrolling under its title).
@@ -361,7 +368,7 @@ private val SampleLookup = DictionaryResult.Found(
 @Preview(widthDp = 360, heightDp = 700)
 @Composable
 private fun WordLookupPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {
-    PreviewSheet {
+    PreviewSheet(gutter = false) {
         WordLookupSheetContent(WordLookupUiState("selvedge", loading = false, result = SampleLookup), {}, WordLookupActions())
     }
 }
@@ -369,7 +376,7 @@ private fun WordLookupPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Ligh
 @Preview(widthDp = 360, heightDp = 480)
 @Composable
 private fun WordLookupOfflineDarkPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
-    PreviewSheet {
+    PreviewSheet(gutter = false) {
         WordLookupSheetContent(WordLookupUiState("selvedge", loading = false, result = DictionaryResult.Error), {}, WordLookupActions())
     }
 }
@@ -430,8 +437,9 @@ private fun DisplaySideSheetPreview() = YomuDesignTheme(themeMode = YomuThemeMod
                 dismiss = dismiss,
                 onUpdateSettings = {},
                 onResetSettings = {},
-                onOpenCustomTheme = {},
                 onApplyCustomTheme = {},
+                onSaveTheme = {},
+                onDeleteTheme = {},
                 onOpenFontLibrary = {},
                 onPreviewBrightness = {},
                 onCommitBrightness = {},

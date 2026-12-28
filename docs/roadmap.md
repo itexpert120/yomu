@@ -243,7 +243,7 @@ Acceptance criteria:
 
 - User can manage a large local EPUB collection without feeling like they are managing files manually.
 
-**Status: Mostly complete.** Done: sort (by series too), search, bulk actions, metadata editing, series names and numbers, and synced collections with On hold and Dropped. Author grouping was replaced by collections. Not built: series pages (left out on purpose), nested groups, folder import, and Room FTS.
+**Status: Mostly complete.** Done: sort (by series too), search, bulk actions, metadata editing, series names and numbers, and synced collections with On hold and Dropped. Author grouping was replaced by collections. A series of two books or more is a row in the library. Not built: nested groups, folder import, and Room FTS.
 
 ## Phase 10: Advanced Reading Modes
 

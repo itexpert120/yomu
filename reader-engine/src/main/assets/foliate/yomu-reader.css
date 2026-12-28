@@ -59,7 +59,3 @@ foliate-view, .yomu-stand-in {
     visibility: hidden;
     pointer-events: none;
 }
-/* A new reading font fades in over a picture of the page as it was (crossfade in yomu-reader.js). */
-::view-transition-old(root), ::view-transition-new(root) {
-    animation-duration: .16s;
-}

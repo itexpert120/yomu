@@ -1,7 +1,9 @@
 package com.itexpert120.yomu.feature.reader
 
+import android.animation.ObjectAnimator
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.drawable.ColorDrawable
 import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,6 +52,7 @@ fun ReaderNavigatorHost(
         onPauseOrDispose { }
     }
 
+    val fade = remember { PageColorFade(backgroundArgb.toInt()) }
     AndroidView(
         modifier = modifier,
         onRelease = { it.clearFocus() },
@@ -60,9 +63,7 @@ fun ReaderNavigatorHost(
                 navigator.host(this, activity.supportFragmentManager)
             }
         },
-        update = { container ->
-            container.setBackgroundColor(backgroundArgb.toInt())
-        },
+        update = { container -> fade.to(container, backgroundArgb.toInt()) },
     )
 
     DisposableEffect(navigator) {
@@ -73,6 +74,21 @@ fun ReaderNavigatorHost(
         }
     }
 }
+
+/** The room around the page takes a new theme's colour as the page does (applyColors in yomu-reader.js). */
+private class PageColorFade(private var color: Int) {
+    private var running: ObjectAnimator? = null
+
+    fun to(view: View, next: Int) {
+        if (next == color) return
+        running?.cancel()
+        val from = (view.background as? ColorDrawable)?.color ?: color
+        color = next
+        running = ObjectAnimator.ofArgb(view, "backgroundColor", from, next).setDuration(PageFadeMillis).apply { start() }
+    }
+}
+
+private const val PageFadeMillis = 160L
 
 private fun Context.findFragmentActivity(): FragmentActivity {
     var context = this

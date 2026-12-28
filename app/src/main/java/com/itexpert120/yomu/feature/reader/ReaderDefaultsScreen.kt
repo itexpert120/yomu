@@ -1,8 +1,6 @@
 package com.itexpert120.yomu.feature.reader
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,6 +52,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
+import com.itexpert120.yomu.core.designsystem.YomuPageStack
 import com.itexpert120.yomu.core.designsystem.YomuReadableMaxWidth
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
@@ -83,20 +82,11 @@ fun ReaderDefaultsRoute(onBack: (() -> Unit)?, onOpenFontLibrary: () -> Unit) {
         customThemes = state.customThemes,
         customFonts = state.installedFonts,
         onUpdate = viewModel::onUpdate,
-        onOpenCustomTheme = viewModel::onOpenCustomTheme,
         onApplyCustomTheme = viewModel::onApplyCustomTheme,
+        onSaveTheme = viewModel::onSaveCustomTheme,
+        onDeleteTheme = viewModel::onDeleteCustomTheme,
         onOpenFontLibrary = onOpenFontLibrary,
         onBack = onBack,
-    )
-    CustomThemeSheet(
-        visible = state.customSheetVisible,
-        settings = state.settings,
-        customThemes = state.customThemes,
-        onDismiss = viewModel::onCloseCustomTheme,
-        onUpdateSettings = viewModel::onUpdate,
-        onSave = viewModel::onSaveCustomTheme,
-        onApply = viewModel::onApplyCustomTheme,
-        onDelete = viewModel::onDeleteCustomTheme,
     )
 }
 
@@ -111,38 +101,81 @@ internal fun ReaderDefaultsScreen(
     customThemes: List<CustomReaderTheme>,
     customFonts: List<CustomFontRef>,
     onUpdate: (ReaderSettings) -> Unit,
-    onOpenCustomTheme: () -> Unit,
     onApplyCustomTheme: (CustomReaderTheme) -> Unit,
+    onSaveTheme: (name: String) -> Unit,
+    onDeleteTheme: (id: String) -> Unit,
     onOpenFontLibrary: () -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    var open by rememberSaveable { mutableStateOf(ReaderDisplayPage.Main) }
+    val up = { open = ReaderDisplayPage.Main }
+    // Fonts, pages, screen and the theme editor push in over the list, and leave with the app's back motion.
+    YomuPageStack(page = open, root = ReaderDisplayPage.Main, onBack = up, modifier = modifier) { page ->
+        ReaderDefaultsPage(
+            page = page,
+            onOpenPage = { open = it },
+            onUp = up,
+            settings = settings,
+            customThemes = customThemes,
+            customFonts = customFonts,
+            onUpdate = onUpdate,
+            onApplyCustomTheme = onApplyCustomTheme,
+            onSaveTheme = {
+                onSaveTheme(it)
+                up()
+            },
+            onDeleteTheme = {
+                onDeleteTheme(it)
+                up()
+            },
+            onOpenFontLibrary = onOpenFontLibrary,
+            onBack = onBack,
+        )
+    }
+}
+
+@Composable
+private fun ReaderDefaultsPage(
+    page: ReaderDisplayPage,
+    onOpenPage: (ReaderDisplayPage) -> Unit,
+    onUp: () -> Unit,
+    settings: ReaderSettings,
+    customThemes: List<CustomReaderTheme>,
+    customFonts: List<CustomFontRef>,
+    onUpdate: (ReaderSettings) -> Unit,
+    onApplyCustomTheme: (CustomReaderTheme) -> Unit,
+    onSaveTheme: (name: String) -> Unit,
+    onDeleteTheme: (id: String) -> Unit,
+    onOpenFontLibrary: () -> Unit,
+    onBack: (() -> Unit)?,
+) {
     val stack = YomuTheme.stack
-    var page by rememberSaveable { mutableStateOf(ReaderDisplayPage.Main) }
-    val up = { page = page.parent ?: page }
-    BackHandler(enabled = page.parent != null, onBack = up)
+    val nested = page != ReaderDisplayPage.Main
     // The same menu as the in-reader Display sheet. It pads itself.
     val controls: @Composable ColumnScope.(Dp) -> Unit = { gutter ->
         // In the tablet pane there is no top row to carry the way back.
-        if (onBack == null && page.parent != null) {
-            SettingsTopRow(title = page.title, onBack = up)
+        if (onBack == null && nested) {
+            SettingsTopRow(title = page.title, onBack = onUp)
         }
         ReaderDisplayMenu(
             page = page,
-            onOpenPage = { page = it },
+            onOpenPage = onOpenPage,
             settings = settings,
             onUpdateSettings = onUpdate,
             customThemes = customThemes,
             customFonts = customFonts,
-            onOpenCustomTheme = onOpenCustomTheme,
             onApplyCustomTheme = onApplyCustomTheme,
+            onSaveTheme = onSaveTheme,
+            onDeleteTheme = onDeleteTheme,
             onGetFonts = onOpenFontLibrary,
             gutter = gutter,
+            allOnOnePage = true,
             modifier = Modifier.bleedHorizontally(gutter).padding(top = 20.dp),
         )
     }
     BoxWithConstraints(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(stack.desk)
             .clearOfCutout(),
@@ -151,14 +184,13 @@ internal fun ReaderDefaultsScreen(
         val gutter = if (onBack == null || sideBySide) 32.dp else 24.dp
         Column(Modifier.fillMaxSize().then(if (onBack != null) Modifier.statusBarsPadding() else Modifier)) {
             if (onBack != null) {
-                val main = page == ReaderDisplayPage.Main
-                SettingsTopRow(title = if (main) ReaderDefaultsTitle else page.title, onBack = if (main) onBack else up)
+                SettingsTopRow(title = if (nested) page.title else ReaderDefaultsTitle, onBack = if (nested) onUp else onBack)
             }
             if (sideBySide) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                    DefaultsColumn(page = page, gutter = gutter, endGutter = 24.dp, modifier = Modifier.weight(1f)) {
-                        if (onBack == null) PaneTitle()
-                        Explainer()
+                    DefaultsColumn(gutter = gutter, endGutter = 24.dp, modifier = Modifier.weight(1f)) {
+                        if (onBack == null && !nested) PaneTitle()
+                        if (!nested) Explainer()
                         controls(gutter)
                     }
                     // Supporting pane: the preview stays put while the controls scroll beside it.
@@ -175,9 +207,9 @@ internal fun ReaderDefaultsScreen(
                     }
                 }
             } else {
-                DefaultsColumn(page = page, gutter = gutter, endGutter = gutter, modifier = Modifier.weight(1f)) {
-                    if (onBack == null) PaneTitle()
-                    Explainer()
+                DefaultsColumn(gutter = gutter, endGutter = gutter, modifier = Modifier.weight(1f)) {
+                    if (onBack == null && !nested) PaneTitle()
+                    if (!nested) Explainer()
                     ReaderDefaultsPreview(settings = settings, modifier = Modifier.padding(top = 14.dp))
                     controls(gutter)
                 }
@@ -188,19 +220,16 @@ internal fun ReaderDefaultsScreen(
 
 @Composable
 private fun DefaultsColumn(
-    page: ReaderDisplayPage,
     gutter: Dp,
     endGutter: Dp,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // Each page of the menu starts at its top.
-    val scroll = remember(page) { ScrollState(0) }
     Column(
         modifier = modifier
             .fillMaxHeight()
             .imePadding()
-            .verticalScroll(scroll)
+            .verticalScroll(rememberScrollState())
             .padding(start = gutter, end = endGutter)
             .widthIn(max = YomuReadableMaxWidth)
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility.only(WindowInsetsSides.Bottom))
@@ -306,8 +335,9 @@ private fun DefaultsPreview(mode: YomuThemeMode, settings: ReaderSettings) {
             customThemes = emptyList(),
             customFonts = emptyList(),
             onUpdate = {},
-            onOpenCustomTheme = {},
             onApplyCustomTheme = {},
+            onSaveTheme = {},
+            onDeleteTheme = {},
             onOpenFontLibrary = {},
             onBack = {},
         )

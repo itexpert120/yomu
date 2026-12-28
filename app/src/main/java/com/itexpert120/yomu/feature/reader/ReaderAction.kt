@@ -30,8 +30,6 @@ sealed interface ReaderAction {
     data object PreviousChapter : ReaderAction
     data class UpdateSettings(val settings: ReaderSettings) : ReaderAction
     data object ResetSettings : ReaderAction
-    data object OpenCustomTheme : ReaderAction
-    data object CloseCustomTheme : ReaderAction
     data class ApplyCustomTheme(val theme: CustomReaderTheme) : ReaderAction
     data class SaveCustomTheme(val name: String) : ReaderAction
     data class DeleteCustomTheme(val id: String) : ReaderAction
@@ -121,7 +119,6 @@ data class ReaderChromeState(
     /** The menu card, opened from its disc; only while the controls are up. */
     val menuOpen: Boolean = false,
     val displaySheetVisible: Boolean = false,
-    val customThemeSheetVisible: Boolean = false,
     val browseTab: BrowseTab? = null,
     val searchSheetVisible: Boolean = false,
 )
@@ -150,10 +147,6 @@ private fun reduce(state: ReaderChromeState, action: ReaderAction): ReaderChrome
     ReaderAction.CloseDisplay -> state.copy(displaySheetVisible = false)
 
     ReaderAction.NextChapter, ReaderAction.PreviousChapter -> state.copy(controlsVisible = false)
-
-    ReaderAction.OpenCustomTheme -> state.copy(customThemeSheetVisible = true, displaySheetVisible = false)
-
-    ReaderAction.CloseCustomTheme -> state.copy(customThemeSheetVisible = false)
 
     ReaderAction.OpenBrowse -> state.copy(
         browseTab = BrowseTab.Contents,
@@ -294,8 +287,6 @@ internal fun ReaderAction.toExperienceAction(): ReadingExperienceAction? = when 
     ReaderAction.OpenMenu,
     ReaderAction.OpenDisplay,
     ReaderAction.CloseDisplay,
-    ReaderAction.OpenCustomTheme,
-    ReaderAction.CloseCustomTheme,
     is ReaderAction.ApplyCustomTheme,
     is ReaderAction.SaveCustomTheme,
     is ReaderAction.DeleteCustomTheme,

@@ -84,11 +84,8 @@ class ReaderChromeTest {
     }
 
     @Test
-    fun customThemeReplacesTheDisplaySheet() {
+    fun closingDisplayLeavesNothingOpen() {
         val display = closed.copy(displaySheetVisible = true)
-        val custom = reduceChrome(display, ReaderAction.OpenCustomTheme)
-        assertEquals(closed.copy(customThemeSheetVisible = true), custom)
-        assertEquals(closed, reduceChrome(custom, ReaderAction.CloseCustomTheme))
         assertEquals(closed, reduceChrome(display, ReaderAction.CloseDisplay))
     }
 

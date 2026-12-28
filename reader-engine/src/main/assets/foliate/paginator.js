@@ -1176,11 +1176,32 @@ export class Paginator extends HTMLElement {
         }]
         return []
     }
+    /**
+     * Open Reader: restyles colours only. `$style` keeps its text, so its @font-face rules (and the
+     * fonts they loaded) stay as they are: rewriting them showed the text in the fallback font until
+     * the font was in again. [styles] is what later sections get; [page] is the page's own colour
+     * (the computed one may still be on its way there).
+     */
+    setColors(css, styles, page, transition) {
+        this.#styles = styles
+        const doc = this.#view?.document
+        if (!doc?.head) return
+        let $colors = doc.getElementById('yomu-colors')
+        if (!$colors) {
+            $colors = doc.createElement('style')
+            $colors.id = 'yomu-colors'
+            doc.head.append($colors)
+        }
+        $colors.textContent = css
+        this.#background.style.transition = transition
+        this.#background.style.background = page
+    }
     setStyles(styles) {
         this.#styles = styles
         const $$styles = this.#styleMap.get(this.#view?.document)
         if (!$$styles) return
         const [$beforeStyle, $style] = $$styles
+        this.#view.document.getElementById('yomu-colors')?.remove()
         if (Array.isArray(styles)) {
             const [beforeStyle, style] = styles
             $beforeStyle.textContent = beforeStyle

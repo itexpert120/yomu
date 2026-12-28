@@ -139,8 +139,8 @@ data class ReaderSettings(
     // Estimated reading time left in the chapter, and in the book, from the reader's own speed.
     val footerShowTimeLeft: Boolean = false,
     val footerShowBookTimeLeft: Boolean = false,
-    // Keep the display awake while reading (on by default).
-    val keepScreenOn: Boolean = true,
+    // Keep the display awake while reading.
+    val keepScreenOn: Boolean = false,
     // Show the native vertical scrollbar in scroll mode (on by default; scroll-mode only).
     val showScrollbar: Boolean = true,
     // Immersive reading: hide the top bar + footer (with the controls) on a centre tap. Off keeps the

@@ -26,8 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -215,20 +213,6 @@ internal fun ReaderSwatch(
                 modifier = Modifier.size(20.dp),
             )
         }
-    }
-}
-
-/**
- * Height cap for a list inside a reader sheet, derived from the window: a little over half the
- * window, but never so tall that the sheet's own header/controls ([reserved]) no longer fit — so
- * phone landscape and tablet dialogs both get a usable list.
- */
-@Composable
-internal fun readerSheetListMaxHeight(reserved: Dp): Dp {
-    val windowHeightPx = LocalWindowInfo.current.containerSize.height
-    return with(LocalDensity.current) {
-        val windowHeight = windowHeightPx.toDp()
-        minOf(windowHeight * 0.55f, windowHeight - reserved).coerceAtLeast(120.dp)
     }
 }
 

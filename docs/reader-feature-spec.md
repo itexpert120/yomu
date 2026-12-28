@@ -59,7 +59,7 @@ One menu, shared by the reader and Settings → Reading defaults. In the reader,
 
 **Customise:**
 
-- **Font:** a row each, in its own face with what it is good for: Lora (the default), Merriweather, Garamond, Open Sans, Atkinson. Then the installed Google Fonts, the latest two until "All fonts", and "Get more fonts". Literata, Bitter, Figtree and older fonts stay for readers who use them. Each built-in font has its own size, line height, and weight on light and dark pages.
+- **Font:** a row each, in its own face with what it is good for: Lora (the default), Merriweather, Garamond, Open Sans, Atkinson. Then the installed Google Fonts, all of them, and "Get more fonts". Literata, Bitter, Figtree and older fonts stay for readers who use them. Each built-in font has its own size, line height, and weight on light and dark pages.
 - **Text:** spacing (Tight, Normal, Open, or Custom with sliders for line spacing, margins and paragraph spacing), alignment (Auto, Left, Justify), new theme.
 - **Pages and screen:** tap the edges to turn, volume keys turn pages, two pages in landscape, immersive pages, scrollbar (scroll only), adapt pictures to dark pages, keep the screen on, extra dim, and reset this book to the defaults.
 
@@ -82,8 +82,8 @@ A book's highlights, notes and bookmarks go out through the share sheet as Markd
 ## Library
 
 - **Home:** books in progress, each on a card in its cover's colour, then what is next.
-- **Library:** books in no collection first, then a row for each collection. Holding a book selects it. Search covers every book. Sort by Recent, Title, Author, Series or Least read; Series goes by name, then number, with books in no series last.
-- **Series:** the name and number come from the EPUB (EPUB 3 collections or Calibre) and show in Book details as "Harbour Tales, book 2". Both can be changed under Edit details. There are no series pages or groups.
+- **Library:** books in no collection first, then a row for each collection, then one for each series of two books or more. Holding a book selects it. Search covers every book. Sort by Recent, Title, Author, Series or Least read; Series goes by name, then number, with books in no series last.
+- **Series:** the name and number come from the EPUB (EPUB 3 collections or Calibre) and show in Book details as "Harbour Tales, book 2". Both can be changed under Edit details. Two or more books of a series get a row of their own in the library, after the collections, in series order; it opens as a page. A single book of a series stays with the others.
 - **Adding books:** choose files, or open or share an EPUB from another app. There is no folder import.
 - **Status:** To read, Reading and Finished follow progress; On hold and Dropped are set by hand and always win.
 - **Launcher shortcuts:** Search library, Import books, Statistics, and Continue with the current book.

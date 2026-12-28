@@ -61,8 +61,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -530,17 +528,6 @@ fun ReaderScreen(
                         },
                     )
 
-                    CustomThemeSheet(
-                        visible = state.chrome.customThemeSheetVisible,
-                        settings = sheetSettings,
-                        customThemes = state.customThemes,
-                        onDismiss = { onAction(ReaderAction.CloseCustomTheme) },
-                        onUpdateSettings = { onAction(ReaderAction.UpdateSettings(it)) },
-                        onSave = { onAction(ReaderAction.SaveCustomTheme(it)) },
-                        onApply = { onAction(ReaderAction.ApplyCustomTheme(it)) },
-                        onDelete = { onAction(ReaderAction.DeleteCustomTheme(it)) },
-                    )
-
                     ReaderBrowseSheet(
                         tab = state.chrome.browseTab,
                         minutesLeft = reading.minutesLeftInChapter,
@@ -656,8 +643,9 @@ private fun ReaderControlsSheetWithDimPreview(
         onOpenFontLibrary = { onAction(ReaderAction.OpenFontLibrary) },
         onUpdateSettings = { onAction(ReaderAction.UpdateSettings(it)) },
         onResetSettings = { onAction(ReaderAction.ResetSettings) },
-        onOpenCustomTheme = { onAction(ReaderAction.OpenCustomTheme) },
         onApplyCustomTheme = { onAction(ReaderAction.ApplyCustomTheme(it)) },
+        onSaveTheme = { onAction(ReaderAction.SaveCustomTheme(it)) },
+        onDeleteTheme = { onAction(ReaderAction.DeleteCustomTheme(it)) },
         onPreviewBrightness = onPreviewBrightness,
         onCommitBrightness = onCommitBrightness,
         onPreviewDim = onPreviewDim,

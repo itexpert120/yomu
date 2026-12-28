@@ -90,6 +90,7 @@ import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.CURATED_GOOGLE_FONTS
 import com.itexpert120.yomu.core.model.CuratedFont
 import com.itexpert120.yomu.core.model.CustomFontRef
+import com.itexpert120.yomu.core.model.ReaderFont
 import com.itexpert120.yomu.data.fonts.FONT_SAMPLE
 import com.itexpert120.yomu.feature.settings.SettingsCaptionStyle
 import com.itexpert120.yomu.feature.settings.SettingsSubpage
@@ -262,6 +263,7 @@ fun FontLibraryScreen(
 private fun fontSections(query: String, kind: String?, state: FontLibraryUiState): List<FontSection> {
     if (query.isNotEmpty() || kind != null) {
         val found = state.catalog
+            .distinctBy { it.family.lowercase() }
             .filter { (kind == null || it.category == kind) && it.family.contains(query, ignoreCase = true) }
             .sortedWith(
                 compareByDescending<CuratedFont> { it.family.startsWith(query, true) }
@@ -271,13 +273,16 @@ private fun fontSections(query: String, kind: String?, state: FontLibraryUiState
         return if (found.isEmpty()) emptyList() else listOf(FontSection(null, found))
     }
     val kinds = state.catalog.associate { it.family to it.category }
-    val yours = state.installedFonts.map { CuratedFont(it.family, kinds[it.family].orEmpty()) }.distinctBy { it.family }
-    val shown = yours.mapTo(HashSet()) { it.family }
-    val good = CURATED_GOOGLE_FONTS.filter { shown.add(it.family) }
+    val yours = state.installedFonts.map { CuratedFont(it.family, kinds[it.family].orEmpty()) }.distinctBy { it.family.lowercase() }
+    val shown = yours.mapTo(HashSet()) { it.family.lowercase() }
+    // The app's own fonts are in the reader already: nothing to get.
+    val builtIn = ReaderFont.entries.filter { it.purpose != null }
+    val offered = { font: CuratedFont -> builtIn.none { it.isAlso(font.family) } && shown.add(font.family.lowercase()) }
+    val good = CURATED_GOOGLE_FONTS.filter(offered)
     return listOf(
         FontSection("Yours", yours),
         FontSection("Good for books", good),
-        FontSection("All fonts", state.catalog.filter { shown.add(it.family) }.sortedBy { it.family }),
+        FontSection("All fonts", state.catalog.filter(offered).sortedBy { it.family }),
     ).filter { it.fonts.isNotEmpty() }
 }
 

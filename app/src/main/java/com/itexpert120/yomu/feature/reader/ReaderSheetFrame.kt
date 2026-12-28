@@ -41,7 +41,6 @@ import com.itexpert120.yomu.core.designsystem.SheetCloseButton
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.fitted
-import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.rememberLabelFit
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import kotlinx.coroutines.flow.drop
@@ -49,14 +48,14 @@ import kotlinx.coroutines.launch
 
 /*
  * The frame every reader sheet shares (the sheet header decision): one line, the title or the tabs
- * on the left and a quiet close × on the right; no subtitle. Sheets with tabs use the tabs as their
+ * on the left and, on a side panel, a quiet close × on the right; no subtitle. Sheets with tabs use the tabs as their
  * header. Tall sheets (Browse, Search) open at a fixed height that leaves the keyboard room.
  */
 
 /**
  * A tabbed sheet's header: the tab words, the active one in ink 600, over a 2dp ink line that
- * follows the [pager] 1:1 while it is swiped (read while drawing) and glides on a tap; the close ×
- * at the end.
+ * follows the [pager] 1:1 while it is swiped (read while drawing) and glides on a tap; a side panel's
+ * close × at the end.
  */
 @Composable
 internal fun <T> ReaderPagerTabs(

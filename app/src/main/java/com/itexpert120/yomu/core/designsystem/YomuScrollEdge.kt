@@ -23,7 +23,8 @@ import androidx.compose.ui.zIndex
  * Stack's one scroll-edge rule: where content scrolls under something that stays put — a pinned
  * header, a pinned footer, a sheet's pinned title row — a 1dp hairline in the `rule` colour appears
  * on that edge, cross-fading in on the effects spring while content is actually hidden there, and
- * out again at rest. Nothing else: no fades, gradients or shadows, and an open edge (a screen's or a
+ * out again at rest. Nothing else, and never a shadow: inside a sheet the content dissolves over the
+ * edge instead of meeting a line. An open edge (a screen's or a
  * sheet's bottom edge, where content simply runs under the gesture bar) gets no rule at all.
  *
  * Use [yomuPinnedHeaderRule] on a pinned header (the rule sits on its bottom edge), or

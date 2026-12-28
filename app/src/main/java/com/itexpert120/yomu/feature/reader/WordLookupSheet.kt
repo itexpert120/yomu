@@ -3,7 +3,6 @@ package com.itexpert120.yomu.feature.reader
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -74,12 +75,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetBottomInset
+import com.itexpert120.yomu.core.designsystem.SheetCloseButton
 import com.itexpert120.yomu.core.designsystem.StackType
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
+import com.itexpert120.yomu.core.designsystem.YomuMenu
+import com.itexpert120.yomu.core.designsystem.YomuMenuItem
 import com.itexpert120.yomu.core.designsystem.YomuSheetDisc
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuPressable
+import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
+import com.itexpert120.yomu.core.designsystem.yomuSheetHeight
 import com.itexpert120.yomu.core.web.openWebSearchSheet
 import com.itexpert120.yomu.data.dictionary.DictionaryResult
 import com.itexpert120.yomu.data.dictionary.DictionarySense
@@ -104,9 +110,6 @@ private data class PosGroup(
 /** One accent's IPA, e.g. "/skɒf/" + "UK". */
 private data class PronunciationLabel(val ipa: String, val accent: String?)
 
-/** Space the lookup sheet needs around its definitions: drag handle, header, bottom inset. */
-private val LookupSheetReservedHeight = 220.dp
-
 /** What the look-up sheet can ask for besides closing. */
 internal class WordLookupActions(
     val onPronounce: (String) -> Unit = {},
@@ -130,7 +133,7 @@ internal fun WordLookupSheet(
     onDismiss: () -> Unit,
     actions: WordLookupActions,
 ) {
-    YomuBottomSheet(visible = state != null, onDismiss = onDismiss, scrollable = false, dim = false) { dismiss ->
+    YomuBottomSheet(visible = state != null, onDismiss = onDismiss, scrollable = false, horizontalContentPadding = 0.dp, dim = false) { dismiss ->
         if (state == null) return@YomuBottomSheet
         WordLookupSheetContent(state, dismiss, actions)
     }
@@ -157,51 +160,37 @@ internal fun WordLookupSheetContent(
         val lookupMotion = MaterialTheme.motionScheme
         val bottomInset = LocalYomuSheetBottomInset.current
         val stack = YomuTheme.stack
-        val activity = LocalActivity.current
+        val gutter = YomuTheme.space.lg
         // The word before, before the sheet goes.
         BackHandler(enabled = state.canGoBack) { actions.onBack() }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                // The meaning takes the height the word and the last row leave, and scrolls in it.
+                .yomuSheetHeight(fill = false)
                 .animateContentSize(lookupMotion.defaultSpatialSpec())
                 .semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(YomuTheme.space.sm),
         ) {
             // The one-line header: Back through earlier look-ups, the looked-up word as the title,
-            // the web and the close × at the end.
+            // hearing it and where else it can go at the end.
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, start = gutter, end = gutter - 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (state.canGoBack) {
                     YomuSheetDisc(StackIcons.ArrowBack, "Back", onClick = actions.onBack, modifier = Modifier.offset(x = (-8).dp))
                 }
-                Text(
-                    text = headword,
-                    color = stack.ink,
-                    style = StackType.Title.copy(fontSize = 30.sp, lineHeight = 34.sp),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                if (!state.phrase) {
-                    // No audio clips in this API — the device voice speaks the word.
-                    LookupIconButton(StackIcons.VolumeUp, "Pronounce $headword", onClick = { actions.onPronounce(headword) })
-                }
-                if (activity != null) {
-                    LookupIconButton(
-                        StackIcons.TravelExplore,
-                        "Search the web for $headword",
-                        tint = stack.muted,
-                        onClick = { activity.openWebSearchSheet(if (state.phrase) headword else "define $headword") },
+                // Under the word: the language (when it isn't English), the inflection note and IPA.
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = headword,
+                        color = stack.ink,
+                        style = StackType.Title.copy(fontSize = 26.sp, lineHeight = 31.sp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
                     )
-                }
-                YomuSheetDisc(StackIcons.Close, "Close", onClick = dismiss, modifier = Modifier.offset(x = 8.dp))
-            }
-            // The language (when it isn't English), the inflection note and IPA under the word;
-            // pronounce beside them.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.xs)) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (language != null) {
                         Text(text = language, color = stack.muted, style = StackType.Label)
                     }
@@ -216,9 +205,15 @@ internal fun WordLookupSheetContent(
                         PronunciationLine(pronunciations, onClick = { actions.onPronounce(headword) })
                     }
                 }
+                if (!state.phrase) {
+                    // No audio clips in this API — the device voice speaks the word.
+                    LookupIconButton(StackIcons.VolumeUp, "Pronounce $headword", onClick = { actions.onPronounce(headword) })
+                }
+                LookupMenu(state, headword, actions)
+                SheetCloseButton(dismiss)
             }
             if (!state.phrase) {
-                LookupTabs(selected = state.tab, onSelect = actions.onSelectTab)
+                LookupTabs(selected = state.tab, onSelect = actions.onSelectTab, modifier = Modifier.padding(horizontal = gutter))
             }
 
             // Cross-fade loading → result (or error) while the column's height springs to fit, so
@@ -233,25 +228,29 @@ internal fun WordLookupSheetContent(
                     }
                 },
                 transitionSpec = {
-                    (fadeIn(lookupMotion.defaultEffectsSpec()) togetherWith fadeOut(lookupMotion.fastEffectsSpec()))
-                        .using(SizeTransform(clip = false) { _, _ -> lookupMotion.defaultSpatialSpec() })
+                    // The column's own spring moves the height.
+                    (fadeIn(lookupMotion.defaultEffectsSpec()) togetherWith fadeOut(lookupMotion.fastEffectsSpec())).using(null)
                 },
+                modifier = Modifier.weight(1f, fill = false),
                 label = "wordLookupBody",
             ) { target ->
+                // Up to the sheet's sides and floor; the words keep clear of both.
+                val body = PaddingValues(start = gutter, end = gutter, bottom = bottomInset + YomuTheme.space.xs)
                 if (target.tab == LookupTab.Wikipedia) {
-                    WikipediaBody(target, actions.onRetryWikipedia)
+                    WikipediaBody(target, actions.onRetryWikipedia, body)
                     return@AnimatedContent
                 }
                 val targetBlocks = remember(target.result) {
                     (target.result as? DictionaryResult.Found)?.toBlocks().orEmpty()
                 }
+                val list = rememberLazyListState()
                 when {
-                    target.loading -> ReaderLoadingBlock("Looking up…", horizontalPadding = 0.dp)
+                    target.loading -> Box(Modifier.padding(body)) { ReaderLoadingBlock("Looking up…", horizontalPadding = 0.dp) }
 
                     targetBlocks.isNotEmpty() -> LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = readerSheetListMaxHeight(LookupSheetReservedHeight)),
+                        state = list,
+                        modifier = Modifier.fillMaxWidth().yomuScrollEdgeRule(top = list.canScrollBackward, bottom = list.canScrollForward),
+                        contentPadding = body,
                         verticalArrangement = Arrangement.spacedBy(YomuTheme.space.lg),
                     ) {
                         items(targetBlocks) { block ->
@@ -263,6 +262,7 @@ internal fun WordLookupSheetContent(
                     }
 
                     target.result is DictionaryResult.Error -> LookupMessage(
+                        padding = body,
                         icon = StackIcons.CloudOff,
                         title = "Couldn't reach the dictionary",
                         text = "You seem to be offline. Definitions need a connection.",
@@ -273,6 +273,7 @@ internal fun WordLookupSheetContent(
 
                     // Nothing in the book's language: offer the English dictionary, then the web.
                     target.language != "en" -> LookupMessage(
+                        padding = body,
                         icon = null,
                         title = null,
                         text = "No ${lookupLanguageName(target.language) ?: "entry"} entry for “${target.word}”.",
@@ -282,6 +283,7 @@ internal fun WordLookupSheetContent(
                     )
 
                     else -> LookupMessage(
+                        padding = body,
                         icon = null,
                         title = null,
                         text = "No definition found. It may be a name or a rare spelling.",
@@ -289,27 +291,26 @@ internal fun WordLookupSheetContent(
                     )
                 }
             }
-            // Where else the selection can go, after what it means: the device's translator and the
-            // rest of this book. The sheet's bottom inset sits under this row.
-            Row(
-                modifier = Modifier.padding(top = YomuTheme.space.xxs, bottom = bottomInset),
-                horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.xs),
-            ) {
-                ReaderChip(
-                    label = "Search in book",
-                    selected = false,
-                    role = Role.Button,
-                    leadingIcon = StackIcons.Search,
-                    onClick = { actions.onSearchInBook(state.query) },
-                )
-                if (state.canTranslate) {
-                    ReaderChip(
-                        label = "Translate",
-                        selected = false,
-                        role = Role.Button,
-                        onClick = { actions.onTranslate(state.query) },
-                    )
-                }
+        }
+    }
+}
+
+/** Where else the selection can go: the rest of this book, the device's translator, the web. */
+@Composable
+private fun LookupMenu(state: WordLookupUiState, headword: String, actions: WordLookupActions) {
+    val activity = LocalActivity.current
+    var open by remember { mutableStateOf(false) }
+    fun act(action: () -> Unit) {
+        open = false
+        action()
+    }
+    Box {
+        LookupIconButton(StackIcons.MoreHoriz, "More for $headword", onClick = { open = true })
+        YomuMenu(expanded = open, onDismiss = { open = false }) {
+            YomuMenuItem("Search in book", onClick = { act { actions.onSearchInBook(state.query) } })
+            if (state.canTranslate) YomuMenuItem("Translate", onClick = { act { actions.onTranslate(state.query) } })
+            if (activity != null) {
+                YomuMenuItem("Search the web", onClick = { act { activity.openWebSearchSheet(if (state.phrase) headword else "define $headword") } })
             }
         }
     }
@@ -317,15 +318,11 @@ internal fun WordLookupSheetContent(
 
 /** Dictionary · Wikipedia, as Stack's word tabs: the selected one in ink 600 over a 2dp ink line. */
 @Composable
-private fun LookupTabs(selected: LookupTab, onSelect: (LookupTab) -> Unit) {
+private fun LookupTabs(selected: LookupTab, onSelect: (LookupTab) -> Unit, modifier: Modifier = Modifier) {
     val stack = YomuTheme.stack
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .drawBehind {
-                val rule = 1.dp.toPx()
-                drawRect(stack.rule, topLeft = Offset(0f, size.height - rule), size = Size(size.width, rule))
-            }
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(22.dp),
     ) {
@@ -364,13 +361,14 @@ private fun LookupTabs(selected: LookupTab, onSelect: (LookupTab) -> Unit) {
  * has one), "Read on Wikipedia", and the CC BY-SA attribution the text requires.
  */
 @Composable
-private fun WikipediaBody(state: WordLookupUiState, onRetry: () -> Unit) {
+private fun WikipediaBody(state: WordLookupUiState, onRetry: () -> Unit, padding: PaddingValues) {
     val wiki = state.wikipedia
     val stack = YomuTheme.stack
     when (val result = wiki?.result) {
-        null -> ReaderLoadingBlock("Looking up on Wikipedia…", horizontalPadding = 0.dp)
+        null -> Box(Modifier.padding(padding)) { ReaderLoadingBlock("Looking up on Wikipedia…", horizontalPadding = 0.dp) }
 
         WikipediaResult.Error -> LookupMessage(
+            padding = padding,
             icon = StackIcons.CloudOff,
             title = "Couldn't reach Wikipedia",
             text = "You seem to be offline. Wikipedia needs a connection.",
@@ -380,6 +378,7 @@ private fun WikipediaBody(state: WordLookupUiState, onRetry: () -> Unit) {
         )
 
         WikipediaResult.NotFound -> LookupMessage(
+            padding = padding,
             icon = null,
             title = null,
             text = "No Wikipedia article for “${state.query}”.",
@@ -389,11 +388,13 @@ private fun WikipediaBody(state: WordLookupUiState, onRetry: () -> Unit) {
         is WikipediaResult.Found -> {
             val summary = result.summary
             val uriHandler = LocalUriHandler.current
+            val scroll = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = readerSheetListMaxHeight(LookupSheetReservedHeight))
-                    .verticalScroll(rememberScrollState()),
+                    .yomuScrollEdgeRule(top = scroll.canScrollBackward, bottom = scroll.canScrollForward)
+                    .verticalScroll(scroll)
+                    .padding(padding),
                 verticalArrangement = Arrangement.spacedBy(YomuTheme.space.xs),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.sm)) {
@@ -456,6 +457,7 @@ private fun LookupIconButton(
 /** Offline or nothing found: what happened, then the one action that can help, and the web. */
 @Composable
 private fun LookupMessage(
+    padding: PaddingValues,
     icon: ImageVector?,
     title: String?,
     text: String,
@@ -466,7 +468,7 @@ private fun LookupMessage(
     val stack = YomuTheme.stack
     val activity = LocalActivity.current
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = YomuTheme.space.xxs, bottom = YomuTheme.space.xs),
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(padding).padding(vertical = YomuTheme.space.xxs),
         verticalArrangement = Arrangement.spacedBy(YomuTheme.space.md),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(YomuTheme.space.sm)) {

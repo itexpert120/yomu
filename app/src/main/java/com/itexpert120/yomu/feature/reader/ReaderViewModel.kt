@@ -39,7 +39,7 @@ data class ReaderUiState(
     /** Whether hardware keys reach the page: nothing is open over it. */
     val pageTakesKeys: Boolean
         get() = with(experience) { !loading && !failed && lookup == null && footnoteHtml == null && editingHighlight == null && viewedImage == null } &&
-            with(chrome) { !menuOpen && !displaySheetVisible && !customThemeSheetVisible && browseTab == null && !searchSheetVisible } &&
+            with(chrome) { !menuOpen && !displaySheetVisible && browseTab == null && !searchSheetVisible } &&
             with(annotationTransfer) { !choosingFormat && importing == null }
 }
 
