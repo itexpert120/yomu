@@ -1971,10 +1971,12 @@ const scrubOffset = progress => {
 const loadScrub = s => {
     const { index, progress } = s
     s.section = index
+    view.renderer.holdsWhileLoading = true
     s.loading = view.renderer.goTo({ index, anchor: progressAnchor(progress) })
         .catch(e => report('error', { message: String(e?.stack ?? e) }))
         .finally(() => {
             s.loading = null
+            view.renderer.holdsWhileLoading = false
             if (scrub === s) runScrub(s)
         })
 }

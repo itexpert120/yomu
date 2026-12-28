@@ -696,10 +696,22 @@ export class Paginator extends HTMLElement {
                     `break-${x}: ${y ?? ''}column`))
         })
     }
+    /**
+     * Open Reader: while true, the section on screen stays there until the one replacing it is laid
+     * out, so running through sections under the progress bar never shows an empty page.
+     */
+    holdsWhileLoading = false
+    #leaving
+    #dropLeaving() {
+        this.#leaving?.destroy()
+        this.#leaving?.element.remove()
+        this.#leaving = null
+    }
     #createView() {
+        this.#dropLeaving()
         if (this.#view) {
-            this.#view.destroy()
-            this.#container.removeChild(this.#view.element)
+            this.#leaving = this.#view
+            if (!this.holdsWhileLoading) this.#dropLeaving()
         }
         this.#view = new View({
             container: this,
@@ -1080,6 +1092,7 @@ export class Paginator extends HTMLElement {
                 },
             }))
             this.#view = view
+            this.#dropLeaving()
         }
         await this.scrollToAnchor((typeof anchor === 'function'
             ? anchor(this.#view.document) : anchor) ?? 0, select)
