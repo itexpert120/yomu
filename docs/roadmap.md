@@ -6,7 +6,7 @@ What has been built, phase by phase, and what hasn't. The goals and deliverables
 
 **Known gaps**
 
-- Whole-book read-aloud has a player and a media service but no controls, so nobody can start it.
+- Read aloud speaks with the device's own voices only.
 
 ## Phase 0: Project Baseline
 
@@ -297,7 +297,7 @@ Acceptance criteria:
 | Sync | Built: a 12-word phrase, end-to-end encrypted. See [Sync](sync.md). |
 | Notes and export | Built: notes on highlights; Markdown, HTML and JSON export; JSON and Calibre import. |
 | Reading statistics | Built. Goals are not. |
-| Read aloud | Selections only. Whole-book playback has no controls yet. |
+| Read aloud | Selections, and the whole book with a full-screen player. The device's own voices only. |
 | OPDS catalogues | Not built |
 | PDF, audiobooks | Not built |
 | Settings export and import | Not built; sync covers most of it |
@@ -310,7 +310,7 @@ Acceptance criteria:
 1. Turn pages with volume keys, page-turner remotes and keyboards. **Built.**
 2. Let a book finish at the end of the story, not its last file. **Built.**
 3. Read series and volume number at import, and sort by them. **Built.**
-4. Controls for whole-book read-aloud.
+4. Natural voices for read aloud: a downloaded model, or an online service with the reader's own key.
 5. Fonts from the reader's own files, and importing a folder.
 6. An offline dictionary, and a list of looked-up words.
 7. Search only up to the current page, and whole-word search.

@@ -434,6 +434,35 @@ private class FoliateReaderSession(
         fixedPages = book.fixedLayout,
     )
 
+    override val readAloud = FoliateReadAloud(
+        reader = { reader },
+        hrefs = book.readingOrder,
+        controlsShown = { controlsShown },
+        onPlace = ::onSpokenPlace,
+    )
+
+    // Read aloud went on while the page couldn't be seen, and so couldn't move.
+    private var movedUnseen = false
+
+    /** Read aloud got to [place] unseen: that is where reading is, though the page follows only once it shows. */
+    private fun onSpokenPlace(place: JSONObject) {
+        val index = place.optInt("index", -1)
+        val href = book.readingOrder.getOrNull(index) ?: return
+        val cfi = place.optString("cfi").takeIf { it.isNotEmpty() } ?: return
+        val fraction = place.optDouble("fraction", 0.0)
+        val from = target.optInt("index", -1)
+        if (index == from + 1) position.expectSequentialCrossing(href)
+        val snapshot = position.onLocator(href = href, progression = fraction, totalProgression = null, title = null)
+        val locator = JSONObject()
+            .put("href", href)
+            .put("type", book.mediaTypes[index])
+            .apply { snapshot.chapterTitle?.let { put("title", it) } }
+            .put("locations", JSONObject().put("progression", fraction).put("cfi", cfi))
+        movedUnseen = true
+        target = JSONObject().put("index", index).put("cfi", cfi)
+        _currentLocator.value = snapshot.toReaderLocator(locator.toString())
+    }
+
     // region Hosting
 
     override fun host(container: FragmentContainerView, fragmentManager: FragmentManager) {
@@ -535,6 +564,8 @@ private class FoliateReaderSession(
             "image" -> onImage(JSONObject(json))
 
             "search-hits", "search-done" -> onSearchEvent(name, JSONObject(json))
+
+            "read-aloud" -> readAloud.onSection(JSONObject(json))
 
             "continue" -> JSONObject(json).let { continueReading(it.optInt("index", -1), it.optBoolean("forward")) }
 
@@ -829,6 +860,10 @@ private class FoliateReaderSession(
     override fun onForegroundResumed() {
         val current = reader ?: return
         if (_renderState.value !is ReaderRenderState.Ready) return
+        if (movedUnseen) {
+            movedUnseen = false
+            current.goTo(target.toString())
+        }
         var answered = false
         val unresponsive = Runnable {
             if (answered || reader !== current) return@Runnable
@@ -906,6 +941,7 @@ private class FoliateReaderSession(
             SelectionAction.LookUp -> ReaderSelection.Action.LookUp
             SelectionAction.SearchWeb -> ReaderSelection.Action.SearchWeb
             SelectionAction.ReadAloud -> ReaderSelection.Action.ReadAloud
+            SelectionAction.ReadFromHere -> ReaderSelection.Action.ReadFromHere
             SelectionAction.Share -> ReaderSelection.Action.Share
             SelectionAction.SearchInBook -> ReaderSelection.Action.SearchInBook
             SelectionAction.CopyWithCitation -> ReaderSelection.Action.CopyWithCitation

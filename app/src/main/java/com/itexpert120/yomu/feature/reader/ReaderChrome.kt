@@ -259,6 +259,9 @@ internal class ReaderMenuActions(
     val onSearch: () -> Unit,
     val onDisplay: () -> Unit,
     val onToggleBookmark: () -> Unit,
+    val onReadAloud: () -> Unit = {},
+    /** Already reading: the row starts again from the page on screen. */
+    val readingAloud: Boolean = false,
 )
 
 /** After a tap: close at the top, the place in the chapter and the menu at the bottom; [menuOpen] puts the menu in their place. */
@@ -427,7 +430,7 @@ internal fun ReaderDisc(icon: ImageVector, description: String, onClick: () -> U
     }
 }
 
-/** Contents, Search, Display, Bookmark: the four things a reader stops for. */
+/** Contents, Search, Display, Read aloud, Bookmark: the things a reader stops for. */
 @Composable
 internal fun ReaderMenuCard(
     place: String?,
@@ -453,6 +456,9 @@ internal fun ReaderMenuCard(
         }
         ReaderMenuRow("Display", actions.onDisplay) {
             Text("Aa", color = stack.ink, style = StackType.Row.copy(fontWeight = FontWeight.SemiBold))
+        }
+        ReaderMenuRow(if (actions.readingAloud) "Read this page aloud" else "Read aloud", actions.onReadAloud) {
+            Icon(StackIcons.Headphones, contentDescription = null, tint = stack.ink, modifier = Modifier.size(24.dp))
         }
         ReaderMenuRow(if (bookmarked) "Bookmarked" else "Bookmark", actions.onToggleBookmark, on = bookmarked) {
             Icon(

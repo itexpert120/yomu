@@ -7,6 +7,7 @@ import com.itexpert120.yomu.core.model.BookPages
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.reader.HighlightStyle
 import com.itexpert120.yomu.core.reader.PageTurn
+import com.itexpert120.yomu.core.reader.ReadAloudSource
 import com.itexpert120.yomu.core.reader.ReaderBookmark
 import com.itexpert120.yomu.core.reader.ReaderEngine
 import com.itexpert120.yomu.core.reader.ReaderHighlight
@@ -194,6 +195,9 @@ internal sealed interface ReadingExperienceEvent {
 
     /** "Search in book" from the selection menu: the reader opens its search sheet on [text]. */
     data class SearchInBook(val text: String) : ReadingExperienceEvent
+
+    /** "Read aloud from here" from the selection menu. */
+    data class ReadFromHere(val locatorJson: String) : ReadingExperienceEvent
 }
 
 internal sealed interface ReadingExperienceAction {
@@ -377,6 +381,9 @@ internal class ReadingExperience(
         // The way back waits for the bottom margin the controls were in.
         if (!shown && _state.value.jumpBack != null) showJumpBack()
     }
+
+    /** The open book's text for whole-book read aloud. */
+    val readAloudSource: ReadAloudSource? get() = session?.readAloud
 
     /** A page turn by a hardware key; false when the page can't take it. */
     fun turnPage(turn: PageTurn): Boolean = session?.turnPage(turn) ?: false
@@ -865,6 +872,8 @@ internal class ReadingExperience(
             ReaderSelection.Action.SearchWeb -> selectionOutlet.searchWeb(text)
 
             ReaderSelection.Action.ReadAloud -> speak(text)
+
+            ReaderSelection.Action.ReadFromHere -> _events.tryEmit(ReadingExperienceEvent.ReadFromHere(selection.locatorJson))
 
             ReaderSelection.Action.SearchInBook -> _events.tryEmit(ReadingExperienceEvent.SearchInBook(text))
 

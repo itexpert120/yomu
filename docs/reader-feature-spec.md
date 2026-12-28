@@ -69,10 +69,13 @@ One menu, shared by the reader and Settings → Reading defaults. In the reader,
 
 ## Selecting text
 
-Copy, Highlight, Look up, Search in book, Search web, Read aloud, Share, Copy with citation, then actions from other apps on the device.
+Copy, Highlight, Look up, Search in book, Search web, Read aloud, Read aloud from here, Share, Copy with citation, then actions from other apps on the device.
 
 - **Look up** opens a card with a Dictionary tab (in the text's own language, or English when there is no entry), a Wikipedia tab, and Translate, which hands the text to the device's translation app. Short phrases open on Wikipedia. Words inside a definition can be looked up too. Definitions need a connection.
-- **Read aloud** speaks the selection. Reading a whole book aloud has a player and a media service in the code, but no way to start it.
+- **Read aloud** speaks the selection. **Read aloud from here**, or Read aloud in the reader's menu, reads the book on from there, in the full-screen player.
+- Reading a book aloud marks the sentence and the word, and turns the page after them. A reader who turns away keeps their page until the voice is on it again. A capsule over the progress bar has the cover, a sentence back, play, a sentence on, and stop. The cover brings the player back.
+- The player shows the cover or the chapter's text (tap a sentence to read on from it), a slider through the chapter, chapter and sentence skips, speed and voice, and a timer to stop after 15, 30 or 60 minutes or at the chapter's end.
+- It goes on in the background, with controls in the notification and on the lock screen. Closing the book stops it.
 - **Highlights** have a colour, a style (highlight, underline, squiggly, strikethrough) and a note. Deleting a highlight or bookmark can be undone.
 
 ## Export and import

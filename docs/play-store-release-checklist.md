@@ -57,7 +57,7 @@ Expected result: every command ends with `BUILD SUCCESSFUL`.
 - [ ] Publish `PRIVACY.md` at an active, public, non-geofenced HTML URL (not a PDF), enter that URL in Play Console, and confirm it matches the in-app policy.
 - [ ] Data Safety form covers every network use: dictionary look-ups (word and language), Wikipedia (word or phrase), Google Fonts (font names, including previews in the font library), optional sync (encrypted reading data on Convex), web search and Wikipedia pages handed to the browser, and the device's text-to-speech provider.
 - [ ] EPUB files and covers never leave the device. Everything else leaves only through sync, sharing or export.
-- [ ] Explain each permission: `INTERNET` and `ACCESS_NETWORK_STATE` (the features above), `CAMERA` (scanning a sync code), and foreground media playback (read aloud, which has no controls yet: consider removing it until it does).
+- [ ] Explain each permission: `INTERNET` and `ACCESS_NETWORK_STATE` (the features above), `CAMERA` (scanning a sync code), and foreground media playback (reading a book aloud with the screen off).
 - [ ] Confirm no test analytics, debug endpoints (release builds must use the production Convex URL), or sample credentials are shipped.
 - [ ] Confirm backup/data extraction rules are intentional for user library data.
 - [ ] Use the Open Reader name and final supplied logo consistently across the app, icon, screenshots, and descriptions; retain evidence of rights to every store-listing image and book cover.

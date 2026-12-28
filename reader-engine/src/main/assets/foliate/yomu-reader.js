@@ -1590,6 +1590,330 @@ view.addEventListener('create-overlay', ({ detail: { index } }) => Promise.resol
     }
 }))
 
+// --- Read aloud ---
+// The app's player asks for a section's sentences (`yomuReadAloudSection`), speaks them, and says
+// which one and which word it is at (`yomuReadAloudMark`). Sentences come from the section's own
+// document, not the one on screen, so reading runs on into chapters that aren't shown; a CFI takes
+// a sentence or word from there to the page.
+const SPEECH_MAX = 1000
+const SPEECH_KEY = SEARCH_KEY + 'spoken-'
+const SPEECH_SKIP = 'script, style, rt, rp, template, [hidden], [aria-hidden="true"]'
+// A full stop after one of these doesn't end the sentence (the segmenter thinks it does).
+const SPEECH_ABBREVIATION = /(?:^|[\s("'“‘])(?:Mr|Mrs|Ms|Dr|St|Prof|Rev|Hon|Capt|Col|Gen|Lt|Sgt|Sr|Jr|vs|M|Mme|Mlle|[A-HJ-Z])\.\s*$/u
+
+/** Splits [text] into [from, to] sentences of at most SPEECH_MAX, without the space around them. */
+const speechSentences = (text, lang) => {
+    let segmenter
+    try {
+        segmenter = new Intl.Segmenter(lang || undefined, { granularity: 'sentence' })
+    } catch {
+        segmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' })
+    }
+    const whole = []
+    for (const { index, segment } of segmenter.segment(text)) {
+        const last = whole.at(-1)
+        if (last && SPEECH_ABBREVIATION.test(text.slice(last[0], last[1]))) last[1] = index + segment.length
+        else whole.push([index, index + segment.length])
+    }
+    const parts = []
+    for (let [from, to] of whole) {
+        while (to - from > SPEECH_MAX) {
+            const head = text.slice(from, from + SPEECH_MAX)
+            const clause = Math.max(...[...head.matchAll(/[,;:，、；：—]\s?/gu)].map(m => m.index + m[0].length), 0)
+            const cut = clause > SPEECH_MAX / 4 ? clause : head.lastIndexOf(' ') + 1 || SPEECH_MAX
+            parts.push([from, from + cut])
+            from += cut
+        }
+        parts.push([from, to])
+    }
+    return parts
+        .map(([from, to]) => {
+            while (from < to && text[from] === ' ') from++
+            while (to > from && text[to - 1] === ' ') to--
+            return [from, to]
+        })
+        .filter(([from, to]) => /[\p{L}\p{N}]/u.test(text.slice(from, to)))
+}
+
+/**
+ * The sentences of [doc], in order: { text, lang, at, nodes, offsets, from }, where character i of
+ * `text` stands at `offsets[from + i]` in `nodes[from + i]`, and `at` is how many characters of the
+ * section come before it. Note references aren't read.
+ */
+const speechSegments = doc => {
+    const segments = []
+    let block = null, text = '', nodes = [], offsets = [], total = 0
+    const flush = () => {
+        if (text.trim()) {
+            const el = nodes[0].parentElement
+            const lang = (el.closest('[lang]')?.getAttribute('lang') || el.closest('*|*[*|lang]')?.getAttributeNS(XML_NS, 'lang') || '').trim() || null
+            for (const [from, to] of speechSentences(text, lang ?? view.language?.canonical)) {
+                segments.push({ text: text.slice(from, to), lang, at: total + from, nodes, offsets, from })
+            }
+            total += text.length
+        }
+        text = ''
+        nodes = []
+        offsets = []
+    }
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT | NodeFilter.SHOW_CDATA_SECTION, node =>
+        node.nodeType === Node.ELEMENT_NODE && (node.matches(SPEECH_SKIP) || (node.localName === 'a' && isNoteReference(node)))
+            ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
+    const parts = []
+    const push = (ch, node, offset) => {
+        parts.push(ch)
+        nodes.push(node)
+        offsets.push(offset)
+    }
+    let space = true
+    const end = () => {
+        text = parts.join('')
+        parts.length = 0
+        space = true
+        flush()
+    }
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+            // A line break without a space around it still parts two words.
+            if (node.localName === 'br' && !space) {
+                push(' ', nodes.at(-1), offsets.at(-1))
+                space = true
+            }
+            continue
+        }
+        const own = blockOf(node)
+        if (own !== block) {
+            end()
+            block = own
+        }
+        const s = node.data
+        for (let i = 0; i < s.length; i++) {
+            const ch = s[i]
+            if (ch === '\u00AD') continue
+            const blank = /\s/.test(ch)
+            if (blank && space) continue
+            push(blank ? ' ' : ch, node, i)
+            space = blank
+        }
+    }
+    end()
+    return { segments, total }
+}
+
+/** Characters [a, b) of [segment], as a range in its own document. */
+const speechRange = (segment, a = 0, b = segment.text.length) => {
+    const { nodes, offsets, from } = segment
+    const last = from + Math.max(a, b - 1)
+    const range = nodes[from + a].ownerDocument.createRange()
+    range.setStart(nodes[from + a], offsets[from + a])
+    range.setEnd(nodes[last], offsets[last] + 1)
+    return range
+}
+
+const speechSections = new Map() // section index -> Promise of { index, segments, total }
+const speechSection = index => {
+    let section = speechSections.get(index)
+    if (!section) {
+        section = loadBook()
+            .then(book => book.sections[index].createDocument())
+            .then(doc => ({ index, ...speechSegments(doc) }))
+        section.then(done => section.done = done, () => speechSections.delete(index))
+        speechSections.set(index, section)
+        // The one being read, the next one and a step back.
+        while (speechSections.size > 4) speechSections.delete(speechSections.keys().next().value)
+    }
+    return section
+}
+
+/** Where to start in [section]: at the sentence holding [cfi], or the first to begin on the page on screen. */
+const speechStart = ({ segments, index }, cfi) => {
+    const place = cfi ?? view.lastLocation?.cfi
+    if (!segments.length || !place) return 0
+    try {
+        const doc = segments[0].nodes[0].ownerDocument
+        const target = view.resolveNavigation(place)
+        if (target?.index !== index) return 0
+        const point = target.anchor(doc)
+        const page = point instanceof Range ? point : doc.createRange()
+        if (page !== point) page.selectNode(point)
+        const found = segments.findIndex(s => speechRange(s).comparePoint(page.startContainer, page.startOffset) < 1)
+        if (found < 0) return segments.length - 1
+        const next = segments[found + 1]
+        const begunBefore = speechRange(segments[found]).comparePoint(page.startContainer, page.startOffset) === 0 &&
+            speechRange(segments[found]).compareBoundaryPoints(Range.START_TO_START, page) < 0
+        const nextShows = next && speechRange(next).comparePoint(page.endContainer, page.endOffset) >= 0
+        return !cfi && begunBefore && nextShows ? found + 1 : found
+    } catch {
+        return 0
+    }
+}
+
+/**
+ * Reports `read-aloud` { request, section } with a section's sentences: the one at [cfi] (or on
+ * screen), or with [from], the one [dir] of it in reading order. `section` is null past the book's ends.
+ */
+globalThis.yomuReadAloudSection = async ({ request, cfi, from, dir }) => {
+    try {
+        const { sections } = await loadBook()
+        let index = from
+        if (dir) {
+            do index += dir
+            while (sections[index]?.linear === 'no')
+        } else {
+            index = (cfi ? view.resolveNavigation(cfi)?.index : null) ?? view.lastLocation?.section?.current ?? 0
+        }
+        if (!sections[index]) return report('read-aloud', { request, section: null })
+        const section = await speechSection(index)
+        const { segments, total } = section
+        const start = dir ? 0 : speechStart(section, cfi)
+        report('read-aloud', {
+            request,
+            section: {
+                index,
+                start,
+                lang: view.language?.canonical ?? null,
+                title: segments.length ? view.getProgressOf(index, speechRange(segments[start]))?.tocItem?.label?.trim() ?? null : null,
+                segments: segments.map((s, n) => ({ id: `${index}:${n}`, text: s.text, lang: s.lang, fraction: total ? s.at / total : 0 })),
+            },
+        })
+    } catch (e) {
+        report('error', { message: 'read aloud: ' + String(e?.stack ?? e) })
+        report('read-aloud', { request, failed: true })
+    }
+}
+
+const speechSegment = id => {
+    const [index, n] = id.split(':').map(Number)
+    return { index, find: section => section?.segments[n] }
+}
+
+/** Where sentence [id] is, { index, cfi, fraction }, for a position kept while the page isn't shown. */
+globalThis.yomuReadAloudPlace = id => {
+    const { index, find } = speechSegment(id)
+    const section = speechSections.get(index)?.done
+    const segment = find(section)
+    if (!segment) return null
+    const start = speechRange(segment, 0, 1)
+    start.collapse(true)
+    return { index, cfi: view.getCFI(index, start), fraction: section.total ? segment.at / section.total : 0 }
+}
+
+// What is being spoken: { id, index, sentence, word, at } (CFIs), or null.
+let spoken = null
+// Off once the reader turns away to look at something else, until the words are on screen again.
+let speechFollows = true
+let speechMoving = 0
+
+const drawSpeech = () => {
+    for (const { index, overlayer, doc } of view.renderer?.getContents() ?? []) {
+        if (!overlayer) continue
+        for (const [part, alpha] of [['sentence', '55'], ['word', '88']]) {
+            const cfi = spoken?.index === index ? spoken[part] : null
+            const key = SPEECH_KEY + part
+            if (!cfi) {
+                overlayer.remove(key)
+                continue
+            }
+            try {
+                overlayer.add(key, view.resolveNavigation(cfi).anchor(doc), Overlayer.highlight, { color: (settings.colors?.ink ?? '#808080') + alpha })
+            } catch {
+                overlayer.remove(key)
+            }
+        }
+    }
+}
+view.addEventListener('create-overlay', () => Promise.resolve().then(() => spoken && drawSpeech()))
+
+/** The word being spoken in the chapter on screen, and the text on screen; null when either isn't there. */
+const speechOnPage = () => {
+    const content = view.renderer?.getContents()?.find(c => c.index === spoken?.index)
+    const page = view.lastLocation?.range
+    if (!content || !page) return null
+    try {
+        const word = view.resolveNavigation(spoken.at).anchor(content.doc)
+        return page.startContainer.ownerDocument === content.doc ? { word, page } : null
+    } catch {
+        return null
+    }
+}
+const speechShows = () => {
+    // A fixed-layout page is a section of its own.
+    if (view.book?.rendition?.layout === 'pre-paginated') {
+        const at = view.lastLocation?.section?.current
+        return spoken?.index >= at && spoken?.index <= lastPageShown(at)
+    }
+    const on = speechOnPage()
+    return !!on && on.page.compareBoundaryPoints(Range.START_TO_START, on.word) <= 0 &&
+        on.page.compareBoundaryPoints(Range.START_TO_END, on.word) > 0
+}
+
+/** Whether the words have only just run off the page's end, so turning it shows them. */
+const speechIsNextPage = () => {
+    if (isScrolled()) return false
+    const on = speechOnPage()
+    if (!on) {
+        const r = view.renderer
+        return spoken.index === adjacentIndex(1) && r.page >= r.pages - 2 && Number(spoken.id.split(':')[1]) === 0
+    }
+    if (on.page.compareBoundaryPoints(Range.START_TO_END, on.word) > 0) return false
+    const between = on.page.cloneRange()
+    between.collapse(false)
+    between.setEnd(on.word.startContainer, on.word.startOffset)
+    return between.toString().length < 200
+}
+
+const followSpeech = still => {
+    if (!spoken || !shown || scrub || continuing || hasSelection()) return
+    if (speechShows()) {
+        speechFollows = true
+        return
+    }
+    if (!speechFollows || performance.now() < speechMoving) return
+    // Long enough for a chapter to load; the page's own report ends it sooner.
+    speechMoving = performance.now() + 1500
+    if (!still && speechIsNextPage()) globalThis.yomuTurn('next')
+    else goTo({ cfi: spoken.at }).catch(() => {})
+}
+
+/** The page moved, by [reason]: a turn of the reader's own away from the words stops following them. */
+const onSpeechRelocate = reason => {
+    if (!spoken || scrub) return
+    if (performance.now() < speechMoving) speechMoving = 0
+    else if (['page', 'snap', 'scroll'].includes(reason)) speechFollows = speechShows()
+}
+const leaveSpeech = () => {
+    speechMoving = 0
+    speechFollows = false
+}
+
+let speechToken = 0
+/**
+ * Marks sentence [id] and its characters [start, end) (-1: no word) as being spoken, and keeps them
+ * on screen: turned to as a page turn, or simply gone to when [still]. [follow] brings the page back
+ * from wherever the reader went.
+ */
+globalThis.yomuReadAloudMark = async ({ id, start, end, follow, still }) => {
+    const token = ++speechToken
+    const { index, find } = speechSegment(id)
+    const segment = find(await speechSection(index).catch(() => null))
+    if (!segment || token !== speechToken) return
+    const cfi = (a, b) => view.getCFI(index, speechRange(segment, a, b))
+    segment.cfi ??= cfi()
+    const word = start >= 0 && end > start ? cfi(start, Math.min(end, segment.text.length)) : null
+    spoken = { id, index, sentence: segment.cfi, word, at: word ?? cfi(0, 1) }
+    if (follow) speechFollows = true
+    drawSpeech()
+    followSpeech(still)
+}
+
+globalThis.yomuReadAloudClear = () => {
+    speechToken++
+    spoken = null
+    speechFollows = true
+    speechMoving = 0
+    drawSpeech()
+}
+
 // --- Scrolled flow: continuing into the adjacent chapter, and the scrollbar ---
 // Each chapter scrolls on its own. Pulling on past either end drags the chapter with the finger,
 // against a growing resistance, and a badge with an arrow grows in the gap it leaves, filling once
@@ -2101,6 +2425,7 @@ const endScrub = async () => {
 }
 
 globalThis.yomuGoTo = async target => {
+    leaveSpeech()
     try {
         if (scrub && !await endScrub()) return
         await goTo(target)
@@ -2128,6 +2453,7 @@ const loadBook = () => bookLoad ??= (async () => {
     await view.open(book)
     view.renderer.addEventListener('scroll', showScrollbar)
     view.renderer.addEventListener('scroll', followTurn)
+    view.renderer.addEventListener('relocate', e => onSpeechRelocate(e.detail.reason))
     if (typeof view.renderer.snap === 'function') guardTurns(view.renderer)
     report('view-open')
     const pages = pageList(book)

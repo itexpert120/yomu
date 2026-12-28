@@ -1,6 +1,7 @@
 package com.itexpert120.yomu.data.readaloud
 
 import com.itexpert120.yomu.core.model.BookId
+import com.itexpert120.yomu.core.reader.ReadAloudChapter
 import com.itexpert120.yomu.core.reader.ReadAloudSegment
 
 /** The book being read aloud, as the media notification and lock screen show it. */
@@ -12,6 +13,9 @@ data class ReadAloudBook(
     /** The book's language (BCP-47), used for segments and chapters that don't name one. */
     val language: String?,
 )
+
+/** Where the voice is: the chapter being read, and the sentence in it. */
+data class ReadAloudPlace(val chapter: ReadAloudChapter, val index: Int)
 
 sealed interface ReadAloudState {
     data object Idle : ReadAloudState

@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.ActionMode
+import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.webkit.ConsoleMessage
@@ -256,6 +257,17 @@ class FoliateReader(
 
     /** Underlines search hits [cfisJson] (a JSON array of CFIs), replacing the previous set. */
     fun setSearchHits(cfisJson: String) = call("globalThis.yomuSetSearchHits?.($cfisJson)")
+
+    /** Whether the page can be seen: false in the background or with the screen off, where it doesn't draw. */
+    val visible: Boolean get() = webView.windowVisibility == View.VISIBLE
+
+    /** Asks for a section's sentences ([requestJson]: yomuReadAloudSection); they come as `read-aloud`. */
+    fun readAloudSection(requestJson: String) = call("globalThis.yomuReadAloudSection?.($requestJson)")
+
+    /** Marks what is being spoken ([markJson]: yomuReadAloudMark) and keeps it on screen. */
+    fun markReadAloud(markJson: String) = call("globalThis.yomuReadAloudMark?.($markJson)")
+
+    fun clearReadAloud() = call("globalThis.yomuReadAloudClear?.()")
 
     /** Runs [js] in the page; [onResult] gets its JSON result, or null before the page has loaded. */
     fun evaluate(js: String, onResult: (String?) -> Unit) {

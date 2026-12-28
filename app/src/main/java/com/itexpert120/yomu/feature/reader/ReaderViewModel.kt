@@ -11,19 +11,26 @@ import com.itexpert120.yomu.core.model.ScriptFont
 import com.itexpert120.yomu.core.reader.PageTurn
 import com.itexpert120.yomu.data.books.ChapterReadState
 import com.itexpert120.yomu.data.books.ChapterReading
+import com.itexpert120.yomu.data.books.CoverTones
 import com.itexpert120.yomu.data.fonts.FontRepository
 import com.itexpert120.yomu.data.fonts.ScriptFontOffers
+import com.itexpert120.yomu.data.readaloud.ReadAloudBook
+import com.itexpert120.yomu.data.readaloud.ReadAloudPlayer
 import com.itexpert120.yomu.data.reader.RecentBookSearches
 import com.itexpert120.yomu.data.settings.ReaderSettingsRepository
 import com.itexpert120.yomu.feature.annotations.AnnotationTransfer
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferState
 import com.itexpert120.yomu.feature.annotations.BookAnnotationsTransferPort
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import javax.inject.Inject
 
@@ -40,6 +47,9 @@ data class ReaderUiState(
     val fontDownload: FontDownload = FontDownload.None,
     /** The font for this book's language was already offered here, and answered. */
     val fontOfferAnswered: Boolean = false,
+    val readAloud: ReadAloudUi = ReadAloudUi(),
+    /** The colour of the book's cover (ARGB), for the player. */
+    val coverTone: Int? = null,
 ) {
     /** Set when the book's language needs a font of its own. */
     val script: BookScript? get() = BookScript.of(experience.language, installedFonts, fontDownload)
@@ -51,7 +61,7 @@ data class ReaderUiState(
     /** Whether hardware keys reach the page: nothing is open over it. */
     val pageTakesKeys: Boolean
         get() = with(experience) { !loading && !failed && lookup == null && footnoteHtml == null && editingHighlight == null && viewedImage == null } &&
-            with(chrome) { !menuOpen && !displaySheetVisible && browseTab == null && !searchSheetVisible } &&
+            with(chrome) { !menuOpen && !displaySheetVisible && browseTab == null && !searchSheetVisible && !readAloudSheetVisible && !(readAloudPlayerVisible && readAloud.active) } &&
             with(annotationTransfer) { !choosingFormat && importing == null }
 }
 
@@ -65,6 +75,8 @@ class ReaderViewModel @Inject constructor(
     chapterReading: ChapterReading,
     annotationPort: BookAnnotationsTransferPort,
     private val recentSearches: RecentBookSearches,
+    readAloudPlayer: ReadAloudPlayer,
+    coverTones: CoverTones,
 ) : ViewModel() {
     private val bookId = BookId(requireNotNull(savedStateHandle["bookId"]))
     private val readingExperience = experienceFactory.create(
@@ -75,6 +87,15 @@ class ReaderViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(ReaderUiState(installedFonts = fonts.installedNow.value))
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
+
+    private val readAloud = BookReadAloud(
+        player = readAloudPlayer,
+        source = { readingExperience.readAloudSource },
+        book = {
+            with(_state.value.experience) { ReadAloudBook(bookId, title, author = null, coverPath = coverImagePath, language = language) }
+        },
+        scope = viewModelScope,
+    )
 
     /** The book's highlights as files; its share sheets are started by the route. */
     val annotations = AnnotationTransfer(bookId, annotationPort, viewModelScope)
@@ -89,6 +110,15 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.customThemes.collect { themes ->
                 _state.update { it.copy(customThemes = themes) }
+            }
+        }
+        viewModelScope.launch {
+            readAloud.state.collect { ui -> _state.update { it.copy(readAloud = ui) } }
+        }
+        viewModelScope.launch {
+            _state.map { it.experience.coverImagePath }.distinctUntilChanged().collect { path ->
+                val tone = withContext(Dispatchers.IO) { coverTones.of(path) }
+                _state.update { it.copy(coverTone = tone) }
             }
         }
         viewModelScope.launch {
@@ -108,6 +138,7 @@ class ReaderViewModel @Inject constructor(
                 when (event) {
                     ReadingExperienceEvent.ToggleChrome -> onAction(ReaderAction.ToggleChrome)
                     ReadingExperienceEvent.HideControls -> onAction(ReaderAction.HideControls)
+                    is ReadingExperienceEvent.ReadFromHere -> onAction(ReaderAction.ReadAloud(ReadAloudCommand.Start(event.locatorJson)))
                     is ReadingExperienceEvent.SearchInBook -> onAction(ReaderAction.SearchInBook(event.text))
                 }
             }
@@ -129,6 +160,7 @@ class ReaderViewModel @Inject constructor(
             is ReaderAction.ApplyCustomTheme -> applyCustomTheme(action.theme)
             is ReaderAction.SaveCustomTheme -> saveCustomTheme(action.name)
             is ReaderAction.DeleteCustomTheme -> viewModelScope.launch { settingsRepository.deleteCustomTheme(action.id) }
+            is ReaderAction.ReadAloud -> readAloud.onCommand(action.command)
             is ReaderAction.Annotations -> annotations.onAction(action.action)
             ReaderAction.GetScriptFont -> getScriptFont()
             ReaderAction.DismissScriptFont -> answerFontOffer()
@@ -193,6 +225,7 @@ class ReaderViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        readAloud.close()
         readingExperience.close()
     }
 }

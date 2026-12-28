@@ -385,4 +385,37 @@ class ReadAloudPlayerTest {
         runCurrent()
         assertTrue(world.engine.shutDown)
     }
+
+    @Test
+    fun chaptersSkipForwardAndBackToTheirStart() = runTest {
+        val player = started(FakeSource(listOf(List(6) { "A$it." }, listOf("B0.", "B1."))))
+
+        player.nextChapter()
+        runCurrent()
+        assertEquals("1:0", player.segmentId)
+        // The last chapter: it reads on where it is.
+        player.nextChapter()
+        runCurrent()
+        assertEquals("1:0", player.segmentId)
+
+        player.previousChapter()
+        runCurrent()
+        assertEquals("0:0", player.segmentId)
+        player.jumpTo("0", 4)
+        runCurrent()
+        assertEquals("A4.", head)
+        assertEquals(4, player.place.value?.index)
+        // Well into a chapter, back is to its own start.
+        player.previousChapter()
+        runCurrent()
+        assertEquals("0:0", player.segmentId)
+        // A tap on a chapter no longer being read is let go.
+        player.jumpTo("1", 1)
+        runCurrent()
+        assertEquals("0:0", player.segmentId)
+
+        player.stop()
+        runCurrent()
+        assertEquals(null, player.place.value)
+    }
 }

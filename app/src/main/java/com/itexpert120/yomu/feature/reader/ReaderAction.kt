@@ -106,6 +106,9 @@ sealed interface ReaderAction {
     data object DeleteEditingHighlight : ReaderAction
     data object CloseHighlightEditor : ReaderAction
 
+    /** Whole-book read aloud: its controls and its sheet. */
+    data class ReadAloud(val command: ReadAloudCommand) : ReaderAction
+
     // Notices.
     data object RetrySettings : ReaderAction
     data object RetryAnnotations : ReaderAction
@@ -128,6 +131,9 @@ data class ReaderChromeState(
     val displaySheetVisible: Boolean = false,
     val browseTab: BrowseTab? = null,
     val searchSheetVisible: Boolean = false,
+    val readAloudSheetVisible: Boolean = false,
+    /** The full-screen player, over the page. */
+    val readAloudPlayerVisible: Boolean = false,
 )
 
 /**
@@ -184,6 +190,15 @@ private fun reduce(state: ReaderChromeState, action: ReaderAction): ReaderChrome
         displaySheetVisible = false,
         controlsVisible = false,
     )
+
+    // It starts in the full player; put away, that leaves the small controls over the page.
+    is ReaderAction.ReadAloud -> when (action.command) {
+        is ReadAloudCommand.Start, ReadAloudCommand.OpenPlayer -> state.copy(readAloudPlayerVisible = true, controlsVisible = false)
+        ReadAloudCommand.ClosePlayer -> state.copy(readAloudPlayerVisible = false, readAloudSheetVisible = false, controlsVisible = true)
+        ReadAloudCommand.OpenOptions -> state.copy(readAloudSheetVisible = true, controlsVisible = false)
+        ReadAloudCommand.CloseOptions, ReadAloudCommand.Stop -> state.copy(readAloudSheetVisible = false)
+        else -> state
+    }
 
     ReaderAction.CloseSearch, is ReaderAction.JumpToSearchResult -> state.copy(searchSheetVisible = false)
 
@@ -306,6 +321,7 @@ internal fun ReaderAction.toExperienceAction(): ReadingExperienceAction? = when 
     ReaderAction.CloseBrowse,
     ReaderAction.OpenSearch,
     is ReaderAction.Annotations,
+    is ReaderAction.ReadAloud,
     -> null
 }
 

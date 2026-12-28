@@ -90,7 +90,7 @@ data class ReaderSelection(
     val locatorJson: String,
     val language: String? = null,
 ) {
-    enum class Action { Copy, Highlight, LookUp, SearchWeb, ReadAloud, Share, SearchInBook, CopyWithCitation }
+    enum class Action { Copy, Highlight, LookUp, SearchWeb, ReadAloud, Share, SearchInBook, CopyWithCitation, ReadFromHere }
 }
 
 /** Yomu-owned reading position (wraps the engine's native locator JSON). */
@@ -262,6 +262,9 @@ interface ReaderSession : ReaderNavigator {
     /** The book's pages turn from right to left. */
     val rightToLeft: Boolean get() = false
     val currentLocator: StateFlow<ReaderLocator?>
+
+    /** The book's text for whole-book read-aloud, sentence by sentence; null when the engine can't give it. */
+    val readAloud: ReadAloudSource? get() = null
 
     /** Atomic first-frame state; the UI reveals content only from [ReaderRenderState.Ready]. */
     val renderState: StateFlow<ReaderRenderState>

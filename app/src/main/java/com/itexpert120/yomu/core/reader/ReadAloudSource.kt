@@ -11,8 +11,7 @@ package com.itexpert120.yomu.core.reader
  *   clause or word boundary.
  * @property language BCP-47 tag (`xml:lang`/`lang` of the block, else the book's), or null for the
  *   chapter's language.
- * @property locator where the segment starts; also what the reader saves as the reading position
- *   while listening.
+ * @property locator the chapter and how far into it the segment starts.
  */
 data class ReadAloudSegment(
     val id: String,
@@ -45,25 +44,9 @@ data class ReadAloudChapter(
  * reading page. All calls come from the main thread; any of them may throw to report that the page
  * is gone, which ends read-aloud with an error.
  *
- * Expected page glue (foliate engine; `yomu-reader.js`), all synchronous JS returning JSON:
- *
- * - `yomuReadAloudSegments(cfi)` → the section containing `cfi` (or the current position when
- *   `cfi` is null), split with foliate's `tts.js`/`Intl.Segmenter` into sentences:
- *   `{"section": 12, "href": "OEBPS/ch3.xhtml", "title": "Chapter 3", "lang": "en",
- *     "start": 4, "segments": [{"id": "12:0", "text": "…", "cfi": "epubcfi(…)", "lang": null}, …]}`.
- *   `start` is the index of the first segment whose range ends after `cfi`. Ids are
- *   `"<section>:<n>"` so they stay unique across chapters. Image-only sections give `[]`.
- * - `yomuReadAloudSection(index)` → the same shape for a whole section (`start` 0), built from the
- *   section's document without displaying it; `null` past either end of the book. Used for
- *   [nextChapter]/[previousChapter], so read-aloud can run ahead of what is on screen.
- * - `yomuReadAloudHighlight(id, start, end)` → draws the read-aloud mark on segment `id` (and the
- *   word `start..end`, UTF-16 offsets into the segment's `text`, when both are ≥ 0) and turns the
- *   page / scrolls so the segment stays on screen. When `id`'s section isn't displayed, the engine
- *   first navigates to the segment's locator (CFI), then highlights. Returns `true` when drawn.
- * - `yomuReadAloudClear()` → removes the mark.
- *
- * Text rule: the page builds `text` from the DOM range's text with whitespace collapsed, and keeps
- * its own map from those offsets back to DOM positions for the word highlight.
+ * The page side is "Read aloud" in `yomu-reader.js`: it splits a section into sentences without
+ * showing it, and turns the page after the words as they are spoken, unless the reader has turned
+ * away to look at something else.
  */
 interface ReadAloudSource {
     /** The chapter containing [start] (the current position when null), or null if there is none. */
@@ -84,4 +67,7 @@ interface ReadAloudSource {
     suspend fun highlight(segment: ReadAloudSegment, range: IntRange?)
 
     suspend fun clearHighlight()
+
+    /** Brings the page back to what is being read, from wherever the reader has gone since. */
+    fun followAgain() = Unit
 }

@@ -50,6 +50,11 @@ class ReadAloudPlayer internal constructor(
     private val _state = MutableStateFlow<ReadAloudState>(ReadAloudState.Idle)
     val state: StateFlow<ReadAloudState> = _state.asStateFlow()
 
+    private val _place = MutableStateFlow<ReadAloudPlace?>(null)
+
+    /** Null while nothing is being read. */
+    val place: StateFlow<ReadAloudPlace?> = _place.asStateFlow()
+
     private val _sleepTimer = MutableStateFlow<ReadAloudSleepTimer>(ReadAloudSleepTimer.Off)
     val sleepTimer: StateFlow<ReadAloudSleepTimer> = _sleepTimer.asStateFlow()
 
@@ -191,6 +196,32 @@ class ReadAloudPlayer internal constructor(
                 }
             }
         }
+        jumped()
+    }
+
+    /** The start of the next chapter; the last one has none. */
+    fun nextChapter() = post {
+        val src = source ?: return@post
+        val at = cursor ?: return@post
+        val chapter = next ?: load { loadAfter(src, at.chapter) } ?: return@post
+        moveTo(Pos(chapter, 0))
+        jumped()
+    }
+
+    /** Back to the start of this chapter, or from there to the start of the one before. */
+    fun previousChapter() = post {
+        val src = source ?: return@post
+        val at = cursor ?: return@post
+        val before = if (at.index >= RESTART_SENTENCES) null else load { loadBefore(src, at.chapter) }
+        if (source == null) return@post
+        if (before == null) moveTo(Pos(at.chapter, 0)) else moveTo(Pos(before, 0), knownNext = at.chapter)
+        jumped()
+    }
+
+    /** Continues from sentence [index] of the chapter [chapterKey], if that is still the one being read. */
+    fun jumpTo(chapterKey: String, index: Int) = post {
+        val at = cursor?.takeIf { it.chapter.key == chapterKey } ?: return@post
+        moveTo(Pos(at.chapter, index.coerceIn(0, at.chapter.segments.lastIndex)))
         jumped()
     }
 
@@ -573,6 +604,7 @@ class ReadAloudPlayer internal constructor(
     private fun publishPlaying(range: IntRange?) {
         val book = book ?: return
         val at = cursor ?: return
+        _place.value = ReadAloudPlace(at.chapter, at.index)
         _state.value = ReadAloudState.Playing(book, at.segment, at.chapter.title, range)
         show(at.segment, range)
     }
@@ -580,6 +612,7 @@ class ReadAloudPlayer internal constructor(
     private fun publishPaused() {
         val book = book ?: return
         val at = cursor ?: return
+        _place.value = ReadAloudPlace(at.chapter, at.index)
         _state.value = ReadAloudState.Paused(book, at.segment, at.chapter.title)
         show(at.segment, null)
         scheduleRelease(PAUSED_RELEASE_MS)
@@ -628,6 +661,7 @@ class ReadAloudPlayer internal constructor(
         source = null
         book = null
         cursor = null
+        _place.value = null
         next = null
         nextStatus = NextStatus.Unknown
         pastChapterEnd = false
@@ -655,6 +689,9 @@ class ReadAloudPlayer internal constructor(
         /** The sentence being spoken plus one, so there's no gap while the next is synthesised. */
         const val QUEUE_DEPTH = 2
         const val MAX_CONSECUTIVE_ERRORS = 3
+
+        /** This far into a chapter, "previous chapter" goes to its own start. */
+        const val RESTART_SENTENCES = 3
         const val PAUSED_RELEASE_MS = 10 * 60_000L
         const val UNUSED_ENGINE_RELEASE_MS = 30_000L
         private const val DEVICE_LANGUAGE = ""

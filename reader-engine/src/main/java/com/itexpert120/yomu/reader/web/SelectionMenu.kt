@@ -23,6 +23,7 @@ enum class SelectionAction(val title: String) {
     SearchInBook("Search in book"),
     SearchWeb("Search web"),
     ReadAloud("Read aloud"),
+    ReadFromHere("Read aloud from here"),
     Share("Share"),
     CopyWithCitation("Copy with citation"),
 }

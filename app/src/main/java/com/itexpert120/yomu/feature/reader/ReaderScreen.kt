@@ -106,7 +106,7 @@ fun ReaderScreen(
     onAction: (ReaderAction) -> Unit,
 ) {
     // Notices stand over the progress bar while that is up.
-    val noticeLift = if (state.chrome.controlsVisible && !state.chrome.menuOpen) ProgressBarLift else 0.dp
+    val noticeLift = if (state.chrome.controlsVisible && !state.chrome.menuOpen) ProgressBarLift + (if (state.readAloud.active) ReadAloudControlsLift else 0.dp) else 0.dp
     CompositionLocalProvider(LocalReaderNoticeLift provides noticeLift) { ReaderNotices(state, onAction) }
     // A notice takes the page number's place in the bottom margin.
     val noticeShown = state.hasNotice
@@ -473,6 +473,8 @@ fun ReaderScreen(
                         onSearch = { onAction(ReaderAction.OpenSearch) },
                         onDisplay = { onAction(ReaderAction.OpenDisplay) },
                         onToggleBookmark = { onAction(ReaderAction.ToggleBookmark) },
+                        onReadAloud = { onAction(ReaderAction.ReadAloud(ReadAloudCommand.Start())) },
+                        readingAloud = state.readAloud.active,
                     )
                     val menuPlace = marginPageLabel(reading.shownPage, reading.lastPage, reading.progressPercent, tapped = true)
                     // Half folded, the menu stays up on the half lying flat.
@@ -506,6 +508,26 @@ fun ReaderScreen(
                             onAction(ReaderAction.PreviewInChapter(it?.toDouble()))
                         },
                         onCloseMenu = { onAction(ReaderAction.HideControls) },
+                    )
+
+                    ReadAloudControls(
+                        visible = chromeShown && !state.chrome.menuOpen && state.readAloud.active,
+                        state = state.readAloud,
+                        coverPath = reading.coverImagePath,
+                        margins = margins,
+                        onCommand = {
+                            seeks++
+                            onAction(ReaderAction.ReadAloud(it))
+                        },
+                    )
+                    ReadAloudPlayerScreen(
+                        visible = state.chrome.readAloudPlayerVisible && state.readAloud.active,
+                        sheetVisible = state.chrome.readAloudSheetVisible,
+                        state = state.readAloud,
+                        title = reading.title,
+                        coverPath = reading.coverImagePath,
+                        coverTone = state.coverTone,
+                        onCommand = { onAction(ReaderAction.ReadAloud(it)) },
                     )
 
                     ReaderControlsSheetWithDimPreview(
@@ -716,7 +738,7 @@ private val ReaderFailureMaxWidth = 420.dp
 
 private val ReaderUiState.hasNotice: Boolean
     get() = with(experience) { settingsError != null || annotationError != null || undo != null || jumpBack != null || syncOffer != null } ||
-        annotationTransfer.notice != null || fontOffer != null
+        annotationTransfer.notice != null || fontOffer != null || readAloud.error != null
 
 @Composable
 private fun ReaderNotices(state: ReaderUiState, onAction: (ReaderAction) -> Unit) {
@@ -737,7 +759,9 @@ private fun ReaderNotices(state: ReaderUiState, onAction: (ReaderAction) -> Unit
         notice = transferNotice,
         onTimeout = { onAction(ReaderAction.Annotations(AnnotationTransferAction.DismissNotice(it))) },
     )
-    val quiet = settingsError == null && annotationError == null && undo == null && transferNotice == null
+    val speechError = state.readAloud.error.takeIf { settingsError == null && annotationError == null && undo == null && transferNotice == null }
+    ReadAloudErrorNotice(speechError, onDismiss = { onAction(ReaderAction.ReadAloud(ReadAloudCommand.DismissError)) })
+    val quiet = settingsError == null && annotationError == null && undo == null && transferNotice == null && speechError == null
     // Held while the controls are up, as it would cover the text; but the way back from the progress
     // bar is offered right over the bar, where the finger just was.
     val besideBar = state.experience.jumpBackFromSlider && !state.chrome.menuOpen
