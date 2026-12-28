@@ -5,7 +5,7 @@ How the code is laid out, who owns what, and the rules that keep reading reliabl
 ## Modules
 
 - `:app`: the whole app.
-- `:reader-engine`: the foliate-js page in a WebView, the page curl, in-book search over the raw files, and the text-selection menu. It also holds a parked native-layout prototype.
+- `:reader-engine`: the foliate-js page in a WebView, the page curl, in-book search over the raw files, and the text-selection menu.
 - `:benchmark`: macrobenchmarks and the Baseline Profile generator.
 
 ## Layers

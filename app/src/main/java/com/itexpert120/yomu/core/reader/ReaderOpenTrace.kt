@@ -9,7 +9,7 @@ object ReaderOpenTrace {
     private val nextCookie = AtomicInteger(1)
 
     fun mark(name: String) {
-        // v2 prototype measurement: timestamps for comparing against the native engine.
+        // Timestamps in debug builds, for measuring how long a book takes to open.
         if (com.itexpert120.yomu.BuildConfig.DEBUG) {
             android.util.Log.i("ReaderOpenTrace", "$name at ${android.os.SystemClock.elapsedRealtime()}")
         }
