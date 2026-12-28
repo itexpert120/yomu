@@ -88,11 +88,11 @@ internal class JumpHistory(
 
 /**
  * The Back chip's label for returning to [origin]: its printed page when the book has them ("Back
- * to page 112"), else its chapter ("Back to Chapter 3"); a place no chapter names (front matter the
+ * to page 112"), else its [countedPage], else its chapter ("Back to Chapter 3"); a place no chapter names (front matter the
  * engine can't title) by how far into the book it is ("Back to the beginning", "Back to 42%").
  */
-internal fun jumpBackLabel(origin: ReaderLocator, chapterTitle: String?): String {
-    val page = origin.pageLabel?.substringBefore('–')?.trim()?.takeIf { it.isNotEmpty() }
+internal fun jumpBackLabel(origin: ReaderLocator, chapterTitle: String?, countedPage: String? = null): String {
+    val page = origin.pageLabel?.substringBefore('–')?.trim()?.takeIf { it.isNotEmpty() } ?: countedPage
     val chapter = (origin.chapterTitle ?: chapterTitle)?.trim()?.takeIf { it.isNotEmpty() }
     return when {
         page != null -> "Back to page $page"

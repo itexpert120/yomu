@@ -21,7 +21,7 @@ The idea behind all of them: **the book is the interface. Everything else waits 
 
 ## 2. Limits
 
-- At rest, the reader shows two lines of small text in the margins and nothing else.
+- At rest, the reader shows two dimmed lines of small text in the margins and nothing else.
 - Two floating buttons at most.
 - A menu has five rows at most.
 - A half sheet shows six kinds of control at most.
@@ -126,7 +126,7 @@ A rule may be broken only for one of these reasons:
 
 ### Breaks in use
 
-None. Every screen passes without one.
+- `contrast`: the chapter's name and the page number are dimmed to 3:1 while reading (asked for by the user on 28 December 2026, so the margins don't draw the eye). A tap brings them back above 4.5:1. `ReaderPageTest` holds every theme to the same 3:1.
 
 ## 12. How they are enforced
 

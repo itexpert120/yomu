@@ -91,6 +91,7 @@ class JumpHistoryTest {
     fun labelPrefersThePrintedPageThenTheChapter() {
         assertEquals("Back to page 112", jumpBackLabel(at("x", pageLabel = "112–113", chapter = "Chapter 3"), null))
         assertEquals("Back to Chapter 3", jumpBackLabel(at("x", chapter = "Chapter 3"), null))
+        assertEquals("Back to page 73", jumpBackLabel(at("x", chapter = "Chapter 3"), null, countedPage = "73"))
         assertEquals("Back to Prologue", jumpBackLabel(at("x"), "Prologue"))
         // Never an empty "where you were": a place no chapter names says how far in it is.
         assertEquals("Back to the beginning", jumpBackLabel(at("x"), null))

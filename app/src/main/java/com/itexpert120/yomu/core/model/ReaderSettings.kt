@@ -142,6 +142,9 @@ data class ReaderSettings(
     val layoutFollowsScreen: Boolean = false,
     // On a dark theme, line art published black on white (ornaments, scene breaks) is drawn light.
     val adaptPictures: Boolean = true,
+    // Paged books without the chapter's name and page number in the margins: the text takes their
+    // room, and a tap brings them back over the page (as a scrolling page always has it).
+    val immersivePages: Boolean = false,
 ) {
     /** How paged turns move: a curl unless something else was chosen. */
     val turn: ReaderPageTurn get() = pageTurn ?: if (pageCurl == false) ReaderPageTurn.Slide else ReaderPageTurn.Curl

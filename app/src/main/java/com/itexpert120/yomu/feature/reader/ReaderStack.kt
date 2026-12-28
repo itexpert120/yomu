@@ -136,8 +136,8 @@ internal fun ReaderRule(modifier: Modifier = Modifier, color: Color = YomuTheme.
     Box(modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
-/** How [ReaderChromeSlider] draws: Stack's bar handle, a round knob, or a thick filled bar. */
-internal enum class ReaderSliderLook { Handle, Knob, Bar }
+/** How [ReaderChromeSlider] draws: Stack's bar handle, a round knob, a thick filled bar, or that bar over the page. */
+internal enum class ReaderSliderLook { Handle, Knob, Bar, FloatingBar }
 
 /**
  * Stack's slider in explicit colours (4dp track, ink fill, 6×24 handle), for chrome drawn in the
@@ -221,8 +221,10 @@ internal fun ReaderChromeSlider(
                 },
             )
             .drawBehind {
-                if (look == ReaderSliderLook.Bar) {
-                    drawBar(shown(), rtl, (10f + 6f * held.value).dp.toPx(), fill, track)
+                if (look == ReaderSliderLook.Bar || look == ReaderSliderLook.FloatingBar) {
+                    val height = (10f + 6f * held.value).dp.toPx()
+                    if (look == ReaderSliderLook.FloatingBar) drawBarShadow(height)
+                    drawBar(shown(), rtl, height, fill, track)
                     return@drawBehind
                 }
                 if (look == ReaderSliderLook.Knob) {
@@ -256,6 +258,15 @@ private fun DrawScope.drawBar(fraction: Float, rtl: Boolean, height: Float, fill
     clipPath(capsule) {
         drawRect(track, Offset(0f, top), Size(size.width, height))
         drawRect(fill, Offset(if (rtl) size.width - filled else 0f, top), Size(filled, height))
+    }
+}
+
+/** Just enough to lift the bar off the page: two rings, so it costs no blur. */
+private fun DrawScope.drawBarShadow(height: Float) {
+    for ((spread, alpha) in listOf(1.5.dp to 0.04f, 0.5.dp to 0.08f)) {
+        val s = spread.toPx()
+        val tall = height + s * 2
+        drawRoundRect(Color.Black, Offset(-s, (size.height - tall) / 2 + s), Size(size.width + s * 2, tall), CornerRadius(tall / 2), alpha = alpha)
     }
 }
 

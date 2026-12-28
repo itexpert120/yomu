@@ -6,8 +6,9 @@ What the reader and the pages around it do today. For how it should look and beh
 
 The text owns the screen. Reading is always full screen, with the system bars hidden and the page running under the camera cutout.
 
-- **At rest:** the chapter's name in the top margin and the page number in the bottom one, plus a small mark on a bookmarked page.
-- **After a tap in the middle:** the page number becomes "112 of 480", and two round buttons appear: close (top right) and menu (bottom right).
+- **At rest:** the chapter's name in the top margin and the page number in the bottom one, plus a small mark on a bookmarked page. All of it is dimmed.
+- **After a tap in the middle:** the chapter's name comes to full strength, and two round buttons appear: close (top right) and menu (bottom right). A bare progress bar takes the page number's place; drag or tap it to move through the chapter, and the top line names the page under the finger. It all leaves by itself after five seconds, or with another tap (with TalkBack on, it stays).
+- **Immersive pages** (off by default, pages only): nothing in the margins at rest, and the text takes their room. A tap brings the words and controls over the page, as in scroll mode.
 - **Menu:** Contents, Search, Display, Bookmark. While it is open the top line shows the time left in the chapter.
 - Everything takes the colours of the reading theme.
 - **Messages** are one capsule in the bottom margin: going back after a jump, a failed save, a newer position from another device.
@@ -34,7 +35,7 @@ With system animations off, pages change at once. Volume keys, page-turner remot
 
 - **Contents, Bookmarks, Highlights** are one tall sheet with three tabs. Contents looks like a printed contents page: number, name, page, and a check once read. In a long book only the volume being read starts open. One field finds a chapter by name or a printed page by number. The slider at the top moves within the chapter.
 - **Search** covers the whole book, ignores case and accents, and remembers the last five searches on this device. It has no whole-word or range options.
-- **Back to page 112** appears after any jump (contents, search, slider, link) and leaves after three page turns or eight seconds.
+- **Back to page 112** appears after any jump (contents, search, slider, link), once the controls have gone, and leaves after three page turns or eight seconds.
 - **Footnotes** open in a card over the page.
 - **Pictures** open full screen with zoom, Save and Share.
 
@@ -55,7 +56,7 @@ One menu, shared by the reader and Settings → Reading defaults. In the reader,
 
 - **Font:** Literata, EB Garamond, Bitter, Atkinson Hyperlegible, Figtree, any installed Google Fonts, and "Get more fonts".
 - **Text:** spacing (Tight, Normal, Open, or Custom with sliders for line spacing, margins and paragraph spacing), alignment (Auto, Left, Justify), new theme.
-- **Pages and screen:** tap the edges to turn, two pages in landscape, scrollbar (scroll only), adapt pictures to dark pages, keep the screen on, extra dim, and reset this book to the defaults.
+- **Pages and screen:** tap the edges to turn, two pages in landscape, immersive pages, scrollbar (scroll only), adapt pictures to dark pages, keep the screen on, extra dim, and reset this book to the defaults.
 
 **Themes:** White, Mist, Sand, Dusk, Night, Black, and any the reader saves.
 

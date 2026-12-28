@@ -74,7 +74,6 @@ import com.itexpert120.yomu.feature.contents.ContentsVolumeTitle
 import com.itexpert120.yomu.feature.contents.CurrentChapterPill
 import com.itexpert120.yomu.feature.contents.revealItem
 import com.itexpert120.yomu.feature.contents.showsItem
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlin.math.roundToInt
@@ -479,17 +478,8 @@ private fun ContentsChapterRow(
 @Composable
 private fun ReaderPosition(chapterProgression: Double, minutesLeft: Int?, place: String?, onSeek: (Double) -> Unit) {
     val stack = YomuTheme.stack
-    var preview by remember { mutableStateOf<Float?>(null) }
-    var target by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(chapterProgression) { target = null }
-    LaunchedEffect(target) {
-        if (target != null) {
-            // A seek that lands where it started reports nothing new; don't hold the knob for ever.
-            delay(SeekHoldMillis)
-            target = null
-        }
-    }
-    val shown = target ?: chapterProgression.toFloat().coerceIn(0f, 1f)
+    val seek = rememberChapterSeek(chapterProgression)
+    val shown = seek.shown
     Column(Modifier.fillMaxWidth().padding(horizontal = YomuTheme.space.lg).padding(top = 6.dp, bottom = YomuTheme.space.sm)) {
         ReaderChromeSlider(
             fraction = shown,
@@ -497,18 +487,17 @@ private fun ReaderPosition(chapterProgression: Double, minutesLeft: Int?, place:
             track = stack.track,
             contentDescription = "Position in chapter",
             stateDescription = "${100 - chapterPercentLeft(shown.toDouble())}% of chapter read",
-            onDrag = { preview = it },
-            onDragEnd = { preview = null },
+            onDrag = { seek.preview = it },
+            onDragEnd = { seek.preview = null },
             onSeek = {
-                preview = null
-                target = it
+                seek.goTo(it)
                 onSeek(it.toDouble())
             },
             look = ReaderSliderLook.Knob,
             modifier = Modifier.fillMaxWidth(),
         )
         Row(Modifier.fillMaxWidth()) {
-            val left = preview?.let { "${chapterPercentLeft(it.toDouble())}% of chapter left" }
+            val left = seek.preview?.let { "${chapterPercentLeft(it.toDouble())}% of chapter left" }
                 ?: ReadingTime.chapterLabel(minutesLeft)
                 ?: "${chapterPercentLeft(shown.toDouble())}% of chapter left"
             Text(left, color = stack.muted, style = StackType.Value, maxLines = 1, modifier = Modifier.weight(1f))
@@ -523,8 +512,6 @@ internal fun placeLabel(pageLabel: String?, lastPage: String?, percent: Int?): S
     val lead = if ('–' in page) "Pages $page" else "Page $page"
     return if (lastPage != null) "$lead of $lastPage" else lead
 }
-
-private const val SeekHoldMillis = 1_500L
 
 // endregion
 

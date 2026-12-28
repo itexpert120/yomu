@@ -360,6 +360,8 @@ internal class ReadingExperience(
     fun setControlsShown(shown: Boolean) {
         controlsShown = shown
         session?.setControlsShown(shown)
+        // The way back waits for the bottom margin the controls were in.
+        if (!shown && _state.value.jumpBack != null) showJumpBack()
     }
 
     // The engine locator a portable locator was captured for, and that portable locator.
@@ -547,9 +549,16 @@ internal class ReadingExperience(
 
     private fun showJumpBack() {
         val back = jumps.back
-        _state.update { it.copy(jumpBack = back?.let { origin -> jumpBackLabel(origin, origin.chapterId?.let(tocTitles::get)) }) }
+        _state.update { state ->
+            state.copy(
+                jumpBack = back?.let { origin ->
+                    val page = state.pageCount?.let { count -> origin.bookProgress?.let { BookPages.number(BookPages.at(it, count)) } }
+                    jumpBackLabel(origin, origin.chapterId?.let(tocTitles::get), page)
+                },
+            )
+        }
         jumpBackJob?.cancel()
-        if (back == null) return
+        if (back == null || controlsShown) return
         jumpBackJob = scope.launch {
             delay(jumpBackTimeoutMillis)
             jumps.clear()

@@ -4,12 +4,14 @@ package com.itexpert120.yomu.feature.reader
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -35,6 +38,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +54,7 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,6 +79,7 @@ import com.itexpert120.yomu.core.designsystem.yomuPopupExit
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.reader.ReaderTocItem
+import kotlinx.coroutines.delay
 import kotlin.math.ceil
 
 /*
@@ -85,11 +98,15 @@ internal data class ReaderMargins(
     /** Kept clear above and below the text of a paged book. */
     val textTop: Dp,
     val textBottom: Dp,
+    /** The same for a page without words in its margins: only the camera and the edges are kept clear. */
+    val bareTop: Dp,
+    val bareBottom: Dp,
 )
 
 @Composable
 internal fun rememberReaderMargins(): ReaderMargins {
     val top = WindowInsets.displayCutout.union(WindowInsets.statusBarsIgnoringVisibility).asPaddingValues().calculateTopPadding()
+    val camera = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
     // A tall status area (a camera in it) already sets the name well down the screen.
     val titleTop = top + if (top >= 40.dp) 2.dp else 10.dp
@@ -100,6 +117,8 @@ internal fun rememberReaderMargins(): ReaderMargins {
         // The page adds 16dp of its own at both ends.
         textTop = titleTop + MarginLine + 4.dp,
         textBottom = numberBottom + MarginLine,
+        bareTop = maxOf(camera, 8.dp),
+        bareBottom = 8.dp,
     )
 }
 
@@ -112,6 +131,17 @@ private val MarginSideRoom = 72.dp
 @Immutable
 internal data class MarginWords(val text: String?, val kind: String)
 
+/**
+ * How strongly what stands in the margins is drawn: faded into the page while reading, whole once
+ * [awake]. Read it while drawing.
+ */
+@Composable
+internal fun rememberMarginStrength(awake: Boolean): State<Float> {
+    val stack = YomuTheme.stack
+    val rest = remember(stack) { stack.marginRestAlpha() }
+    return animateFloatAsState(if (awake) 1f else rest, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "marginStrength")
+}
+
 /** The words in the top and bottom margins. A spread's two page numbers each stand under their page. */
 @Composable
 internal fun BoxScope.ReaderMarginText(
@@ -123,6 +153,7 @@ internal fun BoxScope.ReaderMarginText(
     below: Dp = 0.dp,
     topMotion: Modifier = Modifier,
     bottomMotion: Modifier = Modifier,
+    strength: () -> Float = { 1f },
 ) {
     val stack = YomuTheme.stack
     val style = StackType.Value.copy(fontSize = 13.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum")
@@ -133,7 +164,7 @@ internal fun BoxScope.ReaderMarginText(
                 .pageWash(stack.desk, solid = margins.textBottom + below, fromTop = false),
         )
     }
-    MarginSwap(top, Modifier.align(Alignment.TopCenter).then(topMotion).padding(top = margins.titleTop).padding(horizontal = MarginSideRoom)) { text ->
+    MarginSwap(top, Modifier.align(Alignment.TopCenter).then(topMotion).graphicsLayer { alpha = strength() }.padding(top = margins.titleTop).padding(horizontal = MarginSideRoom)) { text ->
         Text(
             text = text,
             color = stack.muted,
@@ -144,7 +175,7 @@ internal fun BoxScope.ReaderMarginText(
             modifier = Modifier.fillMaxWidth().semantics { heading() },
         )
     }
-    MarginSwap(bottom, Modifier.align(Alignment.BottomCenter).then(bottomMotion).padding(bottom = margins.numberBottom + below)) { text ->
+    MarginSwap(bottom, Modifier.align(Alignment.BottomCenter).then(bottomMotion).graphicsLayer { alpha = strength() }.padding(bottom = margins.numberBottom + below)) { text ->
         val pages = text.split('–')
         Row(Modifier.padding(horizontal = if (pages.size == 2) 0.dp else MarginSideRoom).fillMaxWidth()) {
             pages.forEach { page ->
@@ -205,12 +236,12 @@ private const val WashStrength = 0.97f
 
 /** A page that is kept carries a small mark in its corner. */
 @Composable
-internal fun BoxScope.ReaderBookmarkMark(shown: Boolean, margins: ReaderMargins) {
+internal fun BoxScope.ReaderBookmarkMark(shown: Boolean, margins: ReaderMargins, strength: () -> Float = { 1f }) {
     AnimatedVisibility(
         visible = shown,
         enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
         exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
-        modifier = Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = margins.titleTop - 3.dp),
+        modifier = Modifier.align(Alignment.TopStart).graphicsLayer { alpha = strength() }.padding(start = 22.dp, top = margins.titleTop - 3.dp),
     ) {
         Icon(StackIcons.BookmarkFilled, contentDescription = "Bookmarked", tint = YomuTheme.stack.muted, modifier = Modifier.size(22.dp))
     }
@@ -224,7 +255,7 @@ internal class ReaderMenuActions(
     val onToggleBookmark: () -> Unit,
 )
 
-/** After a tap: close at the top, the menu at the bottom; [menuOpen] puts the menu in its disc's place. */
+/** After a tap: close at the top, the place in the chapter and the menu at the bottom; [menuOpen] puts the menu in their place. */
 @Composable
 internal fun BoxScope.ReaderControls(
     visible: Boolean,
@@ -235,6 +266,9 @@ internal fun BoxScope.ReaderControls(
     onClose: () -> Unit,
     onOpenMenu: () -> Unit,
     actions: ReaderMenuActions,
+    chapterProgress: Double = 0.0,
+    onSeek: (Double) -> Unit = {},
+    onScrub: (Float?) -> Unit = {},
 ) {
     // Each comes in from its own edge; the menu's disc only fades where its card takes over.
     val fade = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
@@ -257,6 +291,17 @@ internal fun BoxScope.ReaderControls(
         ReaderDisc(StackIcons.Toc, "Menu", onOpenMenu)
     }
     AnimatedVisibility(
+        visible = visible && !menuOpen,
+        enter = yomuChromeEnter(),
+        exit = if (visible) fade else yomuChromeExit(),
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            // Clear of the menu's disc, and as far from the other edge, so it stands in the middle.
+            .padding(start = ProgressBarSide, end = ProgressBarSide, bottom = (margins.numberBottom - discShift).coerceAtLeast(0.dp)),
+    ) {
+        ReaderProgressBar(chapterProgress, onSeek, onScrub)
+    }
+    AnimatedVisibility(
         visible = visible && menuOpen,
         enter = yomuPopupEnter(TransformOrigin(1f, 1f)),
         exit = yomuPopupExit(TransformOrigin(1f, 1f)),
@@ -270,6 +315,83 @@ internal fun BoxScope.ReaderControls(
         )
     }
 }
+
+// The disc's edge gap and size, and 8dp between.
+private val ProgressBarSide = 70.dp
+
+/** How far a notice moves up to stand over the [ReaderProgressBar] instead of on it. */
+internal val ProgressBarLift = 60.dp
+
+/**
+ * How far through the chapter the page is: a bare bar floating on the line of the page number. Drag
+ * or tap it to go elsewhere in the chapter; the page moves on release. [onScrub] is told where a
+ * finger is on it, null once it lets go.
+ */
+@Composable
+internal fun ReaderProgressBar(
+    progress: Double,
+    onSeek: (Double) -> Unit,
+    onScrub: (Float?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val stack = YomuTheme.stack
+    val seek = rememberChapterSeek(progress)
+    ReaderChromeSlider(
+        fraction = seek.shown,
+        fill = stack.ink,
+        track = stack.track,
+        contentDescription = "Position in chapter",
+        stateDescription = "${100 - chapterPercentLeft(seek.shown.toDouble())}% of chapter read",
+        onDrag = onScrub,
+        onDragEnd = { onScrub(null) },
+        onSeek = {
+            seek.goTo(it)
+            onSeek(it.toDouble())
+        },
+        look = ReaderSliderLook.FloatingBar,
+        modifier = modifier.widthIn(max = 480.dp).fillMaxWidth(),
+    )
+}
+
+/** The page a finger [fraction] of the way through a chapter is at: it runs from [start] to where the [next] one begins. */
+internal fun chapterPageAt(fraction: Float, start: Int, next: Int): Int = (start + (fraction * (next - start)).toInt()).coerceIn(start, maxOf(start, next - 1))
+
+/**
+ * Where a chapter slider stands: under the finger ([preview]), then where it was let go until the
+ * page reports its new place.
+ */
+@Stable
+internal class ChapterSeek {
+    var preview by mutableStateOf<Float?>(null)
+    internal var target by mutableStateOf<Float?>(null)
+    internal var progress by mutableFloatStateOf(0f)
+    val shown: Float get() = target ?: progress
+
+    fun goTo(fraction: Float) {
+        preview = null
+        target = fraction
+    }
+}
+
+@Composable
+internal fun rememberChapterSeek(chapterProgression: Double): ChapterSeek {
+    val fraction = chapterProgression.toFloat().coerceIn(0f, 1f)
+    val seek = remember { ChapterSeek().apply { progress = fraction } }
+    LaunchedEffect(fraction) {
+        seek.progress = fraction
+        seek.target = null
+    }
+    LaunchedEffect(seek.target) {
+        if (seek.target != null) {
+            // A seek that lands where it started reports nothing new; don't hold the slider for ever.
+            delay(SeekHoldMillis)
+            seek.target = null
+        }
+    }
+    return seek
+}
+
+private const val SeekHoldMillis = 1_500L
 
 /** A 40dp disc in a 48dp target. */
 @Composable

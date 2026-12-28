@@ -11,8 +11,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -31,12 +29,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,7 +51,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,6 +62,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -81,13 +86,18 @@ import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.designsystem.yomuOpeningCoverWidth
+import com.itexpert120.yomu.core.model.BookPages
+import com.itexpert120.yomu.core.model.ReaderFont
 import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.reader.ReaderNavigator
 import com.itexpert120.yomu.core.reader.ReaderRenderState
 import com.itexpert120.yomu.feature.annotations.AnnotationTransferAction
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -100,39 +110,11 @@ fun ReaderScreen(
     state: ReaderUiState,
     onAction: (ReaderAction) -> Unit,
 ) {
-    // One notice at a time, in priority order. Each stays composed (with a null value) so it can
-    // play its exit instead of being cut when another branch takes over.
-    val settingsError = state.experience.settingsError
-    val annotationError = state.experience.annotationError.takeIf { settingsError == null }
-    SaveFailureNotice(settingsError?.let { "Settings not saved" }) { onAction(ReaderAction.RetrySettings) }
-    SaveFailureNotice(annotationError?.let { "Highlight not saved" }) { onAction(ReaderAction.RetryAnnotations) }
-    val undo = state.experience.undo.takeIf { settingsError == null && annotationError == null }
-    AnnotationUndoNotice(
-        undo = undo,
-        onUndo = { onAction(ReaderAction.UndoDelete(it)) },
-        onTimeout = { onAction(ReaderAction.DismissUndo(it)) },
-    )
-    val transferNotice = state.annotationTransfer.notice.takeIf { settingsError == null && annotationError == null && undo == null }
-    AnnotationTransferNotice(
-        notice = transferNotice,
-        onTimeout = { onAction(ReaderAction.Annotations(AnnotationTransferAction.DismissNotice(it))) },
-    )
-    val quiet = settingsError == null && annotationError == null && undo == null && transferNotice == null
-    val jumpBack = state.experience.jumpBack.takeIf { quiet }
-    ReaderJumpBackNotice(
-        label = jumpBack,
-        onClick = { onAction(ReaderAction.JumpBack) },
-        onDismiss = { onAction(ReaderAction.DismissJumpBack) },
-    )
-    val syncOffer = state.experience.syncOffer.takeIf { quiet && jumpBack == null }
-    SyncOfferNotice(
-        offer = syncOffer,
-        pageCount = state.experience.pageCount,
-        onJump = { onAction(ReaderAction.AcceptSyncOffer) },
-        onDismiss = { onAction(ReaderAction.DismissSyncOffer) },
-    )
+    // Notices stand over the progress bar while that is up.
+    val noticeLift = if (state.chrome.controlsVisible && !state.chrome.menuOpen) ProgressBarLift else 0.dp
+    CompositionLocalProvider(LocalReaderNoticeLift provides noticeLift) { ReaderNotices(state, onAction) }
     // A notice takes the page number's place in the bottom margin.
-    val noticeShown = !quiet || jumpBack != null || syncOffer != null
+    val noticeShown = state.hasNotice
     val view = LocalView.current
     val reading = state.experience
     val readyMarker = (reading.renderState as? ReaderRenderState.Ready)?.takeUnless { reading.loading }
@@ -274,6 +256,18 @@ fun ReaderScreen(
     }
 
     val margins = rememberReaderMargins()
+    // The Display sheet sets samples in the reading fonts; read their files while the page rests.
+    val fonts = LocalFontFamilyResolver.current
+    val assets = LocalContext.current.assets
+    LaunchedEffect(reading.loading) {
+        if (reading.loading) return@LaunchedEffect
+        delay(FontWarmUpMillis)
+        withContext(Dispatchers.IO) {
+            ReaderFont.choices(currentSettings.font).forEach { font ->
+                runCatching { fonts.preload(FontFamily(Font(path = "fonts/${font.name}-Regular.ttf", assetManager = assets))) }
+            }
+        }
+    }
     // The page is always full-bleed (edge to edge, under the status-bar area); the controls float over
     // it, appearing and disappearing on a centre tap without reflowing the text.
     val readerSurfacesAvailable = reading.renderState !is ReaderRenderState.Opening
@@ -283,12 +277,41 @@ fun ReaderScreen(
     val belowHinge = rememberTabletopBelowHinge()
     val tabletop = belowHinge > 0.dp
     val paged = reading.settings.layout == ReaderLayout.Paged
-    val topInset = if (paged) margins.textTop else 0.dp
-    val bottomInset by animateDpAsState(
-        targetValue = if (paged) margins.textBottom else 0.dp,
-        animationSpec = if (yomuAnimationsEnabled()) MaterialTheme.motionScheme.defaultSpatialSpec() else snap(),
-        label = "readerBottomInset",
-    )
+    // Words stand in the margins at rest only here; otherwise they come over the page with the controls.
+    val marginWords = paged && !reading.settings.immersivePages
+    // Set at once: every size in between would lay the whole chapter out again.
+    val topInset = if (!paged) {
+        0.dp
+    } else if (marginWords) {
+        margins.textTop
+    } else {
+        margins.bareTop
+    }
+    val bottomInset = if (!paged) {
+        0.dp
+    } else if (marginWords) {
+        margins.textBottom
+    } else {
+        margins.bareBottom
+    }
+
+    // The controls leave by themselves after a while, unless a finger is on the bar or the menu is
+    // open. Accessibility services get the time their user asked for (TalkBack: as long as it takes).
+    // Where in the chapter a finger on the bar is.
+    var scrub by remember { mutableStateOf<Float?>(null) }
+    val scrubbing = scrub != null
+    var seeks by remember { mutableIntStateOf(0) }
+    val idleMillis = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(
+        ControlsIdleMillis,
+        containsIcons = true,
+        containsText = true,
+        containsControls = true,
+    ) ?: ControlsIdleMillis
+    LaunchedEffect(chromeShown, state.chrome.menuOpen, scrubbing, seeks, idleMillis) {
+        if (!chromeShown || state.chrome.menuOpen || scrubbing) return@LaunchedEffect
+        delay(idleMillis)
+        onAction(ReaderAction.HideControls)
+    }
 
     val chromeColors = remember(reading.settings) { reading.settings.chromeColors() }
     val background = chromeColors.page
@@ -354,8 +377,7 @@ fun ReaderScreen(
                     immersive = true,
                     modifier = Modifier
                         .fillMaxSize()
-                        // The spring may land a hair below zero; padding must not.
-                        .padding(top = topInset, bottom = bottomInset.coerceAtLeast(0.dp) + belowHinge)
+                        .padding(top = topInset, bottom = bottomInset + belowHinge)
                         .graphicsLayer {
                             alpha = reveal.value
                             translationY = revealShift.value * revealTravelPx
@@ -392,22 +414,23 @@ fun ReaderScreen(
                     )
                 }
 
-                // The margins' words, and the discs after a tap. A scrolling page has no margins: there
-                // they only come with the controls.
+                // The margins' words, and the discs after a tap. A scrolling page and an immersive one
+                // have no margins: there they only come with the controls.
                 val controls = state.chrome.controlsVisible
                 AnimatedVisibility(
-                    visible = !reading.loading && (paged || controls),
+                    visible = !reading.loading && (marginWords || controls),
                     enter = fadeIn(effectsSpec),
                     exit = fadeOut(fastEffectsSpec),
                     modifier = Modifier.matchParentSize(),
                 ) {
-                    // On a scrolling page the words leave with the controls, saying what they said.
-                    val tapped = controls || !paged
+                    // Over the text the words leave with the controls, saying what they said.
+                    val tapped = controls || !marginWords
+                    val strength = rememberMarginStrength(awake = tapped)
                     val menu = remember { booleanArrayOf(false) }
                     if (tapped == controls) menu[0] = state.chrome.menuOpen
                     val menuOpen = menu[0]
                     // There they also come from their own edges; in a paged book's margins they stand still.
-                    val moves = !paged && yomuAnimationsEnabled()
+                    val moves = !marginWords && yomuAnimationsEnabled()
                     fun fromEdge(sign: Int) = if (!moves) {
                         Modifier
                     } else {
@@ -416,9 +439,19 @@ fun ReaderScreen(
                             exit = slideOutVertically(marginSpring) { sign * it / 4 },
                         )
                     }
+                    // The pages this chapter runs over, to name the one a finger on the bar is at.
+                    val chapterPages = remember(reading.contentsPages, reading.pageList, reading.tableOfContents, reading.currentHref, reading.pageCount) {
+                        reading.currentChapterPages()
+                    }
                     Box(Modifier.fillMaxSize()) {
                         ReaderMarginText(
-                            top = if (menuOpen) {
+                            top = scrub?.let { fraction ->
+                                val page = chapterPages?.let { (start, next) -> BookPages.number(chapterPageAt(fraction, start, next)) }
+                                MarginWords(
+                                    marginPageLabel(page, reading.lastPage, null, tapped = true) ?: "${fraction.asPercent()} of chapter",
+                                    kind = "scrub",
+                                )
+                            } ?: if (menuOpen) {
                                 MarginWords(
                                     ReadingTime.chapterLabel(reading.minutesLeftInChapter)
                                         ?: chapterRemainingLabel(reading.settings.layout, reading.chapterPagesLeft, reading.chapterProgression),
@@ -433,16 +466,18 @@ fun ReaderScreen(
                                     lastPage = reading.lastPage,
                                     progressPercent = reading.progressPercent,
                                     tapped = tapped,
-                                ).takeUnless { noticeShown || menuOpen },
+                                    // With the controls up the progress bar has its line.
+                                ).takeUnless { noticeShown || tapped },
                                 kind = if (tapped) "place" else "page",
                             ),
                             margins = margins,
-                            washed = !paged,
+                            washed = !marginWords,
                             below = belowHinge,
                             topMotion = fromEdge(-1),
                             bottomMotion = fromEdge(1),
+                            strength = { strength.value },
                         )
-                        ReaderBookmarkMark(reading.currentPageBookmarked, margins)
+                        ReaderBookmarkMark(reading.currentPageBookmarked, margins, strength = { strength.value })
                     }
                 }
 
@@ -501,6 +536,12 @@ fun ReaderScreen(
                         onClose = { onAction(ReaderAction.Back) },
                         onOpenMenu = { onAction(ReaderAction.OpenMenu) },
                         actions = menuActions,
+                        chapterProgress = reading.chapterProgression,
+                        onSeek = {
+                            seeks++
+                            onAction(ReaderAction.SeekInChapter(it))
+                        },
+                        onScrub = { scrub = it },
                     )
 
                     ReaderControlsSheetWithDimPreview(
@@ -718,6 +759,60 @@ private fun BoxScope.ReaderFailure(onBack: () -> Unit, onRetry: () -> Unit) {
 }
 
 private val ReaderFailureMaxWidth = 420.dp
+
+private val ReaderUiState.hasNotice: Boolean
+    get() = with(experience) { settingsError != null || annotationError != null || undo != null || jumpBack != null || syncOffer != null } ||
+        annotationTransfer.notice != null
+
+@Composable
+private fun ReaderNotices(state: ReaderUiState, onAction: (ReaderAction) -> Unit) {
+    // One notice at a time, in priority order. Each stays composed (with a null value) so it can
+    // play its exit instead of being cut when another branch takes over.
+    val settingsError = state.experience.settingsError
+    val annotationError = state.experience.annotationError.takeIf { settingsError == null }
+    SaveFailureNotice(settingsError?.let { "Settings not saved" }) { onAction(ReaderAction.RetrySettings) }
+    SaveFailureNotice(annotationError?.let { "Highlight not saved" }) { onAction(ReaderAction.RetryAnnotations) }
+    val undo = state.experience.undo.takeIf { settingsError == null && annotationError == null }
+    AnnotationUndoNotice(
+        undo = undo,
+        onUndo = { onAction(ReaderAction.UndoDelete(it)) },
+        onTimeout = { onAction(ReaderAction.DismissUndo(it)) },
+    )
+    val transferNotice = state.annotationTransfer.notice.takeIf { settingsError == null && annotationError == null && undo == null }
+    AnnotationTransferNotice(
+        notice = transferNotice,
+        onTimeout = { onAction(ReaderAction.Annotations(AnnotationTransferAction.DismissNotice(it))) },
+    )
+    val quiet = settingsError == null && annotationError == null && undo == null && transferNotice == null
+    // Held while the controls are up: over the text it would cover it.
+    val jumpBack = state.experience.jumpBack.takeIf { quiet && !state.chrome.controlsVisible }
+    ReaderJumpBackNotice(
+        label = jumpBack,
+        onClick = { onAction(ReaderAction.JumpBack) },
+        onDismiss = { onAction(ReaderAction.DismissJumpBack) },
+    )
+    val syncOffer = state.experience.syncOffer.takeIf { quiet && jumpBack == null }
+    SyncOfferNotice(
+        offer = syncOffer,
+        pageCount = state.experience.pageCount,
+        onJump = { onAction(ReaderAction.AcceptSyncOffer) },
+        onDismiss = { onAction(ReaderAction.DismissSyncOffer) },
+    )
+}
+
+private const val FontWarmUpMillis = 1_000L
+
+/** How long the controls stay over the page untouched. */
+private const val ControlsIdleMillis = 5_000L
+
+/** Where the chapter being read starts and the next one does, in counted pages; null for a book with printed ones. */
+private fun ReadingExperienceState.currentChapterPages(): Pair<Int, Int>? {
+    if (pageList.isNotEmpty() || contentsPages.isEmpty()) return null
+    val index = tableOfContents.currentChapterIndex(currentHref)
+    val start = contentsPages.getOrNull(index) ?: return null
+    val next = contentsPages.drop(index + 1).firstOrNull { it != null } ?: pageCount?.plus(1) ?: return null
+    return start to next
+}
 
 /** How far a newly revealed chapter travels into place. */
 private val ChapterRevealTravel = 40.dp

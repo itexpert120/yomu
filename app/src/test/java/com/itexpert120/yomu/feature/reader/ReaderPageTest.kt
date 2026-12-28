@@ -1,6 +1,7 @@
 package com.itexpert120.yomu.feature.reader
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderThemeMode
@@ -29,6 +30,26 @@ class ReaderPageTest {
             assertTrue("$theme muted on raised", contrast(colors.muted, colors.raised) >= 4.5)
             assertTrue("$theme on ink", contrast(colors.onInk, colors.ink) >= 4.5)
         }
+    }
+
+    @Test
+    fun marginWordsAreEquallyQuietOnEveryPage() {
+        val custom = ReaderSettings(theme = ReaderThemeMode.Custom, customBackground = 0xFF20302A, customText = 0xFFE8F0EA)
+        for (settings in ReaderThemeMode.entries.map { ReaderSettings(theme = it) } + custom) {
+            val colors = settings.pageColors()
+            val alpha = colors.marginRestAlpha()
+            val shown = contrast(colors.muted.copy(alpha = alpha).compositeOver(colors.desk), colors.desk)
+            assertTrue("${settings.theme} fades", alpha < 0.9f)
+            assertEquals("${settings.theme}", 3.0, shown, 0.15)
+        }
+    }
+
+    @Test
+    fun aFingerOnTheBarNamesThePagesOfTheChapter() {
+        assertEquals(40, chapterPageAt(0f, 40, 52))
+        assertEquals(46, chapterPageAt(0.5f, 40, 52))
+        assertEquals(51, chapterPageAt(1f, 40, 52))
+        assertEquals(40, chapterPageAt(1f, 40, 40))
     }
 
     @Test

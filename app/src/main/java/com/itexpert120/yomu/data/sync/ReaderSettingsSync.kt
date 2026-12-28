@@ -56,6 +56,7 @@ internal object ReaderSettingsSync {
             "pageCurl",
             "pageTurn",
             "layoutFollowsScreen",
+            "immersivePages",
         ),
     )
 

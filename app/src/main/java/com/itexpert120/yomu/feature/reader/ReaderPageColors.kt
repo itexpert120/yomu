@@ -1,7 +1,9 @@
 package com.itexpert120.yomu.feature.reader
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import com.itexpert120.yomu.core.designsystem.StackColors
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderThemeMode
@@ -20,6 +22,24 @@ internal fun ReaderSettings.pageColors(): StackColors = when (theme) {
     ReaderThemeMode.Black -> Black
     ReaderThemeMode.Custom -> customPageColors(Color(backgroundArgb), Color(textArgb), Color(colorPalette.secondaryTextArgb), !isLightBackground)
 }
+
+/**
+ * How strongly the margin's words are drawn while reading: faded into the page to [RestContrast],
+ * the same quietness on every theme. A tap brings them to their full colour.
+ */
+internal fun StackColors.marginRestAlpha(): Float {
+    var alpha = 1f
+    while (alpha > 0.05f && contrast(muted.copy(alpha = alpha - 0.01f).compositeOver(desk), desk) >= RestContrast) alpha -= 0.01f
+    return alpha
+}
+
+private fun contrast(a: Color, b: Color): Float {
+    val x = a.luminance()
+    val y = b.luminance()
+    return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
+}
+
+private const val RestContrast = 3f
 
 private val White = pageSet(0xFFFFFFFF, 0xFF1F2326, 0xFF5D666E, 0xFFFFFFFF, 0xFFECEFF1, 0xFFD5DADE, 0xFFFFFFFF, dark = false)
 private val Mist = pageSet(0xFFE6E9EB, 0xFF2A2F33, 0xFF535C63, 0xFFF5F7F8, 0xFFE1E5E8, 0xFFC5CBD0, 0xFFFFFFFF, dark = false)

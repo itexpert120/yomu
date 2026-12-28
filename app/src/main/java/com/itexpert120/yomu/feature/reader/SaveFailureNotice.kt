@@ -3,6 +3,7 @@ package com.itexpert120.yomu.feature.reader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -19,6 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -28,12 +31,14 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.node.Ref
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -129,8 +134,9 @@ internal fun <T : Any> ReaderFloatingNotice(value: T?, onSwipeAway: (() -> Unit)
     val scope = rememberCoroutineScope()
     val pushed = remember(value != null) { Animatable(0f) }
     val back = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val lift by animateDpAsState(LocalReaderNoticeLift.current, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "noticeLift")
     // Unclipped: clipping would move it up in one frame when the system's bars come with the controls.
-    Popup(alignment = Alignment.BottomCenter, properties = PopupProperties(clippingEnabled = false)) {
+    Popup(alignment = Alignment.BottomCenter, offset = IntOffset(0, with(LocalDensity.current) { -lift.roundToPx() }), properties = PopupProperties(clippingEnabled = false)) {
         AnimatedVisibility(visibleState = visibleState, enter = yomuPopupEnter(BottomCenterOrigin), exit = yomuPopupExit(BottomCenterOrigin)) {
             // The padding sits inside the popup window so the shadow isn't clipped by it.
             Box(
@@ -157,5 +163,8 @@ internal fun <T : Any> ReaderFloatingNotice(value: T?, onSwipeAway: (() -> Unit)
         }
     }
 }
+
+/** How far notices stand above the bottom margin, while the progress bar is in it. */
+internal val LocalReaderNoticeLift = compositionLocalOf { 0.dp }
 
 private val BottomCenterOrigin = TransformOrigin(0.5f, 1f)

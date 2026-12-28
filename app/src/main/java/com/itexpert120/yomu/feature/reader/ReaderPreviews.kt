@@ -64,7 +64,7 @@ private val SampleToc = listOf(
 private val SampleSettings = ReaderSettings(layout = ReaderLayout.Paged)
 
 @Composable
-private fun ReaderChromeSample(theme: ReaderThemeMode, controls: Boolean, belowHinge: Dp = 0.dp) {
+private fun ReaderChromeSample(theme: ReaderThemeMode, controls: Boolean, belowHinge: Dp = 0.dp, menu: Boolean = controls) {
     val settings = SampleSettings.copy(theme = theme)
     val actions = ReaderMenuActions({}, {}, {}, {})
     YomuSurfaceTheme(settings.pageColors()) {
@@ -77,16 +77,17 @@ private fun ReaderChromeSample(theme: ReaderThemeMode, controls: Boolean, belowH
                 modifier = Modifier.padding(horizontal = 26.dp, vertical = 82.dp),
             )
             ReaderMarginText(
-                top = if (controls) MarginWords("6 min left in chapter", "left") else MarginWords("The Piper at the Gates of Dawn", "title"),
+                top = if (menu) MarginWords("6 min left in chapter", "left") else MarginWords("The Piper at the Gates of Dawn", "title"),
                 bottom = MarginWords(marginPageLabel("27", "194", 12, tapped = false).takeUnless { controls }, "page"),
                 margins = margins,
                 below = belowHinge,
+                strength = rememberMarginStrength(awake = controls)::value,
             )
-            ReaderBookmarkMark(shown = theme == ReaderThemeMode.Dark, margins)
+            ReaderBookmarkMark(shown = theme == ReaderThemeMode.Dark, margins, rememberMarginStrength(awake = controls)::value)
             if (belowHinge > 0.dp) {
                 ReaderBelowHinge(belowHinge) { ReaderMenuCard("27 of 194", false, actions, Modifier.align(Alignment.Center)) }
             }
-            ReaderControls(controls, controls, margins, "27 of 194", false, {}, {}, actions)
+            ReaderControls(controls, menu, margins, "27 of 194", false, {}, {}, actions, chapterProgress = 0.42)
         }
     }
 }
@@ -118,6 +119,10 @@ private fun ReaderChromeNightPreview() = YomuDesignTheme(themeMode = YomuThemeMo
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun ReaderImmersiveBlackPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { ReaderChromeSample(ReaderThemeMode.Black, controls = false) }
+
+@Preview(widthDp = 390, heightDp = 844)
+@Composable
+private fun ReaderProgressBarPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReaderChromeSample(ReaderThemeMode.Sepia, controls = true, menu = false) }
 
 @Preview(widthDp = 1280, heightDp = 800)
 @Composable
