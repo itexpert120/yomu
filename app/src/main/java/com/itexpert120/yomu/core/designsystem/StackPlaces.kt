@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
@@ -107,7 +108,8 @@ fun StackPlaces(
                     Modifier
                         .onPlaced { bounds[index] = it.boundsInParent() }
                         .heightIn(min = 48.dp)
-                        .yomuPressable(onClick = { onSelect(index) }, role = Role.Tab, shape = CircleShape, pressOutset = 0.dp)
+                        // The pill gliding here is the answer to a tap; no tint under it.
+                        .yomuPressable(onClick = { onSelect(index) }, role = Role.Tab, shape = CircleShape, pressOutset = 0.dp, pressColor = Color.Transparent)
                         .semantics { this.selected = here }
                         .padding(horizontal = PlaceInset),
                     contentAlignment = Alignment.Center,

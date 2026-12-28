@@ -12,13 +12,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -103,23 +107,28 @@ fun YomuNavigationBarItem(
     selectedIcon: ImageVector = icon,
 ) {
     val stack = YomuTheme.stack
-    ShortNavigationBarItem(
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier,
-        icon = { Icon(if (selected) selectedIcon else icon, contentDescription = null) },
-        label = { YomuNavigationLabel(label) },
-        // Active is ink with the filled icon; there is no indicator.
-        colors = ShortNavigationBarItemDefaults.colors(
-            selectedIconColor = stack.ink,
-            selectedTextColorTopIconPosition = stack.ink,
-            selectedTextColorStartIconPosition = stack.ink,
-            selectedIndicatorColor = Color.Transparent,
-            unselectedIconColor = stack.muted,
-            unselectedTextColor = stack.muted,
-        ),
-    )
+    CompositionLocalProvider(LocalRippleConfiguration provides QuietPress) {
+        ShortNavigationBarItem(
+            selected = selected,
+            onClick = onClick,
+            modifier = modifier,
+            icon = { Icon(if (selected) selectedIcon else icon, contentDescription = null) },
+            label = { YomuNavigationLabel(label) },
+            // Active is ink with the filled icon; there is no indicator.
+            colors = ShortNavigationBarItemDefaults.colors(
+                selectedIconColor = stack.ink,
+                selectedTextColorTopIconPosition = stack.ink,
+                selectedTextColorStartIconPosition = stack.ink,
+                selectedIndicatorColor = Color.Transparent,
+                unselectedIconColor = stack.muted,
+                unselectedTextColor = stack.muted,
+            ),
+        )
+    }
 }
+
+// The icon filling in answers a tap; only keyboard focus and a mouse's hover show Material's tint.
+private val QuietPress = RippleConfiguration(rippleAlpha = RippleAlpha(draggedAlpha = 0f, focusedAlpha = 0.1f, hoveredAlpha = 0.08f, pressedAlpha = 0f))
 
 @Composable
 private fun YomuNavigationLabel(label: String) {

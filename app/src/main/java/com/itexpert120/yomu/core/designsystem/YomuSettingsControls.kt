@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -58,6 +60,8 @@ fun YomuTogglePill(
         },
         modifier = modifier,
         enabled = enabled,
+        // Nothing to see: a thumb with something in it keeps one size, where Material shrinks a bare one when off.
+        thumbContent = { Spacer(Modifier.size(SwitchDefaults.IconSize)) },
         // Stack: on is an ink track with a white thumb, off the grey track; no thumb icons.
         colors = SwitchDefaults.colors(
             checkedTrackColor = stack.ink,
