@@ -26,7 +26,7 @@ A named group of books the person makes; a book can be in many. Sync carries a b
 _Avoid_: Shelf (except as that wire key), group, tag
 
 **Library tab**:
-A view of the library: All, a shelf status, or a collection. Order, hidden tabs and the last tab are device-local.
+One part of the Library page: **Default** (books in no collection; its stored key is still `all`) or a collection. Order, hidden tabs and the last tab are device-local.
 
 **Organize**:
 Setting manual status and collection membership for one or many books.
@@ -53,14 +53,14 @@ _Avoid_: Resource, page, spine item (when you mean a chapter)
 Whether a chapter counts as read: read by reaching its end, or marked read by hand (including "mark to here"). One rule decides it for Book details, Statistics and sync.
 
 **Book progress**:
-Progress through the whole book, weighted by chapter/resource length; 100% makes the book Finished unless a manual status is set.
+Progress through the whole book, weighted by chapter/resource length; reaching the end of the last file makes the book Finished unless a manual status is set. Shown as a page ("149 of 480"), not a percentage.
 _Avoid_: Total progression (Readium's raw value)
 
 **Annotation**:
 A bookmark or a highlight.
 
 **Word lookup**:
-Looking up a single selected word in the dictionary; a multi-word selection goes to web search instead.
+Looking up selected text without leaving the page: a word opens on the dictionary, a short phrase on Wikipedia. Longer text goes to web search.
 
 **Reading defaults**:
 The global reader settings; a book can carry a **per-book override** on top.

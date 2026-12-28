@@ -30,5 +30,17 @@ emulators for trustworthy performance numbers; to verify harness correctness on 
 .\gradlew.bat :benchmark:connectedBenchmarkAndroidTest "-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR"
 ```
 
-Emulator results are functional evidence, not reference-hardware performance acceptance.
-Baseline profiles and the roadmap's 30%/20% improvement targets remain unmeasured.
+Emulator results show that the harness works, not how fast the app is. The roadmap's 30%/20% improvement targets
+haven't been measured on real devices.
+
+## Library and Baseline Profile
+
+`LibraryBenchmark` covers the library. `BaselineProfileGenerator` writes the profile checked in under
+`app/src/release/generated/baselineProfiles`:
+
+```powershell
+.\gradlew.bat :app:generateBaselineProfile "-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR"
+```
+
+**These builds use the app's own id, so running them wipes the library on that device.** Generate the profile again
+after large changes to start-up, the library or opening a book.

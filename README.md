@@ -1,37 +1,42 @@
 # Open Reader
 
-A native Android **EPUB reader** built with Kotlin and Jetpack Compose — polished, reader-first, and tablet-minded, using Material 3 Expressive through an app-owned design system.
+A native Android EPUB reader, built with Kotlin and Jetpack Compose for phones and tablets. The book fills the screen; everything else waits until you ask for it.
 
-## Status
+## What it does
 
-Open Reader is a working reader, not a prototype. It has a real persisted library, book details, and a Readium-backed reading experience with deep appearance controls.
+- **Read:** pages that curl, slide or scroll, two pages side by side on a wide screen, six page themes plus your own, five reading fonts plus any from Google Fonts, and control over spacing, margins and alignment.
+- **Find your place:** contents with read marks, bookmarks, search in the book, printed page numbers where the book has them, and a way back after every jump.
+- **Understand:** dictionary, Wikipedia, your device's translation app, footnotes in place, and full-screen pictures.
+- **Annotate:** highlights in four styles with notes; export to Markdown, HTML or JSON.
+- **Keep a library:** collections, reading status, search and sorting. Open or share an EPUB from any app to add it.
+- **Look back:** the books and hours of your year, every day you read, and your pace.
+- **Sync, if you want it:** no account, just a 12-word phrase. Everything is encrypted before it leaves the device.
 
-**Built**
+Reading works offline, and there are no ads or tracking. See [PRIVACY.md](PRIVACY.md).
 
-- **Library** — Room-backed, SAF multi-file import (copied to app-private storage, sha256 dedup), Coil cover art, search, sort (Recent/Title/Author/Unread), group by author, adaptive grid columns (Auto + manual) and list view, multi-select with bulk actions, continue-reading hero.
-- **Book details** — cover viewer (full-screen + save to gallery), metadata + edit, reading progress, a virtualized **table of contents** with persistent logical-chapter percentages and read/unread counts, multi-select read/unread (including "mark up to here"), and jump-to-chapter.
-- **Reader** — EPUB rendered via **Readium** behind the app-owned reader boundary; locator persisted/restored; immersive chrome; contents, bookmarks, highlights, full-text search, dictionary/TTS, footnotes, advanced typography, custom themes/fonts, brightness, and scroll/paged layouts. Settings resolve as a global default overridden **per-book**.
-- **Statistics** — streamlined overview and entry metrics with retained recent-reading history.
-- **Settings / About**, a custom design system, and a component **DevGallery**.
-
-**Not yet** — OPDS catalogs, non-EPUB formats, cross-device sync, Room FTS metadata search, baseline profiles, and reference-hardware performance acceptance. Fixture-backed reader benchmarks are implemented; see [`docs/reader-benchmarks.md`](docs/reader-benchmarks.md) and [`docs/roadmap.md`](docs/roadmap.md).
-
-## Tech
-
-Java 17 with core-library desugaring; Kotlin, Compose Material 3 Expressive, Hilt, Room, DataStore, Navigation Compose, Coil, and Readium. The application lives in `:app`, with a separate `:benchmark` test module. Pinned dependency versions live in `gradle/libs.versions.toml`; SDK levels and variants live in `app/build.gradle.kts`.
+Not built yet: controls for reading a whole book aloud, OPDS catalogues, and formats other than EPUB. See the [roadmap](docs/roadmap.md).
 
 ## Build
 
-Use the Gradle wrapper (`./gradlew` on Bash, `.\gradlew.bat` on PowerShell):
+You need JDK 17 and the Android SDK (platform 37.1). Use `.\gradlew.bat` in PowerShell.
 
 ```bash
-./gradlew assembleDebug          # build debug APK
-./gradlew installDebug           # build + install on a connected device/emulator
-./gradlew :app:compileDebugKotlin  # fast compile-only check
-./gradlew test                   # JVM unit tests
-./gradlew lint                   # Android lint
+./gradlew assembleDebug            # build a debug APK
+./gradlew installDebug             # build and install on a connected device
+./gradlew :app:compileDebugKotlin  # quick compile check
+./gradlew test                     # JVM unit tests
+./gradlew lint                     # Android lint
+./gradlew spotlessApply            # format
 ```
 
-## Structure & docs
+Android 8.0 (API 26) and up. The page curl needs Android 13.
 
-The `:app` module is layered `core/` → `data/`/`domain/` → `feature/`, with the EPUB engine confined to `data/reader/readium`. See [`docs/`](docs/README.md) for product, design, architecture, and roadmap guidance. Contributor guidance lives in [`AGENTS.md`](AGENTS.md).
+## Code
+
+| Module | |
+|---|---|
+| `:app` | The app: `core`, `data`, `domain`, `feature` |
+| `:reader-engine` | The reading page, built on [foliate-js](https://github.com/johnfactotum/foliate-js) |
+| `:benchmark` | Benchmarks and the Baseline Profile |
+
+It uses Hilt, Room, DataStore, Navigation Compose, Coil, Readium and Convex. Start with [docs/](docs/README.md); [CONTEXT.md](CONTEXT.md) explains the words used in the code. Inside the code the project is called "Yomu".

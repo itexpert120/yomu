@@ -2,25 +2,23 @@
 
 Last researched: 2026-06-18
 
-This document records the initial library choices for a native Android EPUB reader. The goal is to move fast without locking the product UI to a third-party reader UI.
+Why each library was chosen, researched in June 2026. The status below is current; the sections after it are the original research.
 
 ## Implementation status (current)
 
-The recommended stack has been ADOPTED. Pinned versions in use:
+Versions are in `gradle/libs.versions.toml`.
 
-- Readium 3.3.0 — EPUB engine, hidden behind a Yomu-owned `ReaderEngine` boundary (`core/reader/Reader.kt`; the only Readium-importing package is `data/reader/readium`). Modules used: `readium-shared`, `readium-streamer`, `readium-navigator`.
-- Room 2.8.4 — library database (books, per-chapter read state, reader settings); schema export to `app/schemas`.
-- Hilt 2.59.2 — dependency injection (modules in `app/di/`).
-- Coil 3.5.0 — covers and images (`coil-compose`).
-- DataStore Preferences 1.2.1 — app/reader settings.
-- Navigation Compose 2.9.8 — type-safe routes.
-- kotlinx.serialization — routes and serialized data.
-- SAF — book import with sha256 dedup.
-- Five bundled reading fonts (Lora, Karla, Rubik, Cardo, Nunito) in `app/src/main/assets/fonts/`, registered with Readium.
+**In use**
 
-NOT yet adopted: Room FTS for search, in-book search, WorkManager-based import (import is currently in-process), Paging 3, EPUBCheck, jsoup, Okio, baseline profiles / macrobenchmark, and any TTS / OPDS / PDF / LCP modules. The per-library sections below keep these as forward-looking options.
+- **foliate-js** (MIT, vendored in `:reader-engine`): the default reader. It came after this research; it opens books faster than Readium and allows the page curl, fixed-layout books and our own text selection.
+- **Readium**: the fallback reader, and metadata, covers and contents at import.
+- **Room, DataStore, Hilt, Navigation Compose, Coil, kotlinx.serialization**, and the Storage Access Framework for import.
+- **Convex** for sync, **CameraX** and **ZXing** for its QR codes, **media3** for the read-aloud service.
+- **androidx.webkit** (WebView start-up), **androidx.window** (folding screens), **Macrobenchmark** and a **Baseline Profile**.
 
-## Summary Recommendation
+**Considered, not in use:** Room FTS, WorkManager, Paging 3, EPUBCheck, jsoup, Okio, and Readium's OPDS, PDF, LCP and TTS modules.
+
+## Summary Recommendation (June 2026)
 
 Use Readium Kotlin Toolkit as the EPUB engine, but hide it behind our own `ReaderEngine` interface. Use Jetpack Compose for the app chrome, library, panels, settings, and custom design system. Use Room for structured library data, DataStore for lightweight preferences, SAF for importing books, Coil for covers/background images, Hilt for dependency injection, and Kotlin coroutines/Flow for state.
 
@@ -28,7 +26,7 @@ The key architectural decision is that Yomu owns the UI. Readium should open, pa
 
 ## EPUB Engine
 
-### Adopted: Readium Kotlin Toolkit (3.3.0)
+### Chosen first: Readium Kotlin Toolkit (now the fallback)
 
 Source links:
 
@@ -47,7 +45,7 @@ Why:
 - Provides EPUB navigator preferences such as font, color, scrolling/paging, and layout behavior.
 - Supports custom EPUB font families through served assets.
 - Supports Android/ChromeOS, which fits tablet optimization.
-- Adopted at version 3.3.0, hosted behind the Yomu `ReaderEngine` boundary.
+- Sits behind the `ReaderEngine` boundary, which is what later let foliate-js replace it as the default.
 
 Important constraints:
 
@@ -83,7 +81,7 @@ Why not first choice:
 - It risks forcing its UI and internal architecture onto Yomu.
 - It is useful as a reference for features, not as the core engine for a custom design language.
 
-### Alternative: custom parser plus WebView/Compose renderer
+### Not chosen: custom parser plus WebView/Compose renderer
 
 Why not first choice:
 
@@ -150,18 +148,9 @@ Guidance:
 - Keep business logic in ViewModels/domain/data, not composables.
 - Build adaptive layouts for phone, tablet, foldable, landscape, and multi-window.
 
-### Material 3 Expressive
+### Material 3
 
-Use case:
-
-- Material 3 Expressive is the app-wide interaction and theming foundation.
-- Yomu wrappers own product-level colors, spacing, shapes, adaptive behavior, and repeated semantics.
-- Native Material components remain underneath the wrappers so touch targets, focus, accessibility, ripple, and system behavior stay platform-consistent.
-
-Constraint:
-
-- Do not introduce a second feature-level token system.
-- Keep custom drawing and gesture code limited to reader-specific surfaces, HSV color picking, image manipulation, and other cases with no suitable Material component.
+Used underneath Stack, the app's own design system, for behaviour: touch targets, focus, semantics and springs. See [Design language](design-language.md).
 
 ## Persistence
 
@@ -389,7 +378,7 @@ Use cases:
 - Reader engine fake tests.
 - Room migration tests.
 
-### Recommended later: Macrobenchmark and Baseline Profiles
+### Macrobenchmark and Baseline Profiles
 
 Source link:
 
@@ -402,12 +391,3 @@ Use case:
 - Reader open latency.
 - Settings panel animation jank.
 
-## Initial Dependency Spike
-
-This spike is complete — Readium 3.3.0 is integrated and shipping. The questions it answered, for the record:
-
-- Kotlin 2.4.0 / AGP 9.2.1 consume Readium 3.3.0 from Maven Central (the relevant build wrinkle was Hilt aggregation under Kotlin 2.4.0 metadata, resolved with `enableAggregatingTask = false`, not Readium itself).
-- The Readium navigator Fragment is hosted inside the Compose reader screen via `ReaderNavigatorHost`.
-- The reader observes the current locator and persists/restores reading position.
-- Typography/theme preferences are submitted through a Yomu settings layer mapped onto Readium preferences.
-- Edge taps and scroll/paged behavior are driven by Yomu chrome.

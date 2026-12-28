@@ -2,6 +2,8 @@
 
 This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
 
+> **Read `CLAUDE.md` first.** It is kept in step with the code, and it wins wherever this file differs. Parts of this file are out of date: the default reader is now foliate-js (Readium is the fallback), Room is at version 20, sync and collections exist, and the look is Stack, described in `docs/design-language.md`, not Material 3 Expressive.
+
 ## What This Is
 
 Open Reader (formerly Yomu) is a native Android EPUB reader (Kotlin + Jetpack Compose). The product intent is a polished, reader-first, tablet-optimized app with a recognizably native Android feel, following Material 3 Expressive principles while retaining reader-specific comfort surfaces. Internal Kotlin packages and `Yomu*` design-system identifiers retain their established names for source and data compatibility. See `docs/` for the full product/design/architecture specs — `docs/README.md` is the entry point.

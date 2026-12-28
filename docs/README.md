@@ -1,56 +1,37 @@
-# Open Reader Planning Docs
+# Open Reader docs
 
-Open Reader is a native Android EPUB reader built with Kotlin, Jetpack Compose, and Material 3 Expressive, with reader-specific comfort surfaces. These docs distinguish implemented behavior from future product, architecture, and performance targets; consult each document's current-status section before using its planning sections.
+Open Reader is a native Android EPUB reader (Kotlin, Jetpack Compose). These docs describe the app as it is in the code; ideas that aren't built live only in the [Roadmap](roadmap.md).
 
-## Current Project State
+"Yomu" is the package, codebase and design-system name. People only ever see "Open Reader".
 
-Open Reader is now a **working EPUB reader**, not a static prototype. The `:app` module contains the custom design system plus a real, persisted library and a Readium-backed reader; `:benchmark` contains macrobenchmark harnesses and generated EPUB fixtures.
+## Where things stand
 
-Current technical baseline:
+Checked against the source on 28 December 2026.
 
-- Android application module: `:app`, namespace `com.itexpert120.yomu`, Jetpack Compose UI
-- Toolchain: Java 17 with core-library desugaring, Kotlin, Compose Material 3 Expressive, and KSP. Use `gradle/libs.versions.toml` and `app/build.gradle.kts` for current versions and SDK levels.
-- DI: **Hilt** (`@HiltAndroidApp`, `@HiltViewModel`, modules in `app/di/`)
-- Persistence: **Room v16**, including independent lifetime reading totals and session-write receipts, plus compatibility-only v13 sync tables; additive migrations 1→16 and **DataStore**. See [Data Model](data-model.md).
-- Navigation: **Navigation Compose** with type-safe `@Serializable` routes, seamless horizontal
-  screen transitions, and ordinary back callbacks for local transient states
-- Reader engine: **Readium 3.3.0** behind a Yomu `ReaderEngine` boundary (only `data/reader/readium` imports Readium); `EpubNavigatorFragment` hosted in Compose
-- Images: **Coil 3** for covers; **SAF** import with sha256 dedup
-- Custom design system: `core/designsystem` (`YomuDesignTheme`, tokens, surface/control/card primitives) applied across every screen
-- Features: mature library and book details; reader with contents, bookmarks, highlights, full-text search, dictionary/TTS, advanced typography, custom themes/fonts, and immersive chrome; settings, about, and reading statistics with history
-- DevGallery component harness (`app/devgallery`); edge-to-edge with theme-aware system bar icons; real app launcher icon
+- **Modules:** `:app`, `:reader-engine` (the foliate-js reader page, page curl, fast in-book search) and `:benchmark` (macrobenchmarks, Baseline Profile generator).
+- **Toolchain:** Java 17 with core-library desugaring, `minSdk 26`, `compileSdk`/`targetSdk 37`. Versions are in `gradle/libs.versions.toml`.
+- **Reader engine:** foliate-js in a WebView by default; Readium is the fallback (About → Diagnostics) and still supplies metadata, covers and contents. Both sit behind `core/reader`.
+- **Storage:** Room v20 with additive migrations from v1, and Preferences DataStore.
+- **Look:** Stack, Open Reader's own design system: neutral greys and ink, colour only from covers and reading themes. Material 3 is used underneath for behaviour.
+- **Network:** the dictionary, Wikipedia, Google Fonts, and optional end-to-end-encrypted sync. Reading works offline.
 
-**Not yet built:** OPDS catalogs, non-EPUB formats, cross-device sync, Room FTS metadata search, and baseline profiles. Reader-open tracing and fixture-backed launch benchmarks are implemented; reference-hardware performance targets remain unmeasured. See [Reader Benchmarks](reader-benchmarks.md) and the [Roadmap](roadmap.md).
+Not built: a screen for whole-book read-aloud (its player and service exist), OPDS catalogues, and formats other than EPUB. See the [Roadmap](roadmap.md).
 
-## Planning Documents
+## The documents
 
-- [Library Research](library-research.md): EPUB, Android, UI, storage, persistence, image, search, and testing library decisions.
-- [Design Language](design-language.md): Material 3 Expressive direction, compatibility tokens, reader-specific surfaces, motion, and adaptive behavior.
-- [App Architecture](app-architecture.md): layers, package/module boundaries, UI state flow, reader engine boundary, and feature ownership.
-- [Android Build Patterns](android-build-patterns.md): Gradle/module conventions, dependency governance, Compose conventions, DI, testing, and performance setup.
-- [Reader Feature Spec](reader-feature-spec.md): reader UI, reading modes, settings panels, TOC, highlights, bookmarks, progress, themes, and quick actions.
-- [Data Model](data-model.md): entities, relationships, settings layering, theme model, and persistence strategy.
-- [Roadmap](roadmap.md): implementation phases and acceptance criteria.
+| Document | What it is for |
+|---|---|
+| [UI rules](design/ui-rules.md) | The rules every screen is designed against. Read before changing any UI. |
+| [Design language](design-language.md) | Stack: colours, type, shapes, motion, and which primitive to use. |
+| [Reader feature spec](reader-feature-spec.md) | What the reader, library and book pages do. |
+| [App architecture](app-architecture.md) | Layers, the reader engine boundary, who owns what, reliability rules. |
+| [Data model](data-model.md) | Room tables, migrations, preferences, deletion. |
+| [Sync](sync.md) | The sync phrase, encryption, records and conflict rules. |
+| [Navigation and motion](navigation-motion-plan.md) | Back behaviour and how screens move. |
+| [Android build patterns](android-build-patterns.md) | Gradle, Compose, DI and testing conventions. |
+| [Library research](library-research.md) | Why each library was chosen. |
+| [Reader benchmarks](reader-benchmarks.md) | Running the benchmarks and the Baseline Profile. |
+| [Play Store checklist](play-store-release-checklist.md) | Before each upload. |
+| [Roadmap](roadmap.md) | Done, and not done. |
 
-## North Star
-
-The app should feel like a polished custom-native reading product:
-
-- Clean and minimalist.
-- Strongly reader-first.
-- Tablet optimized from the start.
-- Native Material 3 Expressive UI with reader-specific comfort surfaces.
-- Smooth, restrained animations.
-- Fast library browsing inspired by media apps.
-- Deep typography and theme controls for serious readers.
-
-## Non-Goals
-
-- Do not build a custom EPUB renderer from scratch — Readium is validated and in use.
-- Do not implement every advanced setting before the reading surface is stable.
-- Do not over-modularize the Gradle project; the single `:app` module is intentional for now.
-- Preserve EPUB comfort while using native Material interactions for app chrome.
-
-## Next Engineering Goal
-
-The next focus is performance hardening and optional expansion such as OPDS, additional formats, and sync, without weakening the offline-first reader experience.
+`CLAUDE.md` at the repository root holds the finest implementation detail, and `CONTEXT.md` the product's vocabulary.

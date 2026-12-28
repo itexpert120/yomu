@@ -1,8 +1,15 @@
 # Roadmap
 
-This roadmap keeps Yomu from starting with EPUB complexity before the product language is clear.
+What has been built, phase by phase, and what hasn't. The goals and deliverables are kept as they were first written; each **Status** says what is true now.
 
-**Overall status (current):** Phases 0–8 are substantially complete. Open Reader includes the Material 3 Expressive migration baseline on the `v2` branch, a Yomu compatibility layer, Room-backed library, hardened SAF import, Readium reader, contents, bookmarks, highlights, full-text search, dictionary/TTS, advanced typography, custom themes/fonts, and reading statistics with history. The December 2026 redesign round (Home, Settings, Statistics, Book Details as a page, tablets laid out like Apple Books, a book opening from its cover, page counts for percents) is in, followed by a motion pass over the phone: no overshoot anywhere, theme changes crossfade, nothing jumps when books are picked. The next v2 work is guided screen-by-screen visual redesign, with later phases still focused on performance and optional expansion such as OPDS, additional formats, and sync.
+**Overall status (28 December 2026):** Phases 0 to 7 and 13 are complete. Phases 8, 9 and 11 are mostly done. Phase 10 hasn't been started, apart from its statistics. Several of phase 12's options are built, sync among them.
+
+**Known gaps**
+
+- Whole-book read-aloud has a player and a media service but no controls, so nobody can start it.
+- `books.series` is never filled in at import.
+- A book is Finished only at the end of its last file, so one with notes or a preview chapter after the story tends to stay on Reading.
+- Volume keys, page-turner remotes and keyboards don't turn pages.
 
 ## Phase 0: Project Baseline
 
@@ -70,7 +77,7 @@ Acceptance criteria:
 - Font/theme/page/status settings visibly affect fake reader.
 - Reader chrome motion feels clean and non-intrusive.
 
-**Status: Superseded — done with the real engine.** Rather than a fake reader, the reader was built directly on Readium (Phase 6). Paged/scrolled modes switch, font/theme/brightness/chrome settings visibly affect real content, and the custom chrome (permanent top bar, optional footer, controls sheet) is in place.
+**Status: Superseded — done with the real engine.** Rather than a fake reader, the reader was built directly on Readium (Phase 6). Paged/scrolled modes switch, font/theme/brightness/chrome settings visibly affect real content, and the custom chrome is in place.
 
 ## Phase 3: Static Library Mock
 
@@ -93,7 +100,7 @@ Acceptance criteria:
 - Library feels closer to a polished media app than a file picker.
 - Tablet layout has its places along the top (no sidebar), full-width content, and an optional book pane.
 
-**Status: Complete (now backed by real data).** Library Comfortable/Compact/Cover-only grid and List modes, continue-reading hero, search, sort (Recent/Title/Author/Unread), group (None/Author), orientation-specific adaptive grid columns (Auto + 2–7), multi-select with bulk actions, and a full book-details screen are all implemented and backed by Room rather than fake data.
+**Status: Complete (real data).** Home with the books in progress; the Library page with four views, search, sort (Recent, Title, Author, Unread), automatic or fixed columns, selection and collections; and Book details as a page of its own.
 
 ## Phase 4: Settings And Theme Model
 
@@ -114,7 +121,7 @@ Acceptance criteria:
 - Settings resolution supports global, theme, book, mode, and session layers.
 - UI can show inactive/unsupported setting states.
 
-**Status: Complete (simplified layering).** `ReaderSettings` (+ `ReaderLayout`/`ReaderThemeMode`/`ReaderFont`), `LibraryPreferences`, and app theme models exist. Reader settings resolve as global default (DataStore) ⊕ per-book override (Room `reader_settings`), per-book-on-edit. Theme presets (Light/Dark/Sepia/Black/Custom with custom bg/text). Legacy accent data remains for compatibility; active app colors use fixed Material 3 light/dark schemes by default with an Android 12+ dynamic-colours opt-in that applies to both modes. The full global→theme→book→mode→session stack is collapsed to global + per-book for now.
+**Status: Complete (simplified layering).** `ReaderSettings` (+ `ReaderLayout`/`ReaderThemeMode`/`ReaderFont`), `LibraryPreferences`, and app theme models exist. Reader settings resolve as global default (DataStore) ⊕ per-book override (Room `reader_settings`), per-book-on-edit. There are six built-in reading themes plus saved ones. The app itself is neutral in Light, Dark and pure black; the accent and dynamic colour options were removed. The planned stack of layers was dropped on purpose: a book's settings replace the defaults.
 
 ## Phase 5: Data Layer And Import
 
@@ -137,7 +144,7 @@ Acceptance criteria:
 - Imported book appears in library with metadata/cover if available.
 - Duplicate imports are detected.
 
-**Status: Complete.** Room schema (`books`, `chapter_reads`, `reader_settings`) with migrations and schema export; `RoomBookRepository`; SAF multi-file import via `domain/imports/ImportBooksUseCase` copying into app-private storage with sha256 dedup; cover/metadata extraction through Readium; covers rendered with Coil.
+**Status: Complete.** Room schema with migrations and schema export; `RoomBookRepository`; SAF multi-file import via `domain/imports/ImportBooksUseCase` copying into app-private storage with sha256 dedup; cover/metadata extraction through Readium; covers rendered with Coil.
 
 ## Phase 6: Readium Integration Spike
 
@@ -164,7 +171,7 @@ Acceptance criteria:
 - Progress persists after closing/reopening.
 - TOC navigation works.
 
-**Status: Complete.** `ReaderEngine`/`ReaderSession` interfaces with a Readium implementation (`data/reader/readium`, the only Readium importer); `EpubNavigatorFragment` hosted in Compose (`ReaderNavigatorHost`); locator persisted/restored; TOC extraction + jump-to-chapter; progression seek. Chrome is fully custom/Compose-owned.
+**Status: Complete, and since replaced as the default.** The `ReaderEngine` and `ReaderSession` interfaces let foliate-js take over as the default engine. Readium remains as the fallback and for metadata.
 
 ## Phase 7: Core Reader Features
 
@@ -187,7 +194,7 @@ Acceptance criteria:
 - User can read, bookmark, highlight, resume, search, and customize appearance.
 - Settings persist correctly.
 
-**Status: Complete.** Font/theme settings, scrolled/paged layouts, header/footer options, resume, immersive chrome, persistent chapter state, contents, bookmarks, highlights, and in-book search are implemented.
+**Status: Complete.** Bookmarks, highlights with styles and notes, search, contents, themes, fonts, paged and scrolled reading. The header and footer options were removed: the page shows only the chapter and the page number.
 
 ## Phase 8: Advanced Layout And Themes
 
@@ -217,7 +224,7 @@ Acceptance criteria:
 - Unsupported settings show clear inactive state.
 - Tablet multi-column reading is comfortable.
 
-**Status: Partial.** Custom themes, bundled fonts, Google Fonts installs, and the core advanced typography (line height, page margins, paragraph spacing, alignment) are done. Word/letter spacing, text indent, hyphenation, multi-column, and dark-mode image inversion are not yet built.
+**Status: Mostly complete.** Done: custom themes, bundled and Google fonts, line height, margins, paragraph spacing, alignment and justification, automatic hyphenation, two pages in landscape, and line art adapted to dark pages. Not built: word and letter spacing, text indent, font weight, fonts from the reader's own files, and background images.
 
 ## Phase 9: Library Management Depth
 
@@ -239,7 +246,7 @@ Acceptance criteria:
 
 - User can manage a large local EPUB collection without feeling like they are managing files manually.
 
-**Status: Partial.** Sort/filter, search, multi-select bulk actions, and **collections** are done: one Library page with uncollected books on top and a row per user collection (orderable, hideable), many-to-many collection membership, manual On hold / Dropped status, and bulk assignment via Organize — all synced. Author grouping was removed in favour of collections. Nested groups, series grouping (intentionally removed for now), and optional Room FTS indexing are pending.
+**Status: Mostly complete.** Done: sort, search, bulk actions, metadata editing, and synced collections with On hold and Dropped. Author grouping was replaced by collections. Not built: series (the field exists but import leaves it empty), nested groups, folder import, and Room FTS.
 
 ## Phase 10: Advanced Reading Modes
 
@@ -260,7 +267,7 @@ Acceptance criteria:
 - Paragraph/speed modes are reliable and resumable.
 - Switching modes does not lose reading position.
 
-**Status: Not started.**
+**Status: Not started**, except the statistics.
 
 ## Phase 11: Performance And Polish
 
@@ -284,24 +291,37 @@ Acceptance criteria:
 - Reader opens quickly enough for daily use.
 - Settings/theme changes do not visibly jank.
 
-**Status: Partial.** The on-demand reader-open path now resolves target/settings concurrently, reuses a persisted TOC/resource-weight cache, creates the navigator in one asynchronous transaction, preloads only the active bundled upright font, and reveals one generation-safe page after critical styling plus the next WebView pre-draw. `ReaderOpenTrace` markers cover tap/navigation, target/settings, publication/cache preparation, fragment attach, resource load, bootstrap, pre-draw, and final reveal. The `:benchmark` module generates normal and 1,500-chapter stress EPUB fixtures and contains Library Resume, Book Details Resume, and non-current chapter harnesses. Baseline profiles, seeded-device fixture automation, and the 30%/20% performance acceptance run remain to be measured on reference hardware.
+**Status: Mostly complete.** Books are prepared before they are tapped, contents and chapter sizes are cached, and a Baseline Profile is checked in (`app/src/release/generated/baselineProfiles`). `:benchmark` covers opening a book and the library. Not done: measuring on real reference devices.
 
 ## Phase 12: Optional Expansion
 
-Possible later features:
+| | |
+|---|---|
+| Sync | Built: a 12-word phrase, end-to-end encrypted. See [Sync](sync.md). |
+| Notes and export | Built: notes on highlights; Markdown, HTML and JSON export; JSON and Calibre import. |
+| Reading statistics | Built. Goals are not. |
+| Read aloud | Selections only. Whole-book playback has no controls yet. |
+| OPDS catalogues | Not built |
+| PDF, audiobooks | Not built |
+| Settings export and import | Not built; sync covers most of it |
+| LCP DRM | Not built |
 
-- OPDS catalogs.
-- PDF support.
-- Audiobook support.
-- TTS/read aloud.
-- Sync.
-- Export/import settings.
-- Notes system.
-- Reading goals/stats.
-- LCP DRM if required.
+## Ideas from Kobalt (not decided)
 
-These should not distract from the first EPUB reader product.
+[Kobalt](https://github.com/nicoverbruggen/kobalt) is an open-source EPUB reader for e-ink devices. Compared on 28 December 2026, these are the parts worth considering. None is planned until chosen.
+
+1. Turn pages with volume keys, page-turner remotes and keyboards.
+2. Let a book finish at the end of the story, not its last file.
+3. Read series and volume number at import, and sort by them.
+4. Controls for whole-book read-aloud.
+5. Fonts from the reader's own files, and importing a folder.
+6. An offline dictionary, and a list of looked-up words.
+7. Search only up to the current page, and whole-word search.
+8. Even out books whose own text size is unusually large or small.
+9. Brightness by sliding along the page's edge, and a warmer screen at night.
+
+Its own source is MIT, but its rendering engine is GPL and the combined app AGPL. Take ideas, not engine code.
 
 ## Phase 13: Mihon-Inspired Tablet Adaptation
 
-**Status: Complete.** A shared 720dp two-pane primitive now caps the leading pane at 450dp and keeps pane scrolling independent. Tablet-only Settings master–detail, flexible Book Details sizing with a 176dp cover, compact Statistics overview/history panes, and adaptive centered dialogs capped at 460dp are implemented while phone layouts remain single-pane. Library preferences migrate legacy `Grid`/`library_columns` values and expose four view modes plus portrait/landscape column controls.
+**Status: Complete, then redesigned.** Tablets now follow Apple Books on iPad: places along the top, a book beside the library in landscape, Settings and Statistics in two columns from 840dp, and sheets at the side.

@@ -21,8 +21,8 @@ exercised on an emulator camera in a minified build, not yet re-checked on a phy
 - **Protocol:** `backend/convex/sync.ts` has `PROTOCOL` / `MIN_CLIENT_PROTOCOL`; the app has
   `SyncProtocol.VERSION` / `MIN_SERVER` (`data/sync/SyncTransport.kt`). Every call carries the
   app's version; the server rejects older apps with `client_outdated`, and the app checks
-  `sync:info` before syncing. Raising `MIN_CLIENT_PROTOCOL` makes older apps show "Update Yomu to
-  keep syncing" (no link, by design) while keeping their changes locally; a server older than the
+  `sync:info` before syncing. Raising `MIN_CLIENT_PROTOCOL` makes older apps show "Update Open
+  Reader to keep syncing" (no link, by design) while keeping their changes locally; a server older than the
   app shows "Sync is temporarily unavailable".
 - **Connection:** the app talks to Convex's native client (`MobileConvexClient`) directly. That
   client never recovers once its socket dies with the network, so the transport rebuilds it when
@@ -91,25 +91,25 @@ when that file is imported.
 | `meta/<sha>` | User-edited title, subtitle, author, description (written only on edit, so a fresh import can't overwrite an edit). Cover images are files and don't sync. |
 | `progress/<sha>` | Portable locator, book/total progression, current chapter, started/finished/last-opened times, and the device label for the prompt (the user's device name, falling back to the hardware model). |
 | `chapter/<sha>\|<chapterId>` | One chapter's read mark and progress (progress, updated time, manual flag); a chapter with neither is a tombstone. One record per chapter, so two devices changing different chapters of the same book both keep their changes. On first contact, pre-sync state merges (read on either side, furthest progress). |
-| `bookmark/<id>`, `highlight/<id>` | One record each (ids are UUIDs); deletions sync as tombstones. |
+| `bookmark/<id>`, `highlight/<id>` | One record each (ids are UUIDs), highlights with their colour, style and note; deletions sync as tombstones. |
 | `bookSettings/<sha>` | Per-book reader settings override, minus device-specific fields. |
 | `shelf/<sha>` | The book's collections (sorted ids) and manual status (On hold / Dropped), applied as one unit; a book in no collection and with no status has no record. |
 | `collection/<id>` | A user collection's name and position (ids are UUIDs); deleting one removes its memberships on every device. |
 | `session/<id>` | One reading session (book, start, seconds, and the pages read where they were counted). Rollups (days, totals) are rebuilt from sessions on each device. |
 | `settings/readerDefaults` | Global reader defaults, minus device-specific fields. |
-| `settings/app` | Theme mode and colour style. |
-| `settings/library` | Sort, group, view mode, cover crop. |
+| `settings/app` | Theme mode (and the unused colour style). |
+| `settings/library` | Sort, view mode, cover crop. A fixed `group` value is still sent for older versions. |
 | `theme/<id>` | Saved custom reader themes. |
 | `font/<family>` | Installed Google Fonts; each device downloads the files itself. |
 
 **Device-specific, never synced:** font size, line height, page margins and paragraph spacing (a
 tablet wants different values than a phone), brightness / system-brightness, extra-dim, keep screen on,
-OLED black, app colour source (wallpaper/preset/custom accent), library grid columns, font file
+two-page spread, page turn, pure black, the title font, library grid columns and tab order, font file
 paths, TOC/resource-weight caches, and file/cover paths.
 
 ## Change tracking and merge
 
-- The dormant `sync_records` table becomes the sync ledger: per logical record, the last
+- The `sync_records` table is the sync ledger: per logical record, the last
   reconciled payload, its HLC, a dirty flag, and the book SHA. `sync_metadata` holds the cursor
   and pending progress offers.
 - A tracker rebuilds the payloads of changed tables (Room invalidation + DataStore, debounced),
@@ -122,13 +122,13 @@ paths, TOC/resource-weight caches, and file/cover paths.
 ## Picking up on another device
 
 Page numbers depend on screen size, font and layout, so progress syncs as a **portable locator**:
-Readium's `firstVisibleElementLocator()` (the first visible block element's CSS selector and its
-surrounding text) merged with the chapter href and progression. Readium's `scrollToLocator` anchors
-on that text first and falls back to progression, so another device opens on the page containing
-the same paragraph whatever its screen, font size, or paged/scroll mode.
+the first
+visible text on the page and what surrounds it, with the chapter href and progression (and, from the
+foliate engine, a CFI). Another device looks for that text first and falls back to the progression, so it
+opens on the page containing the same paragraph whatever its screen, font size or engine.
 
 When newer progress arrives for a book:
 
 - If this device has never opened the book, it simply adopts the synced position.
-- Otherwise the local position is kept and the reader offers **"Continue from <device> at 42%?"**
-  with a Jump action. Jumping adopts it; reading on locally makes the local position the newest.
+- Otherwise the local position is kept and the reader offers **a capsule in the bottom
+  margin** saying where the other device is, with a way to go there. Going there adopts it; reading on locally makes the local position the newest.

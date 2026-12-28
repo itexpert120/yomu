@@ -1,535 +1,96 @@
 # Reader Feature Spec
 
-This document defines the EPUB reader user experience and feature model. It intentionally separates desired product behavior from implementation details.
-
-## Implementation status (current)
+What the reader and the pages around it do today. For how it should look and behave, see the [UI rules](design/ui-rules.md); for ideas not built, the [Roadmap](roadmap.md).
 
-The reader is partly built. EPUB content renders through Readium's `EpubNavigatorFragment`, hosted in Compose by `feature/reader/ReaderNavigatorHost` and kept behind the Yomu-owned `ReaderEngine`/`ReaderSession` boundary (`core/reader`), with the Readium adapter in `data/reader/readium`. No Readium types leak past that boundary. The list below maps each area of this spec to its current state. The detailed sections that follow still describe the full product target; treat anything marked **Pending** as planned, not present.
-
-| Area | Status | Notes |
-| --- | --- | --- |
-| EPUB rendering (paged + scrolled) | Done | Readium `EpubNavigatorFragment` in Compose; `ReaderLayout.{Paged, Scroll}`. |
-| Position persistence + restore | Done | Locator saved to Room on each move, restored on reopen. |
-| Reader chrome (compact top bar + bottom navigation bar) | Done | Material top bar shows the current chapter, back, and bookmark; the revealed lower bar offers Browse, Search, and Display actions. Clears the camera cutout. |
-| Full-screen immersive (both system bars hidden) | Done | Swipe to reveal; bar/chrome/system-bar colours all match the reading theme. |
-| Optional footer | Done | Toggleable clock + custom horizontal battery indicator + reading %; each element individually toggleable. Optional edge-shadow fade behind the bars. |
-| Center-tap to open controls | Done | Center tap toggles the compact bottom navigation bar; its Browse, Search, and Display actions open the existing sheets. Edge taps fall through to Readium's default swipe navigation. **No custom navigation tap zones** (an earlier L-zone design was removed). |
-| Controls sheet (Controls / Display tabs) | Done | Bottom sheet with in-sheet tab bar, cross-fade + animated height. |
-| Chapter selector | Done | Discrete TOC-chapter slider that jumps to each chapter's start, with prev/next **chapter** arrows in the Controls sheet. |
-| Theme presets + custom colours | Partial | Presets: Light / Dark (default, soft `#16181D`, non-OLED) / Sepia / Black / Custom. Custom exposes background + text colour pickers. The longer preset/background-pattern lists below are pending. |
-| Brightness | Done | "Use system brightness" toggle or a manual slider (live preview while dragging, commit on release) applied via window `screenBrightness`. |
-| Fonts | Partial | Scroll/paged toggle; font-family chips that preview each typeface (Lora default, Karla, Rubik, Cardo, Nunito; bundled TTFs registered with Readium); font-size slider. Per-role serif/sans/mono assignment and custom-font import are pending. |
-| TOC | Done | Flattened TOC in the reader and Book Details; logical sections can span multiple EPUB resources. |
-| Chapter read-tracking | Done | Position-weighted per-section percentages persist in Room; a section is marked read only at its logical end. |
-| Reader settings model | Done | One `ReaderSettings`: global default (DataStore) overridden per-book (Room `reader_settings`); editing inside the reader writes that book's override (per-book-on-edit). |
-| Engine navigation | Done | `goForward`/`goBackward`, next/previous logical TOC section, `goToProgression` (position-weighted resource seek). |
-| Bookmarks | Done | Room-backed bookmarks reuse the reader locator boundary and appear in the Browse sheet. |
-| Highlighting | Done | Room-backed highlights render through reader decorations and can be edited from the Browse sheet. |
-| In-book search | Done | Dedicated minimum-height Search sheet with live results, hit underlines, and locator jumps. |
-| Advanced typography (paragraph/page panels) | Pending | Line/word/letter spacing, margins, text-align/justify, hyphenation, multi-column, image inversion not built. |
-| Paragraph / Speed-reading modes | Pending | Not built. |
-| TTS / read-aloud, reading statistics | Done | Reader TTS and the Statistics destination are implemented. |
-| Quick actions, side panels, tablet multi-column | Partial | Browse/Search and short actions use centered tablet dialogs capped at 460dp. Multi-column EPUB layout remains a future engine capability. |
+## The page
 
-Note on link colour: this is intentionally **not** offered. Readium's `EpubPreferences` exposes only background and text colours, so the reader maps exactly those (plus scroll, font size, font family, line height, `publisherStyles=false`).
+The text owns the screen. Reading is always full screen, with the system bars hidden and the page running under the camera cutout.
 
-## Reader Screen Philosophy
+- **At rest:** the chapter's name in the top margin and the page number in the bottom one, plus a small mark on a bookmarked page.
+- **After a tap in the middle:** the page number becomes "112 of 480", and two round buttons appear: close (top right) and menu (bottom right).
+- **Menu:** Contents, Search, Display, Bookmark. While it is open the top line shows the time left in the chapter.
+- Everything takes the colours of the reading theme.
+- **Messages** are one capsule in the bottom margin: going back after a jump, a failed save, a newer position from another device.
+- On a half-folded device the page stays above the hinge and the menu below it.
 
-The reader is the product's center. Text should own the screen. Controls should appear only when needed and should disappear quickly when the user returns to reading.
+## Engines
 
-Default reader state (current):
+foliate-js renders books by default. Readium can be chosen instead in About → Diagnostics ("Use previous reading engine"). Positions, bookmarks and highlights work across both.
 
-- Full-screen reading canvas; both system bars hidden (swipe to reveal).
-- A compact Material top bar (chapter name + back/bookmark actions) is always present when immersive chrome is off; it clears the camera cutout and keeps the reading surface on the active page theme.
-- Optional footer based on user settings (the top bar is not optional today).
-- Center tap toggles the lower navigation bar; its Browse, Search, and Display actions open the corresponding sheets. Immersive mode hides the top bar and footer until the next reveal.
-- Edge taps fall through to Readium's default swipe page navigation — there are no custom navigation tap zones (an earlier L-zone design was removed).
-- Swipe/scroll behavior depends on reading mode: paged turns a page, scroll scrolls.
-- Long press selects text.
-- Progress seeking remains in the Controls sheet so the bottom navigation bar stays focused on destinations.
+Only foliate has the page curl, the picture viewer, the current printed page number, and fixed-layout books.
 
-## Reader Chrome
+## Turning pages
 
-Current chrome:
+| | |
+|---|---|
+| Page turn | Curl (Android 13 and up, the default), Slide, No animation, or Scroll |
+| Edge taps | The outer thirds turn the page, in the book's direction. Can be switched off. |
+| Two pages | On a wide landscape screen. Can be switched off. |
+| Scroll | One chapter at a time; pulling past the end carries on to the next |
 
-- Compact top strip: back button, current chapter name (resolved from the TOC by href), and bookmark toggle.
-- Optional footer: clock + custom horizontal battery indicator + reading %, each element toggleable. Optional edge-shadow fade behind the bars.
-- Mihon-inspired bottom navigation bar: Browse, Search, and Display use Material navigation destinations with visible labels and page-themed colours.
-- Controls sheet (bottom sheet, Controls / Display tabs) remains the deeper appearance and brightness surface.
+With system animations off, pages change at once. Volume keys, page-turner remotes and keyboards do not turn pages.
 
-Planned chrome (target, not yet built):
+## Finding a place
 
-- Floating quick actions: bookmark, highlight, theme, reading mode.
-- Side panels on tablet.
+- **Contents, Bookmarks, Highlights** are one tall sheet with three tabs. Contents looks like a printed contents page: number, name, page, and a check once read. In a long book only the volume being read starts open. One field finds a chapter by name or a printed page by number. The slider at the top moves within the chapter.
+- **Search** covers the whole book, ignores case and accents, and remembers the last five searches on this device. It has no whole-word or range options.
+- **Back to page 112** appears after any jump (contents, search, slider, link) and leaves after three page turns or eight seconds.
+- **Footnotes** open in a card over the page.
+- **Pictures** open full screen with zoom, Save and Share.
 
-Chrome states (target model; the bottom navigation bar and sheet states are now realized):
+## Pages, progress and time
 
-- `Hidden`
-- `Peek`
-- `Visible`
-- `PanelOpen`
-- `SelectionActive`
-- `Scrubbing`
+- A book's length is a page count: 250 words a page, worked out from the size of its chapter files. A book with printed page numbers shows those in the reader. A percentage shows only until the contents are indexed.
+- Time left uses the reader's own speed in this book, or 250 words a minute until there is enough reading to go by.
+- Reading time counts only while the reader is open and in front.
+- **A book becomes Finished only at the end of its last file.** Notes, an index or a preview chapter after the story all have to be paged through first.
 
-## Reader Navigation
+## Display
 
-Actions (✓ = built):
+One menu, shared by the reader and Settings → Reading defaults. In the reader, changes apply to that book only.
 
-- Previous page/position. ✓ (`goBackward`)
-- Next page/position. ✓ (`goForward`)
-- Previous/next chapter by reading order. ✓ (`previousChapter`/`nextChapter`)
-- Seek by total progression. ✓ (`goToProgression`, maps into position-weighted reading-order resources)
-- Restore last position. ✓ (locator persisted to Room, restored on reopen)
-- Jump to TOC item. Planned (TOC is extracted but there's no in-reader TOC navigation panel yet).
-- Jump to bookmark. Planned.
-- Jump to highlight. Planned.
-- Search within book. ✓ (Readium search service, dedicated Search sheet, and on-page hit decorations)
+**First level:** text size, page turn, brightness (with automatic), and the themes.
 
-Progress display:
+**Customise:**
 
-- Percentage. ✓ (whole-book progress in footer and controls sheet)
-- Stable positions where available. ✓ (Readium positions back the seek)
-- Remaining pages estimate. Planned.
-- Remaining time estimate. Planned.
-- Current chapter progress. Planned (the top bar shows the chapter name, not its progress).
+- **Font:** Literata, EB Garamond, Bitter, Atkinson Hyperlegible, Figtree, any installed Google Fonts, and "Get more fonts".
+- **Text:** spacing (Tight, Normal, Open, or Custom with sliders for line spacing, margins and paragraph spacing), alignment (Auto, Left, Justify), new theme.
+- **Pages and screen:** tap the edges to turn, two pages in landscape, scrollbar (scroll only), adapt pictures to dark pages, keep the screen on, extra dim, and reset this book to the defaults.
 
-Important: for reflowable EPUB, true page count changes with device size, font, margins, and mode. Internally treat Readium positions/locators as canonical and present page counts as estimates where necessary.
+**Themes:** White, Mist, Sand, Dusk, Night, Black, and any the reader saves.
 
-## Reading Modes
+**Done automatically, with no setting:** hyphenation (except when aligned left), at least two lines of a paragraph at the top or bottom of a page, and hanging punctuation.
 
-### Paged Mode
+## Selecting text
 
-Classic page-like navigation. **Built** (`ReaderLayout.Paged`).
+Copy, Highlight, Look up, Search in book, Search web, Read aloud, Share, Copy with citation, then actions from other apps on the device.
 
-Controls:
+- **Look up** opens a card with a Dictionary tab (in the text's own language, or English when there is no entry), a Wikipedia tab, and Translate, which hands the text to the device's translation app. Short phrases open on Wikipedia. Words inside a definition can be looked up too. Definitions need a connection.
+- **Read aloud** speaks the selection. Reading a whole book aloud has a player and a media service in the code, but no way to start it.
+- **Highlights** have a colour, a style (highlight, underline, squiggly, strikethrough) and a note. Deleting a highlight or bookmark can be undone.
 
-- Horizontal swipe (Readium default) turns the page. ✓
-- Header (permanent) and footer (optional). ✓
-- Edge tap previous/next: not implemented as a custom zone — edge taps fall through to Readium's swipe navigation.
-- Page animation setting. Planned.
-- Column settings on tablet. Planned.
+## Export and import
 
-### Scrolled Mode
+A book's highlights, notes and bookmarks go out through the share sheet as Markdown, HTML or Open Reader JSON. JSON comes back in after a preview, without duplicates. Highlights Calibre saved inside an EPUB can be imported too.
 
-Continuous vertical reading. **Built** (`ReaderLayout.Scroll`, the current default).
+## Library
 
-Controls:
+- **Home:** books in progress, each on a card in its cover's colour, then what is next.
+- **Library:** books in no collection first, then a row for each collection. Holding a book selects it. Search covers every book. Sort by Recent, Title, Author or Unread.
+- **Adding books:** choose files, or open or share an EPUB from another app. There is no folder import.
+- **Status:** To read, Reading and Finished follow progress; On hold and Dropped are set by hand and always win.
+- **Launcher shortcuts:** Search library, Import books, Statistics, and Continue with the current book.
 
-- Vertical scroll. ✓
-- Sticky minimal footer (optional). ✓
-- Center tap toggles the lower navigator/action bar. ✓
-- Scroll progress indicator. ✓ — whole-book progress remains available in the Controls sheet and footer.
+## Book details
 
-### Paragraph Mode
+A page in the cover's colour; beside the library on a landscape tablet. It has the cover, page count and time left, the contents with read marks, and marking chapters as read (one, several, or everything up to here).
 
-Focused paragraph-by-paragraph reading.
+## Statistics
 
-Behavior:
+The year first: books finished, hours, and their covers. Then every day read, one day, week or month at a time with the books it went to, and reading habits: runs of days, usual hour, longest day, pages an hour. Last, time by book.
 
-- One paragraph or small section gets focus.
-- Surrounding text is muted or hidden depending on setting.
-- Navigation moves by paragraph.
-- Useful for focus and study.
+## Rules worth keeping
 
-Implementation note:
-
-- May require text extraction/content service rather than only Readium visual navigation.
-- Build after normal reader is stable.
-
-### Speed Reading Mode
-
-Rapid serial visual presentation or guided chunk reading.
-
-Behavior options:
-
-- RSVP single word/chunk.
-- Phrase chunks.
-- Adjustable words per minute.
-- Pause on punctuation.
-- Tap/hold to pause.
-- Resume from current locator.
-
-Implementation note:
-
-- Likely uses extracted text plus locator mapping.
-- Should not be part of first EPUB integration milestone.
-
-## TOC
-
-Current state: Readium's parsed TOC is flattened once with nesting depth and exposed as `ReaderTocItem` in both the in-reader Browse sheet and **Book Details**. Imports extract metadata, cover, and TOC from one publication instance; live reader sessions reuse that same parsed tree, while legacy cache misses are single-flight. Stable section ids retain fragments when needed, continuation resources are grouped under the preceding logical TOC section, and position-weighted percentage/read state persists per section.
-
-TOC panel should show:
-
-- Nested chapter hierarchy. (Depth is already captured; the panel is pending.)
-- Current chapter highlight.
-- Progress per chapter later if available.
-- Search/filter within TOC later.
-
-Phone:
-
-- Full-height panel.
-
-Tablet:
-
-- Centered Browse/TOC dialog capped at 460dp so the reading canvas remains visually stable.
-
-Actions:
-
-- Tap item to navigate.
-- Collapse/expand nested items.
-- Long press optional actions later.
-
-## Brightness Control
-
-Current state: brightness lives in the controls sheet's Controls tab. A "use system brightness" toggle defers to the OS; turning it off reveals a manual slider that previews live while dragging and commits on release. The level is applied via the window's `screenBrightness` attribute (not a dim overlay). A standalone quick vertical rail and a night-minimum mode are still planned.
-
-Brightness controls:
-
-- System brightness or manual override. ✓
-- Live-preview slider (commit on release). ✓
-- Quick vertical rail. Planned.
-- Night minimum brightness mode. Planned.
-
-## Chapter Control
-
-Current state: the slider in the Controls sheet's Controls tab selects resolvable TOC chapters and jumps to the selected chapter's stored start locator. It is flanked by previous/next **chapter** arrows.
-
-Chapter controls:
-
-- Discrete chapter slider (in the controls sheet). ✓
-- Chapter number, count, and title preview. ✓
-- Prev/next chapter arrows. ✓
-- Chapter label (shown in the top bar). ✓
-- Remaining time/pages estimate. Planned.
-
-Actions:
-
-- Drag or tap to select a chapter. ✓
-- Jump to the selected chapter's start on release. ✓
-
-## Font Settings
-
-Current state: the controls sheet's **Fonts** tab offers a scroll/paged layout toggle, font-family chips that preview each typeface, and a font-size slider. Five bundled families are registered with Readium (Lora default, Karla, Rubik, Cardo, Nunito), with the TTFs in `assets/fonts/`. Per-role (serif/sans/mono) assignment and custom-font import are not built.
-
-Settings:
-
-- Font size. ✓
-- Font family (single active family, live-previewed chips). ✓
-- Default font (Lora). ✓
-- Serif / sans-serif / monospace role slots. Planned.
-- Manage custom fonts. Planned.
-
-Font source types:
-
-- Bundled app fonts. ✓
-- Built-in generic / user-imported fonts. Planned.
-
-Custom font management (all planned):
-
-- Import `.ttf` / `.otf`.
-- Show font preview. (Bundled chips already preview.)
-- Delete custom font.
-- Assign to serif/sans/mono roles.
-
-## Paragraph Settings
-
-Panel: `Paragraph` — **not built.** Of these, only line height is wired through `ReaderSettings.lineHeight` (and not yet surfaced in the UI); the rest are planned.
-
-Settings:
-
-- Paragraph margin.
-- Line spacing.
-- Word spacing.
-- Letter spacing.
-- Text indent.
-- Full justification.
-- Hyphenation.
-
-Need inactive-state handling when:
-
-- Fixed-layout EPUB does not support the setting.
-- Publisher styles override the setting.
-- Engine does not expose the setting.
-
-## Page Settings
-
-Panel: `Page` — **not built.** All settings below are planned.
-
-Settings:
-
-- Top margin.
-- Bottom margin.
-- Left margin.
-- Right margin.
-- Column gap.
-- Max number of columns.
-- Max column width.
-- Max column height.
-- Orientation preference.
-- Paging animation.
-
-Column behavior:
-
-- Phone defaults to one column.
-- Tablet can use one or two columns depending on width and user max width.
-- Large landscape can support more columns only if readable.
-
-## Header And Footer Settings
-
-Panel: `Status` — partially built. These toggles live in the controls sheet's **Theme** tab today (a dedicated Status panel is planned). The header is currently permanent (no show/hide toggle).
-
-Settings:
-
-- Show footer. ✓
-- Show reading progress (footer). ✓
-- Show current time (footer clock). ✓
-- Show current battery status (custom horizontal indicator). ✓
-- Show chapter title (in the permanent top bar). ✓
-- Show header (toggle). Planned — the top bar is always present.
-- Tap to toggle footer. Planned.
-- Show remaining time. Planned.
-- Show remaining pages. Planned.
-- Show book title. Planned (the top bar shows chapter, not book).
-
-Rules:
-
-- Header/footer must never dominate the reader.
-- Footer should be compact and dim.
-- Battery/time need permission-safe platform access.
-
-## Theme Settings
-
-Panel: `Theme` — partially built (controls sheet's **Theme** tab). The reader background, chrome, and (where applicable) system-bar colours all derive from the active theme so there is no seam.
-
-Settings:
-
-- Light theme. ✓
-- Dark theme. ✓ (default = soft dark `#16181D`, deliberately non-OLED; a separate pure-black `Black` theme also exists)
-- Sepia theme. ✓
-- Custom: text color + background color pickers (`YomuColorPicker`). ✓
-- Override book colors. ✓ implicitly — the engine is given `publisherStyles=false` plus explicit bg/text colours.
-- Auto theme. Planned.
-- Invert images in dark mode. Planned.
-- Link color. **Intentionally not offered** — Readium's `EpubPreferences` exposes only background and text colours.
-- Highlight colors. Planned (depends on highlighting).
-- Background image/pattern. Planned.
-
-Theme presets — current set is **Light / Dark / Sepia / Black / Custom**. The richer palette below is the target:
-
-- Default.
-- Gray.
-- Sepia.
-- Grass.
-- Cherry.
-- Sky.
-- Solarized.
-- Gruvbox.
-- Nord.
-- Contrast.
-- Sunset.
-- Custom.
-
-Background presets — **not built**, all planned:
-
-- Plain.
-- Noise.
-- Paper.
-- Sand pattern.
-- Moon.
-- Custom image.
-
-## Highlighting
-
-**Not built** — entire feature is planned.
-
-Highlight actions:
-
-- Select text.
-- Choose highlight color.
-- Save highlight.
-- Delete highlight.
-- Jump to highlight.
-- Edit note later.
-
-Highlight colors:
-
-- Yellow.
-- Green.
-- Blue.
-- Pink.
-- Purple/neutral optional.
-- Custom later.
-
-Storage:
-
-- Store selected text snippet.
-- Store locator/range where available.
-- Store color.
-- Store note later.
-- Store creation/update timestamps.
-
-## Bookmarks
-
-**Not built** — entire feature is planned.
-
-Bookmark actions:
-
-- Toggle current location.
-- Show marker in reader chrome.
-- List bookmarks.
-- Jump to bookmark.
-- Delete bookmark.
-
-Bookmark metadata:
-
-- Book ID.
-- Locator JSON.
-- Progression.
-- Chapter title.
-- Text snippet if available.
-- Created timestamp.
-
-## Quick Actions
-
-**Not built.** The controls sheet currently covers theme/font/progress; a customizable quick-action set is planned.
-
-Quick action candidates:
-
-- Bookmark.
-- Highlight recent color.
-- Brightness.
-- Theme toggle.
-- TOC.
-- Font size minus/plus.
-- Reading mode.
-- Search.
-- Lock orientation.
-
-Rules:
-
-- Keep default quick actions short.
-- Let users customize later.
-- Quick actions should not replace the full Appearance Studio.
-
-## Library Management
-
-Library views:
-
-- Grid.
-- List.
-- Adjustable grid columns.
-- Cover crop/fit.
-- ~~Group by author~~ — superseded by library tabs and collections.
-- Group by series.
-- Group by custom group.
-- Nested groups.
-
-Library features:
-
-- Search books.
-- Add/import books.
-- Group books.
-- Create group under group.
-- Sort books.
-- Filter books.
-- Show reading state.
-- Show progress.
-
-Sort options:
-
-- Recently opened.
-- Date added.
-- Title.
-- Author.
-- Series.
-- Progress.
-- Unread/reading/finished.
-
-Book states:
-
-- Unread.
-- Reading.
-- Finished.
-- Abandoned/archived later.
-
-## Book Details
-
-Book details should show:
-
-- Cover.
-- Title.
-- Author(s).
-- Series.
-- Groups.
-- Progress.
-- Last opened.
-- Date added.
-- File info.
-- TOC preview.
-- Bookmarks.
-- Highlights.
-- Reader settings override entry.
-
-## Search
-
-Search scopes:
-
-- Library title/author/series/group.
-- Book content.
-- TOC.
-- Highlights/bookmarks.
-
-Initial scope:
-
-- Library metadata search.
-
-Later:
-
-- Library full-text indexing.
-
-## Tablet-Specific Reader
-
-The reader remains full-screen for EPUB content, and its interaction surfaces adapt on tablets with centered dialogs capped at 460dp. Browse, Search, controls, lookup, footnotes, highlight editing, and short actions all use the same bounded modal treatment. No Readium or reader-engine interface changes are needed for this chrome adaptation.
-
-Tablet reader layouts:
-
-- Content only.
-- Content plus centered Browse/Search dialogs.
-- Centered controls and annotation dialogs.
-- Content plus notes/highlights panel later.
-- Multi-column reading.
-
-Tablet rules:
-
-- Panels should not cover text unless the window is narrow.
-- Dialog content scrolls independently within the 460dp modal cap.
-- Page width must stay readable.
-- Column count should be constrained by max column width, not screen width alone.
-
-## Phone-Specific Reader
-
-Phone reader layouts:
-
-- Full-screen content.
-- Bottom dock overlay.
-- Full-height TOC panel.
-- Full-height settings panel.
-- Compact quick brightness rail.
-
-Phone rules:
-
-- Avoid persistent side controls.
-- Use gestures conservatively.
-- Make tap zones forgiving.
-
-## Acceptance Criteria For First Reader Mock
-
-This milestone is largely **superseded**: the reader now renders real EPUBs via Readium rather than a fake-content mock. Status of the original criteria:
-
-- Content displays in paged and scrolled modes. ✓ (real EPUB, not fake content)
-- Reader chrome behaves cleanly. ✓ (permanent top bar + optional footer; full chrome show/hide is still planned)
-- TOC panel opens and closes. Pending — TOC is extracted but there's no in-reader panel yet.
-- Appearance panel shows font/theme groups. Partial — Controls/Theme/Fonts tabs exist; paragraph/page/status groups are pending.
-- Theme presets visually change the reader. ✓ (Light/Dark/Sepia/Black/Custom)
-- Phone and tablet previews are intentionally different. Pending — one layout today.
-- No visible default Material app-bar/bottom-bar identity remains. ✓
+- Contents must stay a lazy list with **no item keys**. Books can have thousands of chapters, and the same link can appear twice.
+- A setting that can't apply says what it needs ("Pages only", "Dark only") instead of disappearing.
+- Another device's position is offered, never applied while this device has its own.
