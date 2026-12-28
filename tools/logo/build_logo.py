@@ -188,7 +188,7 @@ def main():
     svg("open-reader-mark.svg", mark)
     svg("open-reader-wordmark.svg", word)
     store_icon(mark)
-    vector("ic_launcher_foreground", "The launcher icon's mark, also its themed-icon layer.", ICON_CANVAS,
+    vector("ic_launcher_foreground", "The launcher icon's mark.", ICON_CANVAS,
            "@color/yomu_launcher_mark", fitted(mark, ICON_CANVAS / 2, ICON_CANVAS / 2, height=ICON_MARK))
     splash = fitted(word, SPLASH_CANVAS / 2, SPLASH_CANVAS / 2, width=SPLASH_WIDTH)
     note = "The splash: the mark and the name, centred on the 288dp splash icon canvas."
