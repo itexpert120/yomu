@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -67,11 +68,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.itexpert120.yomu.core.designsystem.StackType
+import com.itexpert120.yomu.core.designsystem.YomuBackPreviewHandler
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.rememberYomuBackPreviewState
+import com.itexpert120.yomu.core.designsystem.yomuBackPreview
 import com.itexpert120.yomu.core.designsystem.yomuChromeEnter
 import com.itexpert120.yomu.core.designsystem.yomuChromeExit
 import com.itexpert120.yomu.core.designsystem.yomuPopupEnter
@@ -269,6 +274,7 @@ internal fun BoxScope.ReaderControls(
     chapterProgress: Double = 0.0,
     onSeek: (Double) -> Unit = {},
     onScrub: (Float?) -> Unit = {},
+    onCloseMenu: () -> Unit = {},
 ) {
     // Each comes in from its own edge; the menu's disc only fades where its card takes over.
     val fade = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
@@ -301,6 +307,11 @@ internal fun BoxScope.ReaderControls(
     ) {
         ReaderProgressBar(chapterProgress, onSeek, onScrub)
     }
+    // Back closes the card first; the next one leaves the book.
+    val cardOrigin = TransformOrigin(if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0f else 1f, 1f)
+    val cardBack = rememberYomuBackPreviewState()
+    LaunchedEffect(menuOpen) { if (menuOpen) cardBack.reset() }
+    YomuBackPreviewHandler(cardBack, enabled = visible && menuOpen, onBack = onCloseMenu)
     AnimatedVisibility(
         visible = visible && menuOpen,
         enter = yomuPopupEnter(TransformOrigin(1f, 1f)),
@@ -311,7 +322,7 @@ internal fun BoxScope.ReaderControls(
             place = place,
             bookmarked = bookmarked,
             actions = actions,
-            modifier = Modifier.padding(start = 24.dp, top = 40.dp, end = 16.dp, bottom = margins.numberBottom),
+            modifier = Modifier.padding(start = 24.dp, top = 40.dp, end = 16.dp, bottom = margins.numberBottom).yomuBackPreview(cardBack, cardOrigin),
         )
     }
 }

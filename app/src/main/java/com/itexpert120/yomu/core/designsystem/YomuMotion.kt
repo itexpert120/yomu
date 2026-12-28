@@ -56,7 +56,7 @@ object YomuMotion {
         ScreenTransitionDurationMillis - ScreenTransitionFadeOutMillis
 
     // Top-level switch: content slides 24dp and fades through (Stack motion spec).
-    val ScreenTransitionDistance = 24.dp
+    val ScreenTransitionDistance = 48.dp
 
     // Opening a child screen (yomuScreenPushEnter): the new page is opaque this fast.
     const val ScreenPushFadeInMillis = 150
@@ -67,7 +67,7 @@ object YomuMotion {
     // underneath (sheets toward their own edge) — following the finger, then completing on the
     // spatial spring or retracing. Never a scale, corner rounding or darkening. A back runs as a
     // seekable transition this long (see app/navigation/BackSlide).
-    const val BackSlideMillis = 450
+    const val BackSlideMillis = 360
 }
 
 /**

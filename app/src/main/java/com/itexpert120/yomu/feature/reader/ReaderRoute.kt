@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetsHeld
 import com.itexpert120.yomu.core.designsystem.YomuDesignTheme
+import com.itexpert120.yomu.core.designsystem.YomuPageBackdropColor
 import com.itexpert120.yomu.core.designsystem.YomuSurfaceTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.model.ReaderThemeMode
@@ -74,6 +75,7 @@ fun ReaderRoute(onBack: () -> Unit, onOpenFontLibrary: () -> Unit = {}) {
     val pageColors = remember(settings) { settings.pageColors() }
     YomuDesignTheme(themeMode = pageMode) {
         YomuSurfaceTheme(pageColors) {
+            YomuPageBackdropColor(pageColors.desk)
             CompositionLocalProvider(
                 LocalYomuSheetsHeld provides covered,
                 LocalReaderWindowReady provides (windowReady && !covered),

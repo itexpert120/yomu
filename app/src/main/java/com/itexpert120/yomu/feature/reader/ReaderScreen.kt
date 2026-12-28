@@ -503,6 +503,7 @@ fun ReaderScreen(
                             onAction(ReaderAction.SeekInChapter(it))
                         },
                         onScrub = { scrub = it },
+                        onCloseMenu = { onAction(ReaderAction.HideControls) },
                     )
 
                     ReaderControlsSheetWithDimPreview(

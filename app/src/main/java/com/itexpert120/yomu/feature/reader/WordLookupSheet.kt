@@ -1,5 +1,6 @@
 package com.itexpert120.yomu.feature.reader
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -157,6 +158,8 @@ internal fun WordLookupSheetContent(
         val bottomInset = LocalYomuSheetBottomInset.current
         val stack = YomuTheme.stack
         val activity = LocalActivity.current
+        // The word before, before the sheet goes.
+        BackHandler(enabled = state.canGoBack) { actions.onBack() }
         Column(
             modifier = Modifier
                 .fillMaxWidth()

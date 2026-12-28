@@ -71,6 +71,7 @@ import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelMargin
 import com.itexpert120.yomu.core.designsystem.YomuFloatingPanelWidth
 import com.itexpert120.yomu.core.designsystem.YomuMenu
 import com.itexpert120.yomu.core.designsystem.YomuMenuItem
+import com.itexpert120.yomu.core.designsystem.YomuPageBackdropColor
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
@@ -202,6 +203,7 @@ fun BookDetailsScreen(
 
     // The whole sheet is in the cover's colour; what opens over it (dialogs, sheets) is the app's own.
     BookSurface(book?.tone) {
+        YomuPageBackdropColor(YomuTheme.stack.desk)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val windowWidth = maxWidth
             if (libraryBeside) {

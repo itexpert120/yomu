@@ -46,7 +46,7 @@ internal class BookEditor(
                         savedSeries = book.series,
                         description = book.description.orEmpty(),
                         coverImagePath = book.coverImagePath,
-                    )
+                    ).let { it.copy(opened = it.fields) }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

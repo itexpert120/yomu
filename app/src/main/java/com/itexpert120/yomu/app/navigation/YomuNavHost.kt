@@ -24,9 +24,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
@@ -61,6 +64,8 @@ import com.itexpert120.yomu.core.designsystem.YomuMotion
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.YomuWidthMove
+import com.itexpert120.yomu.core.designsystem.backShade
+import com.itexpert120.yomu.core.designsystem.returnByBack
 import com.itexpert120.yomu.core.reader.ReaderOpenTrace
 import com.itexpert120.yomu.core.reader.ReaderRenderState
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
@@ -254,8 +259,8 @@ fun YomuNavHost(
                         else -> transitions.pushExit(this)
                     }
                 },
-                // Every back is Stack's one slide (BackPreviewFrame; a book pane's in BookPaneFrame):
-                // the page underneath holds still, the leaving page is kept until its slide has played.
+                // Every back is one motion (BackPreviewFrame; a book pane's in BookPaneFrame): the leaving
+                // page is kept until it has played.
                 popEnterTransition = { EnterTransition.None },
                 popExitTransition = { backPopExit(backMotion, motionEnabled, layoutDirection) },
                 predictivePopEnterTransition = { EnterTransition.None },
@@ -422,7 +427,23 @@ private fun LibraryLayer(
     ) {
         // The page's colour shows around the floating pane.
         val desk = YomuTheme.stack.desk
-        BoxWithConstraints(Modifier.fillMaxSize().drawBehind { if (shown) drawRect(desk) }) {
+        val dark = YomuTheme.stack.isDark
+        val towardStart = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+        // A page over the library going back to it: the library comes to rest under it. Beside a
+        // pane it holds still.
+        fun swap(): BackSwap? = if (backToHome && pane.openness == null) backMotion.swap() else null
+        BackStatusIcons(backMotion, returning = backToHome && pane.openness == null) { desk }
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .drawWithContent {
+                    if (shown) drawRect(desk)
+                    drawContent()
+                    swap()?.let { drawRect(Color.Black.copy(alpha = backShade(it.pull, it.gone, dark))) }
+                }
+                .graphicsLayer { swap()?.let { returnByBack(it.gone, BackShift.toPx(), towardStart) } },
+        ) {
             // Beside a pane the library ends where the pane begins. Its visible edge is a clip that follows the pane's edge every frame (a back
             // gesture scrubbing it 1:1); nothing in it changes size, and with its gutter and cell size
             // held (LibraryScreen, yomuSteadyAdaptiveCells) a relayout only changes how many covers

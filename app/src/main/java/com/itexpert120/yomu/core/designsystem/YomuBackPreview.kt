@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -18,6 +19,23 @@ import kotlinx.coroutines.launch
 @Stable
 class YomuBackPreviewState internal constructor() {
     internal val progress = Animatable(0f)
+    internal val gone = Animatable(0f)
+
+    /** How far it is pulled, 0 to 1. */
+    val pull: Float get() = progress.value
+
+    suspend fun pullTo(amount: Float) = progress.snapTo(amount)
+
+    /** Back to rest, after a cancelled swipe. */
+    suspend fun settle() {
+        progress.animateTo(0f, BackCancelSpring)
+    }
+
+    /** For a surface that stays composed: at rest again before it next shows. */
+    suspend fun reset() {
+        progress.snapTo(0f)
+        gone.snapTo(0f)
+    }
 }
 
 @Composable
@@ -34,31 +52,37 @@ fun YomuBackPreviewHandler(state: YomuBackPreviewState, enabled: Boolean = true,
     val latestOnBack by rememberUpdatedState(onBack)
     val scope = rememberCoroutineScope()
     val animate = yomuAnimationsEnabled()
+    val density = LocalDensity.current.density
     PredictiveBackHandler(enabled = enabled) { events ->
+        val finger = BackFinger(density)
         try {
-            events.collect { if (animate) state.progress.snapTo(it.progress) }
+            events.collect {
+                finger.add(it)
+                if (animate) state.progress.snapTo(finger.pull)
+            }
+            if (animate) state.gone.animateTo(1f, BackSpring, backReleaseVelocity(finger.velocityDp))
             latestOnBack()
         } catch (e: CancellationException) {
             // This coroutine is already cancelled, so the settle runs on the composition's scope.
-            scope.launch { state.progress.animateTo(0f, YomuMotion.scheme.defaultSpatialSpec()) }
+            scope.launch { state.progress.animateTo(0f, BackCancelSpring) }
             throw e
         }
     }
 }
 
 /**
- * Stack's one back motion on a dialog-like surface: it slides with the finger, never scaling.
- * [origin] names the edge it leaves by: an end-anchored surface (pivot x 1, or 0 under RTL) slides
- * toward that edge by its width; anything else slides down by half its height.
+ * The back motion of a dialog, card or full-screen picture: it shrinks to 90% towards [origin] (what
+ * opened it) with the finger, then to 86% while it fades.
  */
 fun Modifier.yomuBackPreview(
     state: YomuBackPreviewState,
     origin: TransformOrigin = TransformOrigin.Center,
 ): Modifier = graphicsLayer {
-    val p = state.progress.value.coerceIn(0f, 1f)
-    when (origin.pivotFractionX) {
-        1f -> translationX = size.width * p
-        0f -> translationX = -size.width * p
-        else -> translationY = size.height * 0.5f * p
-    }
+    val pulled = 1f - 0.1f * state.progress.value
+    val gone = state.gone.value.coerceIn(0f, 1f)
+    val scale = pulled + (0.86f - pulled) * gone
+    scaleX = scale
+    scaleY = scale
+    alpha = 1f - (gone / 0.7f).coerceIn(0f, 1f)
+    transformOrigin = origin
 }

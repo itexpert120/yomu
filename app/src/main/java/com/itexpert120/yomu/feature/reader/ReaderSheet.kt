@@ -1,10 +1,11 @@
 package com.itexpert120.yomu.feature.reader
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -42,22 +44,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
+import com.itexpert120.yomu.core.designsystem.BackFinger
+import com.itexpert120.yomu.core.designsystem.BackInnerScale
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetBottomInset
 import com.itexpert120.yomu.core.designsystem.LocalYomuSheetMotion
 import com.itexpert120.yomu.core.designsystem.StackType
+import com.itexpert120.yomu.core.designsystem.YomuBackPreviewState
 import com.itexpert120.yomu.core.designsystem.YomuBottomSheet
 import com.itexpert120.yomu.core.designsystem.YomuColorPicker
 import com.itexpert120.yomu.core.designsystem.YomuConnectedChoiceGroup
@@ -65,14 +76,20 @@ import com.itexpert120.yomu.core.designsystem.YomuSheetDisc
 import com.itexpert120.yomu.core.designsystem.YomuSheetHeader
 import com.itexpert120.yomu.core.designsystem.YomuTextField
 import com.itexpert120.yomu.core.designsystem.YomuTheme
+import com.itexpert120.yomu.core.designsystem.backShade
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.designsystem.leaveByBack
+import com.itexpert120.yomu.core.designsystem.rememberYomuBackPreviewState
+import com.itexpert120.yomu.core.designsystem.returnByBack
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.designsystem.yomuScrollEdgeRule
 import com.itexpert120.yomu.core.designsystem.yomuSheetHeight
 import com.itexpert120.yomu.core.model.CustomReaderTheme
 import com.itexpert120.yomu.core.model.ReaderSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -143,7 +160,22 @@ internal fun ReaderControlsSheetContent(
     val gutter = YomuTheme.space.lg
     var page by rememberSaveable { mutableStateOf(initialPage) }
     val parent = page.parent
-    BackHandler(enabled = parent != null) { if (parent != null) page = parent }
+    val back = rememberYomuBackPreviewState()
+    val density = LocalDensity.current.density
+    val scope = rememberCoroutineScope()
+    PredictiveBackHandler(enabled = parent != null) { events ->
+        val finger = BackFinger(density)
+        try {
+            events.collect {
+                finger.add(it)
+                back.pullTo(finger.pull)
+            }
+            if (parent != null) page = parent
+        } catch (e: CancellationException) {
+            scope.launch { back.settle() }
+            throw e
+        }
+    }
     // The first page fits its resting height; the second may have been drawn taller.
     val sheet = LocalYomuSheetMotion.current
     LaunchedEffect(page) { if (page == ReaderDisplayPage.Main) sheet?.takeIf { it.tall }?.settle() }
@@ -164,7 +196,7 @@ internal fun ReaderControlsSheetContent(
             },
             modifier = Modifier.padding(horizontal = gutter),
         )
-        ReaderDisplayPages(page = page, modifier = Modifier.weight(1f, fill = false)) { shown, scroll ->
+        ReaderDisplayPages(page = page, back = back, modifier = Modifier.weight(1f, fill = false)) { shown, scroll ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -196,27 +228,31 @@ internal fun ReaderControlsSheetContent(
 }
 
 /**
- * The sheet's two pages side by side. The second is composed and measured while the first rests, so
- * going there only slides what is ready; one value moves both and the sheet's height, and is read in
- * layout. No fade: each see-through page would be drawn off screen first, every frame. The page out of sight isn't placed: nothing can touch or read it.
+ * The sheet's two pages, one over the other. The second is composed and measured while the first
+ * rests, so going there only moves what is ready: it comes in from the end side while it fades in, and
+ * a back shrinks it with the finger, then lets it drift off and fade. One value moves both and the
+ * sheet's height, read in layout and drawing. The page out of sight isn't placed: nothing can touch or
+ * read it.
  */
 @Composable
 private fun ReaderDisplayPages(
     page: ReaderDisplayPage,
+    back: YomuBackPreviewState,
     modifier: Modifier = Modifier,
     content: @Composable (ReaderDisplayPage, ScrollState) -> Unit,
 ) {
     val at = remember { Animatable(page.ordinal.toFloat()) }
     var ready by remember { mutableStateOf(page != ReaderDisplayPage.Main) }
     val scrolls = ReaderDisplayPage.entries.map { rememberScrollState() }
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     LaunchedEffect(page) {
         if (page != ReaderDisplayPage.Main && !ready) {
             ready = true
             // Built on the tap after all: let that frame pass before moving.
             withFrameNanos { }
         }
-        if (yomuAnimationsEnabled()) at.animateTo(page.ordinal.toFloat(), spec) else at.snapTo(page.ordinal.toFloat())
+        val target = page.ordinal.toFloat()
+        if (yomuAnimationsEnabled()) at.animateTo(target, spring(stiffness = 2200f, visibilityThreshold = 0.002f), if (target > at.value) 11f else -11f) else at.snapTo(target)
+        back.reset()
         // Each visit starts at the top.
         scrolls.forEachIndexed { index, scroll -> if (index != page.ordinal) scroll.scrollTo(0) }
     }
@@ -225,11 +261,43 @@ private fun ReaderDisplayPages(
         delay(PrepareCustomiseMillis)
         ready = true
     }
+    val sheet = MaterialTheme.colorScheme.surface
+    val dark = YomuTheme.stack.isDark
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val opening = page != ReaderDisplayPage.Main
     Layout(
         modifier = modifier.fillMaxWidth().clipToBounds(),
         content = {
-            Box { content(ReaderDisplayPage.Main, scrolls[0]) }
-            if (ready) Box { content(ReaderDisplayPage.Customise, scrolls[1]) }
+            Box(
+                Modifier
+                    .drawWithContent {
+                        drawContent()
+                        if (back.pull > 0f) drawRect(Color.Black.copy(alpha = backShade(back.pull, 1f - at.value, dark)))
+                    }
+                    .graphicsLayer {
+                        if (at.value <= 0f) return@graphicsLayer
+                        if (opening && back.pull == 0f) {
+                            translationX = -PageDrift.toPx() * at.value * if (rtl) -1f else 1f
+                        } else {
+                            returnByBack(1f - at.value, PageDrift.toPx(), rtl, BackInnerScale)
+                        }
+                    },
+            ) { content(ReaderDisplayPage.Main, scrolls[0]) }
+            if (ready) {
+                Box(
+                    Modifier
+                        .graphicsLayer {
+                            if (opening && at.value < 1f && back.pull == 0f) {
+                                translationX = PageDrift.toPx() * (1f - at.value) * if (rtl) -1f else 1f
+                                alpha = (at.value / 0.7f).coerceIn(0f, 1f)
+                            } else if (back.pull > 0f || at.value < 1f) {
+                                leaveByBack(back.pull, 1f - at.value, PageDrift.toPx(), 28.dp, rtl, BackInnerScale)
+                            }
+                        }
+                        // Opaque: it lies over the first page.
+                        .drawBehind { drawRect(sheet) },
+                ) { content(ReaderDisplayPage.Customise, scrolls[1]) }
+            }
         },
     ) { measurables, constraints ->
         val pages = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
@@ -237,16 +305,13 @@ private fun ReaderDisplayPages(
         val first = pages.first().height
         val height = lerp(first, pages.getOrNull(1)?.height ?: first, position)
         layout(constraints.maxWidth, height) {
-            pages.forEachIndexed { index, placeable ->
-                val away = index - position
-                if (abs(away) < 1f) {
-                    placeable.placeRelativeWithLayer((away * constraints.maxWidth).roundToInt(), 0)
-                }
-            }
+            if (position < 1f || back.pull > 0f) pages[0].place(0, 0)
+            if (position > 0f) pages.getOrNull(1)?.place(0, 0)
         }
     }
 }
 
+private val PageDrift = 36.dp
 private const val PrepareCustomiseMillis = 700L
 
 /** Brightness: a thick bar between a dim and a bright sun. Moving it takes over from the system. */

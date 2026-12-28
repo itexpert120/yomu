@@ -99,6 +99,7 @@ fun EditBookScreen(
     onChangeCover: () -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val stack = YomuTheme.stack
     val focusManager = LocalFocusManager.current
@@ -114,7 +115,7 @@ fun EditBookScreen(
     ) {
         val coverBeside = YomuWidthClass.fromWidth(maxWidth).isExpanded
         Column(
-            modifier = Modifier
+            modifier = modifier
                 .padding(top = statusTop + SheetTopGap)
                 .widthIn(max = if (coverBeside) YomuReadableMaxWidth + CoverColumnWidth else YomuReadableMaxWidth)
                 .fillMaxWidth()

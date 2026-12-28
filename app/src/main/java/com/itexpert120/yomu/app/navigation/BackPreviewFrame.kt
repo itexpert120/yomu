@@ -10,9 +10,13 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,18 +24,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigationevent.NavigationEvent
 import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.NavigationEventTransitionState
+import com.itexpert120.yomu.core.designsystem.BackFinger
+import com.itexpert120.yomu.core.designsystem.LocalYomuPageBackdrop
 import com.itexpert120.yomu.core.designsystem.YomuMotion
+import com.itexpert120.yomu.core.designsystem.YomuPageBackdrop
 import com.itexpert120.yomu.core.designsystem.YomuTheme
+import com.itexpert120.yomu.core.designsystem.backShade
+import com.itexpert120.yomu.core.designsystem.leaveByBack
+import com.itexpert120.yomu.core.designsystem.rememberDisplayCornerRadii
+import com.itexpert120.yomu.core.designsystem.returnByBack
 import com.itexpert120.yomu.core.designsystem.yomuAnimationsEnabled
 import kotlinx.coroutines.flow.first
 
@@ -71,6 +90,22 @@ internal class BackMotion {
     // A back is running (from its first gesture frame, or a tap's pop) until a forward move or a
     // cancelled gesture's return to rest: whatever lies under the leaving page must be drawn.
     var backInProgress by mutableStateOf(false)
+
+    /** The finger on the running gesture. */
+    var finger = BackFinger(1f)
+
+    /** The leaving page's clock (0 at rest, 1 gone), which every page the back moves is drawn by. */
+    var clock by mutableStateOf<State<Float>?>(null)
+    private val swap = BackSwap()
+
+    /** Where the running back stands; read while drawing. Null when none is. */
+    fun swap(): BackSwap? {
+        if (!popping) return null
+        val t = clock?.value ?: return null
+        if (t <= 0f && released) return null
+        swap.update(t, dragging = !released, tap = tapPop, fingerPull = finger.pull, fingerVelocityDp = finger.velocityDp)
+        return swap
+    }
 
     // Pops the top page; called once a back taken during [opening] has been let go.
     var popSettled: () -> Unit = {}
@@ -137,10 +172,14 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.backPredictivePop
 @Composable
 internal fun TrackBackMotion(motion: BackMotion, navController: NavHostController) {
     val activity = LocalActivity.current
+    val density = LocalDensity.current.density
+    remember(density) { BackFinger(density).also { motion.finger = it } }
     LaunchedEffect(activity, motion) {
         val dispatcher = (activity as? NavigationEventDispatcherOwner)?.navigationEventDispatcher ?: return@LaunchedEffect
         dispatcher.transitionState.collect { state ->
             if (state is NavigationEventTransitionState.InProgress) {
+                if (motion.released) motion.finger.reset()
+                motion.finger.add(state.latestEvent.touchX, state.latestEvent.progress)
                 motion.released = false
                 motion.gestureInFlight = true
                 motion.recordEdge(state.latestEvent.swipeEdge)
@@ -157,13 +196,12 @@ internal fun TrackBackMotion(motion: BackMotion, navController: NavHostControlle
 }
 
 /**
- * Stack's one back motion on a page: when the page leaves by a back (a gesture, a back tap or key,
- * a close button), it slides sideways off the edge away from the swipe, over the page underneath,
- * which holds perfectly still — no scaling, rounding or darkening. During a gesture it follows the
- * finger 1:1; on release it completes on the default spatial spring from where it is, at the
- * finger's speed, or retraces on cancel ([BackSlide]). A tap plays the same commit from rest.
- * Forward moves are untouched (NavHost's push). [slides] false leaves the page to its own frame
- * (a book pane slides out in [BookPaneFrame]). Every value is read while drawing.
+ * The app's one back motion on a page, for a gesture, a back tap or key and a close button alike. The
+ * leaving page shrinks in place with the finger, and once let go drifts off to the end and fades; the
+ * page it returns to waits small behind it, in its own colour to every edge under one even shade, and
+ * comes to rest ([BackSwap]). A cancel retraces it. Forward moves are untouched (NavHost's push).
+ * [slides] false leaves the page to its own frame (a book pane, [BookPaneFrame]). Every value is read
+ * while drawing.
  */
 @Composable
 internal fun AnimatedContentScope.BackPreviewFrame(
@@ -179,7 +217,7 @@ internal fun AnimatedContentScope.BackPreviewFrame(
         transitionSpec = { tween(YomuMotion.BackSlideMillis, easing = LinearEasing) },
         label = "backSlide",
     ) { state -> if (motionEnabled && state != EnterExitState.Visible) 1f else 0f }
-    val slide = remember { BackSlide() }
+    if (leaving && slides) SideEffect { motion.clock = clock }
     // The leaving page is removed once its pop has played out.
     DisposableEffect(Unit) {
         onDispose { if (motion.released) motion.gestureInFlight = false }
@@ -206,29 +244,76 @@ internal fun AnimatedContentScope.BackPreviewFrame(
     // Every back leaves toward the end edge (right, or left under RTL), whichever edge the finger
     // pulled from: one direction, for gestures, the back key and close buttons alike.
     val towardStart = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val desk = YomuTheme.stack.desk
-    fun sliding(): Boolean = slides && leaving && motion.popping && clock.value > 0f
+    val stack = YomuTheme.stack
+    val corner = backPageCorner()
+    val backdrop = remember { YomuPageBackdrop() }
+    BackStatusIcons(motion, returning = slides && !leaving) { backdrop.color.takeOrElse { stack.desk } }
     Box(
         modifier = Modifier
+            .fillMaxSize()
+            // The page returned to keeps its own colour to every edge, whatever size it is drawn at.
+            .drawWithContent {
+                val swap = if (leaving) null else motion.swap()
+                val fill = backdrop.color.takeOrElse { stack.desk }
+                if (swap != null) drawRect(fill)
+                drawContent()
+                if (swap != null) drawRect(Color.Black.copy(alpha = backShade(swap.pull, swap.gone, stack.isDark)))
+            }
             .graphicsLayer {
-                val t = clock.value
-                if (t <= 0f && motion.released && motion.gestureInFlight) {
+                if (clock.value <= 0f && motion.released && motion.gestureInFlight) {
                     // A cancelled gesture has retraced to rest.
                     motion.gestureInFlight = false
                     if (leaving || !motion.popping) motion.backInProgress = false
                 }
-                if (!sliding()) {
-                    translationX = 0f
-                    return@graphicsLayer
+                val swap = (if (slides) motion.swap() else null) ?: return@graphicsLayer
+                if (leaving) {
+                    leaveByBack(swap.pull, swap.gone, BackShift.toPx(), corner, towardStart)
+                } else {
+                    returnByBack(swap.gone, BackShift.toPx(), towardStart)
                 }
-                val x = slide.position(t, dragging = !motion.released, tap = motion.tapPop)
-                translationX = size.width * x * if (towardStart) -1f else 1f
             }
-            // The page slides as one opaque sheet of desk, whatever it draws itself.
-            .drawBehind { if (sliding()) drawRect(desk) }
+            // The leaving page is one opaque sheet, whatever it draws itself.
+            .drawBehind { if (slides && leaving && motion.popping) drawRect(backdrop.color.takeOrElse { stack.desk }) }
             // An opaque page takes every touch in its area: the library is live beneath the host.
             .then(if (slides) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } } else Modifier),
     ) {
-        content()
+        CompositionLocalProvider(LocalYomuPageBackdrop provides backdrop) { content() }
+    }
+}
+
+/** How far the two pages of a back drift, one off and one in. */
+internal val BackShift = 72.dp
+
+/** A page drawn small has the display's corners; a large screen's window has softer ones. */
+@Composable
+internal fun backPageCorner(): Dp {
+    val display = rememberDisplayCornerRadii()?.let { maxOf(it.top, it.bottom) }?.takeIf { it > 0.dp }
+    return display ?: 28.dp
+}
+
+/** Past this much of the pull the status bar's icons suit the page returned to. */
+private const val IconsSwitchAt = 0.55f
+
+/** While a back returns to a page of [color], the status bar's icons turn to suit it. */
+@Composable
+internal fun BackStatusIcons(motion: BackMotion, returning: Boolean, color: () -> Color) {
+    val window = LocalActivity.current?.window ?: return
+    LaunchedEffect(window, motion, returning) {
+        if (!returning) return@LaunchedEffect
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        var before: Boolean? = null
+        var let = false
+        snapshotFlow { motion.swap()?.let { (it.pull > IconsSwitchAt || it.gone > 0f) to (it.gone > 0f) } }.collect { state ->
+            if (state?.second == true) let = true
+            if (state?.first == true) {
+                if (before == null) before = bars.isAppearanceLightStatusBars
+                bars.isAppearanceLightStatusBars = color().luminance() > 0.5f
+            } else {
+                // Not gone after all: as they were. Gone: the page itself has them now.
+                if (!let) before?.let { bars.isAppearanceLightStatusBars = it }
+                before = null
+                let = false
+            }
+        }
     }
 }

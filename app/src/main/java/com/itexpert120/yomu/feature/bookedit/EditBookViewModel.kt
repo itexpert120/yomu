@@ -30,7 +30,14 @@ data class EditBookUiState(
     val savedSeries: BookSeries? = null,
     val description: String = "",
     val coverImagePath: String? = null,
+    // The fields as they were when the page opened, or last saved.
+    val opened: List<String?> = emptyList(),
 ) {
+    val fields: List<String?> get() = listOf(title, subtitle, author, series, seriesNumber, description, coverImagePath)
+
+    /** Leaving now would lose something. */
+    val unsaved: Boolean get() = editable && opened != fields
+
     val editable: Boolean get() = loaded && available && !busy && !saved
 
     /** Something is in the number field that isn't a number. */
