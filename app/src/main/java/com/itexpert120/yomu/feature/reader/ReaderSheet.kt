@@ -81,6 +81,7 @@ internal fun ReaderControlsSheet(
     onSaveTheme: (name: String) -> Unit,
     onDeleteTheme: (id: String) -> Unit,
     onOpenFontLibrary: () -> Unit,
+    onGetScriptFont: () -> Unit,
     onPreviewBrightness: (Float) -> Unit,
     onCommitBrightness: (Float) -> Unit,
     onPreviewDim: (Float) -> Unit,
@@ -104,6 +105,7 @@ internal fun ReaderControlsSheet(
             onSaveTheme = onSaveTheme,
             onDeleteTheme = onDeleteTheme,
             onOpenFontLibrary = onOpenFontLibrary,
+            onGetScriptFont = onGetScriptFont,
             onPreviewBrightness = onPreviewBrightness,
             onCommitBrightness = onCommitBrightness,
             onPreviewDim = onPreviewDim,
@@ -123,6 +125,7 @@ internal fun ReaderControlsSheetContent(
     onSaveTheme: (name: String) -> Unit,
     onDeleteTheme: (id: String) -> Unit,
     onOpenFontLibrary: () -> Unit,
+    onGetScriptFont: () -> Unit,
     onPreviewBrightness: (Float) -> Unit,
     onCommitBrightness: (Float) -> Unit,
     onPreviewDim: (Float) -> Unit,
@@ -174,6 +177,8 @@ internal fun ReaderControlsSheetContent(
                     onUpdateSettings = onUpdateSettings,
                     customThemes = state.customThemes,
                     customFonts = state.installedFonts,
+                    script = state.script,
+                    onGetScriptFont = onGetScriptFont,
                     onApplyCustomTheme = onApplyCustomTheme,
                     onSaveTheme = {
                         onSaveTheme(it)

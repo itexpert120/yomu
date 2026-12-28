@@ -119,6 +119,8 @@ data class ReadingExperienceState(
     val title: String = "",
     val chapterTitle: String? = null,
     val coverImagePath: String? = null,
+    /** The book's language, a BCP-47 tag. */
+    val language: String? = null,
     val settings: ReaderSettings = ReaderSettings(),
     // False until the stored settings are read; [settings] are only the defaults before that.
     val settingsLoaded: Boolean = false,
@@ -410,7 +412,7 @@ internal class ReadingExperience(
             books.observeBook(bookId).collect { book ->
                 bookAuthor = book?.author?.takeIf { it.isNotBlank() }
                 statusPinned = book?.manualStatus?.pinned == true
-                _state.update { it.copy(coverImagePath = book?.coverImagePath) }
+                _state.update { it.copy(coverImagePath = book?.coverImagePath, language = book?.language) }
             }
         }
         scope.launch {

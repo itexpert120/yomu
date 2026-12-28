@@ -164,14 +164,74 @@ const colorCSS = s => {
     `
 }
 
+// Letters the Latin reading fonts don't draw, each from a font made for them, whatever font is chosen:
+// a bundled one here, or a downloaded one (Chinese, Japanese, Thai …: `font.scripts`), else the device's
+// serif. The bundled are declared by the characters they are for, so a file is only fetched for a text
+// that has some. A font the reader chose goes first. core/model/ScriptFont.kt is the app's side of this.
+const ARABIC = 'U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF'
+const SCRIPT_FONTS = [
+    { family: 'Yomu Naskh', file: 'NotoNaskhArabic', weight: '400 700', size: '118%', range: ARABIC },
+    { family: 'Yomu Hebrew', file: 'FrankRuhlLibre', weight: '300 700', size: '108%', range: 'U+0590-05FF, U+FB1D-FB4F' },
+    { family: 'Yomu Devanagari', file: 'NotoSerifDevanagari', weight: '300 700', size: '100%', range: 'U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20B9, U+25CC, U+A8E0-A8FF' },
+    { family: 'Yomu Greek', file: 'Literata', weight: '200 900', size: '100%', range: 'U+0370-03FF, U+1F00-1FFF', italic: true },
+]
+// The same letters as Arabic's, but written in Nastaliq.
+const NASTALIQ = { family: 'Yomu Nastaliq', file: 'NotoNastaliqUrdu', weight: '400 700', size: '108%', range: ARABIC }
+const NASTALIQ_LANGUAGES = 'ur, ks, pnb'
+const CJK_LANGUAGES = 'zh, ja, ko'
+const UPRIGHT_LANGUAGES = 'ur, ks, pnb, ar, fa, ps, sd, ug, ckb, he, yi, hi, mr, ne, sa, zh, ja, ko, th'
+// Taller letters, and Nastaliq's lines that slope down, need more room between lines than Latin.
+const SCRIPT_LINES = [
+    [NASTALIQ_LANGUAGES, 1.55],
+    ['ar, fa, ps, sd, ug, ckb', 1.16],
+    ['hi, mr, ne, sa, bn, as, ta, te, kn, ml, gu, pa, si, th, lo, km, my', 1.12],
+    [CJK_LANGUAGES, 1.14],
+]
+
+/** `:is(:lang(ur), :lang(ks))`; older WebViews take one language in a `:lang()`. */
+const langs = list => `:is(${list.split(', ').map(l => `:lang(${l})`).join(', ')})`
+
+const scriptFontCSS = s => {
+    const downloaded = (s.font.scripts ?? []).map(f => ({ ...f, languages: f.languages.join(', ') }))
+    const faces = [...SCRIPT_FONTS, NASTALIQ].flatMap(f => (f.italic ? ['Regular', 'Italic'] : ['Regular']).map(style => `
+        @font-face { font-family: "${f.family}"; font-style: ${style === 'Italic' ? 'italic' : 'normal'}; font-weight: ${f.weight};
+            src: url("${fontURL(`/assets/fonts/${f.file}-${style}.ttf`)}"); size-adjust: ${f.size}; unicode-range: ${f.range}; }`)).join('')
+        + downloaded.map(f => `
+        @font-face { font-family: "${f.family}"; src: url("${fontURL(f.src)}"); }`).join('')
+    // Quotes, dashes and dots are drawn full width in Chinese and Japanese: there the reading font only sets Latin letters.
+    const latin = s.font.faces.map(f => `
+        @font-face { font-family: "Yomu Latin"; font-style: ${f.style ?? 'normal'}; font-weight: ${f.weight ?? 'normal'};
+            src: url("${fontURL(f.src)}"); unicode-range: U+0020-024F; }`).join('')
+    const own = `"${s.font.family}"`
+    const scripts = SCRIPT_FONTS.map(f => `"${f.family}"`).join(', ')
+    const text = (tag, families) => `
+        body${tag}, body *${tag}:not(code):not(pre):not(kbd):not(samp):not(tt) { font-family: ${families}, serif !important; }`
+    return faces + (s.font.installed ? '' : latin)
+        + text('', `${own}, ${scripts}`)
+        + text(langs(NASTALIQ_LANGUAGES), `${own}, "${NASTALIQ.family}", ${scripts}`)
+        + (s.font.installed ? '' : text(langs(CJK_LANGUAGES), `"Yomu Latin", ${scripts}`))
+        + downloaded.map(f => text(langs(f.languages),
+            `${/^(zh|ja|ko)/.test(f.languages) && !s.font.installed ? '"Yomu Latin"' : own}, "${f.family}", ${scripts}`)).join('')
+}
+
+/** The font of the book's own language, fetched ahead as [preloadFonts] does the reading font. */
+const preloadScriptFont = (s, language) => {
+    const tag = language?.toLowerCase()
+    if (!tag || !s.font) return null
+    const bundled = [
+        ['NotoNastaliqUrdu', NASTALIQ_LANGUAGES], ['NotoNaskhArabic', 'ar, fa, ps, sd, ug, ckb'],
+        ['FrankRuhlLibre', 'he, yi'], ['NotoSerifDevanagari', 'hi, mr, ne, sa'],
+    ].map(([file, languages]) => [`/assets/fonts/${file}-Regular.ttf`, languages.split(', ')])
+    const src = [...bundled, ...(s.font.scripts ?? []).map(f => [f.src, f.languages])]
+        .findLast(([, languages]) => languages.some(l => tag === l || tag.startsWith(l + '-')))?.[0]
+    return src ? within(new FontFace('Yomu Script', `url("${fontURL(src)}")`).load().catch(() => null), 1500) : null
+}
+
 const readerCSS = s => {
     const faces = (s.font?.faces ?? []).map(f => `
         @font-face { font-family: "${s.font.family}"; font-style: ${f.style ?? 'normal'};
             font-weight: ${f.weight ?? 'normal'}; src: url("${fontURL(f.src)}"); }`).join('')
-    const font = s.font ? `
-        body, body *:not(code):not(pre):not(kbd):not(samp):not(tt) {
-            font-family: "${s.font.family}", serif !important;
-        }` : ''
+    const font = s.font ? scriptFontCSS(s) : ''
     const lineHeight = s.lineHeight ?? s.fontLineHeight ?? 1.5
     const lineImportant = s.lineHeight != null ? '!important' : ''
     const hyphens = s.align === 'start' ? 'manual' : 'auto'
@@ -194,6 +254,12 @@ const readerCSS = s => {
             line-height: ${lineHeight} ${lineImportant};
             hyphens: ${hyphens};
         }
+        ${SCRIPT_LINES.map(([languages, factor]) => `
+        :is(html, p, li, blockquote, dd):where(${langs(languages)}) {
+            line-height: ${(lineHeight * factor).toFixed(3)} ${lineImportant};
+        }`).join('')}
+        /* These scripts have no italic: the browser would only slant the letters. */
+        :where(${langs(UPRIGHT_LANGUAGES)}) { font-synthesis-style: none; }
         ${s.paragraphSpacing != null ? `p { margin-top: 0 !important; margin-bottom: ${s.paragraphSpacing}em !important; }` : ''}
         [align="left"] { text-align: left; }
         [align="right"] { text-align: right; }
@@ -2089,6 +2155,7 @@ const open = async ({ start, settings: initial }) => {
     settings = initial ?? {}
     applyPageColor()
     const [book] = await Promise.all([loadBook(), preloadFonts(settings)])
+    await preloadScriptFont(settings, view.language?.canonical)
     configure(view.renderer)
     try {
         await goTo(start)

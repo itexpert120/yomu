@@ -140,10 +140,14 @@ internal fun ReaderDisplayMenu(
     onReset: (() -> Unit)? = null,
     // A whole page has the room for what the reader's sheet keeps under Customise.
     allOnOnePage: Boolean = false,
+    // The open book's, when it needs a font of its own.
+    script: BookScript? = null,
+    onGetScriptFont: () -> Unit = {},
 ) {
     val customise = @Composable {
         ReaderCustomisePage(
             settings = settings,
+            script = script,
             onUpdateSettings = onUpdateSettings,
             onOpenPage = onOpenPage,
             onNewTheme = {
@@ -182,7 +186,7 @@ internal fun ReaderDisplayMenu(
 
             ReaderDisplayPage.Customise -> customise()
 
-            ReaderDisplayPage.Font -> ReaderFontList(settings, onUpdateSettings, customFonts, onGetFonts)
+            ReaderDisplayPage.Font -> ReaderFontList(settings, onUpdateSettings, customFonts, onGetFonts, script, onGetScriptFont)
 
             ReaderDisplayPage.Pages -> ReaderPagesGroup(settings, onUpdateSettings)
 
@@ -796,6 +800,7 @@ internal enum class SpacingPreset(val label: String, val lines: Float?, val marg
 @Composable
 private fun ReaderCustomisePage(
     settings: ReaderSettings,
+    script: BookScript?,
     onUpdateSettings: (ReaderSettings) -> Unit,
     onOpenPage: (ReaderDisplayPage) -> Unit,
     onNewTheme: () -> Unit,
@@ -807,7 +812,7 @@ private fun ReaderCustomisePage(
     val sliders = custom || preset == SpacingPreset.Custom
     ReaderGroup {
         row {
-            val font = settings.customFont?.family ?: settings.font.displayName
+            val font = settings.customFont?.family ?: script?.fontName ?: settings.font.displayName
             ReaderActionRow(ReaderDisplayPage.Font.title, StackIcons.KeyboardArrowRight, value = font) { onOpenPage(ReaderDisplayPage.Font) }
         }
         row {

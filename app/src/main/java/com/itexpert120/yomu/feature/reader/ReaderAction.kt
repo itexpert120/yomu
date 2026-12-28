@@ -40,6 +40,10 @@ sealed interface ReaderAction {
     /** "Get fonts" in the font row: the font library, over the reader (handled by the route). */
     data object OpenFontLibrary : ReaderAction
 
+    /** Downloads the font made for the book's language, which is then its default. */
+    data object GetScriptFont : ReaderAction
+    data object DismissScriptFont : ReaderAction
+
     // Browse sheet (Contents / Bookmarks / Highlights).
     data object OpenBrowse : ReaderAction
     data class SelectBrowseTab(val tab: BrowseTab) : ReaderAction
@@ -287,6 +291,8 @@ internal fun ReaderAction.toExperienceAction(): ReadingExperienceAction? = when 
     // Chrome-only, navigation-only, or handled by the view model itself.
     ReaderAction.Back,
     ReaderAction.OpenFontLibrary,
+    ReaderAction.GetScriptFont,
+    ReaderAction.DismissScriptFont,
     ReaderAction.ToggleChrome,
     ReaderAction.HideControls,
     ReaderAction.OpenMenu,

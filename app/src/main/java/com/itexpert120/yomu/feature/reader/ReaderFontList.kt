@@ -77,10 +77,13 @@ internal fun bundledReadingFamily(font: ReaderFont, weight: Int, assets: AssetMa
     ),
 )
 
+private fun installedFamily(font: CustomFontRef): FontFamily? = runCatching { FontFamily(Font(file = File(font.regularPath))) }.getOrNull()
+
 /**
  * The reading fonts, a row each: the name in its own face as the page sets it, and what it is good
  * for, or a tick on the one in use, which sits on a pill that glides to the next choice. The
- * installed ones follow; then the way to get more.
+ * installed ones follow; then the way to get more. In a book they can't set, the font for its
+ * language ([script]) stands in their place.
  */
 @Composable
 internal fun ReaderFontList(
@@ -88,17 +91,47 @@ internal fun ReaderFontList(
     onUpdateSettings: (ReaderSettings) -> Unit,
     customFonts: List<CustomFontRef>,
     onGetFonts: () -> Unit,
+    script: BookScript? = null,
+    onGetScriptFont: () -> Unit = {},
 ) {
     val assets = LocalContext.current.assets
     val chosen = settings.customFont?.family
     // An earlier version's font stays in the list while it is open, so choosing another one can be undone.
     val opened = rememberSaveable { settings.font }
-    val builtIn = ReaderFont.choices(opened)
-    val installed = remember(customFonts, builtIn) { listedInstalledFonts(customFonts, builtIn) }
+    val builtIn = if (script == null) ReaderFont.choices(opened) else emptyList()
+    val installed = remember(customFonts, builtIn, script) {
+        listedInstalledFonts(customFonts, builtIn).filter { it.family != script?.font?.displayName }
+    }
     ReaderGroup {
         row {
             // A download of a font the app has shows as that one.
-            FontRows(selected = chosen?.let { family -> builtIn.firstOrNull { it.isAlso(family) } ?: family.lowercase() } ?: settings.font) {
+            FontRows(selected = chosen?.let { family -> builtIn.firstOrNull { it.isAlso(family) } ?: script?.font?.displayName?.takeIf { it == family } ?: family.lowercase() } ?: script?.fontName ?: settings.font) {
+                if (script != null) {
+                    val font = script.font
+                    if (!script.ready) {
+                        FontRow(BookScript.SYSTEM_SERIF, BookScript.SYSTEM_SERIF, FontFamily.Serif, purpose = "On this device") {
+                            onUpdateSettings(settings.copy(customFont = null))
+                        }
+                    }
+                    FontRow(
+                        key = font.displayName,
+                        name = font.displayName,
+                        // The bundled ones have no Latin letters to write their own name in.
+                        family = script.installed?.let { file -> remember(file.regularPath) { installedFamily(file) } },
+                        purpose = when {
+                            script.ready -> script.language?.let { "For $it" }
+                            script.download == FontDownload.Running -> "Downloading…"
+                            script.download == FontDownload.Failed -> "Try again"
+                            else -> "Get, ${font.downloadSize}"
+                        },
+                    ) {
+                        if (script.ready) {
+                            onUpdateSettings(settings.copy(customFont = null))
+                        } else if (script.download != FontDownload.Running) {
+                            onGetScriptFont()
+                        }
+                    }
+                }
                 builtIn.forEach { font ->
                     val on = settings.copy(font = font, customFont = null)
                     val weight = on.textWeight
@@ -114,7 +147,7 @@ internal fun ReaderFontList(
                     FontRow(
                         key = custom.family.lowercase(),
                         name = custom.family,
-                        family = remember(custom.regularPath) { runCatching { FontFamily(Font(file = File(custom.regularPath))) }.getOrNull() },
+                        family = remember(custom.regularPath) { installedFamily(custom) },
                     ) { onUpdateSettings(settings.copy(customFont = custom)) }
                 }
             }

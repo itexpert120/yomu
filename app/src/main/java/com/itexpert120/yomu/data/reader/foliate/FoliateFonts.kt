@@ -1,7 +1,9 @@
 package com.itexpert120.yomu.data.reader.foliate
 
+import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.core.model.ReaderFont
 import com.itexpert120.yomu.core.model.ReaderSettings
+import com.itexpert120.yomu.core.model.ScriptFont
 import java.io.File
 
 /** One `@font-face` of the reading font: [src] is a path on the reader page's origin, [weight] what its file holds. */
@@ -18,6 +20,11 @@ internal data class FoliateFont(
 ) {
     companion object {
         const val USER_FONTS_PATH = "/userfonts/"
+
+        /** The fonts for other scripts that were downloaded, each with its file. */
+        fun scripts(installed: List<CustomFontRef>): List<Pair<ScriptFont, CustomFontRef>> = ScriptFont.entries
+            .filter { it.asset == null }
+            .mapNotNull { script -> installed.lastOrNull { it.family == script.displayName }?.let { script to it } }
 
         /**
          * A custom font wins over the bundled one. Its files are served under their own names, so

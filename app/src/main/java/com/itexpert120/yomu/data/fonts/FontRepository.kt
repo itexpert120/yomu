@@ -1,6 +1,7 @@
 package com.itexpert120.yomu.data.fonts
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.itexpert120.yomu.BuildConfig
@@ -140,6 +141,7 @@ class FontRepository @Inject constructor(
                 }
             }
             if (failure is CancellationException) throw failure
+            Log.w("FontRepository", "Couldn't download $family", failure)
         }
     }
 
@@ -179,7 +181,7 @@ class FontRepository @Inject constructor(
             requestMethod = "GET"
             setRequestProperty("User-Agent", USER_AGENT)
             connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
+            readTimeout = FONT_TIMEOUT_MS
         }
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
@@ -243,8 +245,11 @@ class FontRepository @Inject constructor(
 
         private const val CSS_ENDPOINT = "https://fonts.googleapis.com/css2"
         private const val TIMEOUT_MS = 12_000
+        private const val FONT_TIMEOUT_MS = 30_000
         private const val MAX_CSS_BYTES = 256 * 1024
-        private const val MAX_FONT_BYTES = 10 * 1024 * 1024
+
+        // Chinese and Korean fonts are about 15 MB.
+        private const val MAX_FONT_BYTES = 24 * 1024 * 1024
         private val USER_AGENT = "OpenReader/${BuildConfig.VERSION_NAME} (Android)"
 
         private val FONT_FACE = Regex("@font-face\\s*\\{([^}]*)\\}")

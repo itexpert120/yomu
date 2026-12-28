@@ -18,6 +18,7 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentManager
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewStartUpConfig
+import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.model.ReaderPageTurn
 import com.itexpert120.yomu.core.model.ReaderSettings
@@ -39,6 +40,7 @@ import com.itexpert120.yomu.core.reader.ReaderSession
 import com.itexpert120.yomu.core.reader.ReaderTocItem
 import com.itexpert120.yomu.core.reader.isContentsFile
 import com.itexpert120.yomu.data.diagnostics.CrashLog
+import com.itexpert120.yomu.data.fonts.FontRepository
 import com.itexpert120.yomu.data.reader.ReadingPosition
 import com.itexpert120.yomu.data.reader.StoryPlace
 import com.itexpert120.yomu.data.reader.backMatterStart
@@ -65,6 +67,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -94,6 +99,7 @@ class FoliateReaderEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val parser: ReadiumEpubParser,
     private val crashLog: CrashLog,
+    private val fonts: FontRepository,
 ) : ReaderEngine {
 
     private val main = Handler(Looper.getMainLooper())
@@ -144,6 +150,7 @@ class FoliateReaderEngine @Inject constructor(
             crashLog = crashLog,
             isLookupPhrase = request.isLookupPhrase,
             newReader = ::takeWarmReader,
+            installedFonts = fonts.installedNow,
         )
         return ReaderOpenResult(session, cache)
     }
@@ -340,6 +347,7 @@ private class FoliateReaderSession(
     private val crashLog: CrashLog,
     private val isLookupPhrase: (String) -> Boolean,
     private val newReader: (Activity, File) -> FoliateReader,
+    private val installedFonts: StateFlow<List<CustomFontRef>>,
 ) : ReaderSession {
 
     override val title: String = book.title ?: "Reading"
@@ -720,13 +728,37 @@ private class FoliateReaderSession(
         }
     }
 
-    private fun userFonts(settings: ReaderSettings): Map<String, File> = FoliateFont.of(settings).userFiles
+    private fun userFonts(settings: ReaderSettings): Map<String, File> = FoliateFont.of(settings).userFiles +
+        FoliateFont.scripts(installedFonts.value).map { (_, file) -> File(file.regularPath) }.associateBy { it.name }
+
+    /** A font for the book's script that arrives while it is open is drawn at once. */
+    private val fontWatch = CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
+        installedFonts.map(FoliateFont::scripts).distinctUntilChanged().drop(1).collect {
+            reader?.let {
+                it.userFonts = userFonts(settings)
+                it.applySettings(settingsJson(settings).toString())
+            }
+        }
+    }
 
     private fun settingsJson(settings: ReaderSettings): JSONObject {
         val palette = settings.colorPalette
         val reading = FoliateFont.of(settings)
         val font = JSONObject()
             .put("family", reading.family)
+            // It may be made for the book's own script: it goes before the page's fonts for one.
+            .put("installed", settings.customFont != null)
+            .put(
+                "scripts",
+                JSONArray().apply {
+                    FoliateFont.scripts(installedFonts.value).forEach { (script, file) ->
+                        put(
+                            JSONObject().put("family", script.displayName).put("languages", JSONArray(script.languages))
+                                .put("src", FoliateFont.USER_FONTS_PATH + File(file.regularPath).name),
+                        )
+                    }
+                },
+            )
             .put(
                 "faces",
                 JSONArray().apply {
@@ -1054,6 +1086,7 @@ private class FoliateReaderSession(
     override fun close() {
         activeSearch?.events?.close()
         closed = true
+        fontWatch.cancel()
         unhost()
         reader?.close()
         reader = null

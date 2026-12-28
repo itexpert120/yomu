@@ -7,10 +7,12 @@ import com.itexpert120.yomu.core.model.BookId
 import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.core.model.CustomReaderTheme
 import com.itexpert120.yomu.core.model.ReaderThemeMode
+import com.itexpert120.yomu.core.model.ScriptFont
 import com.itexpert120.yomu.core.reader.PageTurn
 import com.itexpert120.yomu.data.books.ChapterReadState
 import com.itexpert120.yomu.data.books.ChapterReading
 import com.itexpert120.yomu.data.fonts.FontRepository
+import com.itexpert120.yomu.data.fonts.ScriptFontOffers
 import com.itexpert120.yomu.data.reader.RecentBookSearches
 import com.itexpert120.yomu.data.settings.ReaderSettingsRepository
 import com.itexpert120.yomu.feature.annotations.AnnotationTransfer
@@ -35,7 +37,17 @@ data class ReaderUiState(
     /** Export / import of the book's highlights and notes (Browse → Highlights). */
     val annotationTransfer: AnnotationTransferState = AnnotationTransferState(),
     val recentSearches: List<String> = emptyList(),
+    val fontDownload: FontDownload = FontDownload.None,
+    /** The font for this book's language was already offered here, and answered. */
+    val fontOfferAnswered: Boolean = false,
 ) {
+    /** Set when the book's language needs a font of its own. */
+    val script: BookScript? get() = BookScript.of(experience.language, installedFonts, fontDownload)
+
+    /** Offered over the page; the Display sheet's font list has its own row for it. */
+    val fontOffer: BookScript?
+        get() = script?.takeIf { !it.ready && !fontOfferAnswered && !experience.loading && !experience.failed && !chrome.displaySheetVisible }
+
     /** Whether hardware keys reach the page: nothing is open over it. */
     val pageTakesKeys: Boolean
         get() = with(experience) { !loading && !failed && lookup == null && footnoteHtml == null && editingHighlight == null && viewedImage == null } &&
@@ -48,7 +60,8 @@ class ReaderViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     experienceFactory: ReadingExperienceFactory,
     private val settingsRepository: ReaderSettingsRepository,
-    fonts: FontRepository,
+    private val fonts: FontRepository,
+    private val fontOffers: ScriptFontOffers,
     chapterReading: ChapterReading,
     annotationPort: BookAnnotationsTransferPort,
     private val recentSearches: RecentBookSearches,
@@ -60,7 +73,7 @@ class ReaderViewModel @Inject constructor(
         ownerScope = viewModelScope,
     )
 
-    private val _state = MutableStateFlow(ReaderUiState())
+    private val _state = MutableStateFlow(ReaderUiState(installedFonts = fonts.installedNow.value))
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
     /** The book's highlights as files; its share sheets are started by the route. */
@@ -86,7 +99,8 @@ class ReaderViewModel @Inject constructor(
         }
         viewModelScope.launch {
             readingExperience.state.collect { experience ->
-                _state.update { it.copy(experience = experience) }
+                val font = ScriptFont.of(experience.language)
+                _state.update { it.copy(experience = experience, fontOfferAnswered = font != null && fontOffers.answered(font)) }
             }
         }
         viewModelScope.launch {
@@ -116,6 +130,8 @@ class ReaderViewModel @Inject constructor(
             is ReaderAction.SaveCustomTheme -> saveCustomTheme(action.name)
             is ReaderAction.DeleteCustomTheme -> viewModelScope.launch { settingsRepository.deleteCustomTheme(action.id) }
             is ReaderAction.Annotations -> annotations.onAction(action.action)
+            ReaderAction.GetScriptFont -> getScriptFont()
+            ReaderAction.DismissScriptFont -> answerFontOffer()
             else -> action.toExperienceAction()?.let(readingExperience::dispatch)
         }
     }
@@ -137,6 +153,21 @@ class ReaderViewModel @Inject constructor(
 
     /** The reader left the foreground: bank the reading session and save the position. */
     fun onReadingPaused() = readingExperience.dispatch(ReadingExperienceAction.Pause)
+
+    private fun getScriptFont() {
+        val font = _state.value.script?.takeIf { !it.ready && it.download != FontDownload.Running }?.font ?: return
+        _state.update { it.copy(fontDownload = FontDownload.Running) }
+        viewModelScope.launch {
+            val done = fonts.install(font.displayName).isSuccess
+            _state.update { it.copy(fontDownload = if (done) FontDownload.None else FontDownload.Failed) }
+            if (done) answerFontOffer()
+        }
+    }
+
+    private fun answerFontOffer() {
+        fontOffers.answer(_state.value.script?.font ?: return)
+        _state.update { it.copy(fontOfferAnswered = true) }
+    }
 
     private fun applyCustomTheme(theme: CustomReaderTheme) {
         onAction(

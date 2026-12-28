@@ -644,6 +644,7 @@ private fun ReaderControlsSheetWithDimPreview(
         state = sheetState,
         onDismiss = { onAction(ReaderAction.CloseDisplay) },
         onOpenFontLibrary = { onAction(ReaderAction.OpenFontLibrary) },
+        onGetScriptFont = { onAction(ReaderAction.GetScriptFont) },
         onUpdateSettings = { onAction(ReaderAction.UpdateSettings(it)) },
         onResetSettings = { onAction(ReaderAction.ResetSettings) },
         onApplyCustomTheme = { onAction(ReaderAction.ApplyCustomTheme(it)) },
@@ -714,7 +715,7 @@ private val ReaderFailureMaxWidth = 420.dp
 
 private val ReaderUiState.hasNotice: Boolean
     get() = with(experience) { settingsError != null || annotationError != null || undo != null || jumpBack != null || syncOffer != null } ||
-        annotationTransfer.notice != null
+        annotationTransfer.notice != null || fontOffer != null
 
 @Composable
 private fun ReaderNotices(state: ReaderUiState, onAction: (ReaderAction) -> Unit) {
@@ -751,6 +752,11 @@ private fun ReaderNotices(state: ReaderUiState, onAction: (ReaderAction) -> Unit
         pageCount = state.experience.pageCount,
         onJump = { onAction(ReaderAction.AcceptSyncOffer) },
         onDismiss = { onAction(ReaderAction.DismissSyncOffer) },
+    )
+    ScriptFontNotice(
+        offer = state.fontOffer.takeIf { quiet && jumpBack == null && syncOffer == null },
+        onGet = { onAction(ReaderAction.GetScriptFont) },
+        onDismiss = { onAction(ReaderAction.DismissScriptFont) },
     )
 }
 
