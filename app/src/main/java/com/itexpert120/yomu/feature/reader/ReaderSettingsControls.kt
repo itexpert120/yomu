@@ -1,23 +1,19 @@
 package com.itexpert120.yomu.feature.reader
 
 import android.os.Build
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -25,15 +21,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -63,8 +54,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -80,9 +69,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -95,19 +81,16 @@ import com.itexpert120.yomu.core.designsystem.YomuConnectedChoiceGroup
 import com.itexpert120.yomu.core.designsystem.YomuSheetPresentation
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuTogglePill
-import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.yomuPressable
 import com.itexpert120.yomu.core.model.CustomFontRef
 import com.itexpert120.yomu.core.model.CustomReaderTheme
-import com.itexpert120.yomu.core.model.ReaderFont
 import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.model.ReaderPageTurn
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderTextAlign
 import com.itexpert120.yomu.core.model.ReaderThemeMode
 import kotlinx.coroutines.delay
-import java.io.File
 import java.util.Locale
 import kotlin.math.round
 import kotlin.math.roundToInt
@@ -480,8 +463,8 @@ private val ThemeCardCorner = 18.dp
 
 /**
  * The page themes as small pages, three to a row (one row on the floating card), each in its own colours and the reading font. Saved
- * palettes are cards like the rest; Custom stands for colours that aren't saved. The last card opens
- * the theme editor.
+ * palettes are cards like the rest; Custom stands for colours that aren't saved. While either is in
+ * use, the last card edits it; new themes are made under Customise.
  */
 @Composable
 internal fun ReaderThemeGrid(
@@ -525,16 +508,7 @@ internal fun ReaderThemeGrid(
                 )
             }
         }
-        // New themes are made under Customise; here the card only edits the one in use.
-        if (custom) {
-            add { slot ->
-                ReaderNewThemeCard(editing = custom, modifier = slot) {
-                    // The editor works on the Custom theme's colours.
-                    if (!custom) onUpdateSettings(settings.copy(theme = ReaderThemeMode.Custom))
-                    onOpenCustomTheme()
-                }
-            }
-        }
+        if (custom) add { slot -> ReaderEditThemeCard(modifier = slot, onClick = onOpenCustomTheme) }
     }
     val columns = if (LocalYomuSheetPresentation.current == YomuSheetPresentation.Floating) ThemeColumnsFloating else ThemeColumns
     Column(modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ThemeGap)) {
@@ -596,9 +570,9 @@ private fun ReaderThemeCard(
     }
 }
 
-/** The last card: a new page theme, or the colours of the custom one in use. */
+/** Opens the editor on the colours of the custom theme in use. */
 @Composable
-private fun ReaderNewThemeCard(editing: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ReaderEditThemeCard(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val stack = YomuTheme.stack
     val shape = RoundedCornerShape(ThemeCardCorner)
     Column(
@@ -612,9 +586,9 @@ private fun ReaderNewThemeCard(editing: Boolean, modifier: Modifier = Modifier, 
         verticalArrangement = Arrangement.Center,
     ) {
         Box(Modifier.height(34.dp), contentAlignment = Alignment.Center) {
-            Icon(if (editing) StackIcons.Palette else StackIcons.Add, contentDescription = null, tint = stack.ink, modifier = Modifier.size(24.dp))
+            Icon(StackIcons.Palette, contentDescription = null, tint = stack.ink, modifier = Modifier.size(24.dp))
         }
-        Text(if (editing) "Edit" else "New", color = stack.ink, style = StackType.Value.copy(lineHeight = 18.sp), maxLines = 1)
+        Text("Edit", color = stack.ink, style = StackType.Value.copy(lineHeight = 18.sp), maxLines = 1)
     }
 }
 
@@ -626,7 +600,7 @@ private val GroupInset = 0.dp
 private val RowHeight = 56.dp
 
 /** Collects a group's rows. */
-private class ReaderGroupScope {
+internal class ReaderGroupScope {
     val rows = mutableListOf<@Composable () -> Unit>()
 
     fun row(content: @Composable () -> Unit) {
@@ -636,7 +610,7 @@ private class ReaderGroupScope {
 
 /** Rows that belong together, under an optional name; space parts them, not lines or cards. */
 @Composable
-private fun ReaderGroup(title: String? = null, build: ReaderGroupScope.() -> Unit) {
+internal fun ReaderGroup(title: String? = null, build: ReaderGroupScope.() -> Unit) {
     val stack = YomuTheme.stack
     val rows = ReaderGroupScope().apply(build).rows
     Column {
@@ -664,12 +638,15 @@ private fun ReaderGroupRow(modifier: Modifier = Modifier, content: @Composable R
 
 private fun Modifier.groupRowPress(onClick: () -> Unit, role: Role = Role.Button): Modifier = yomuPressable(onClick = onClick, role = role, pressedScale = 1f, shape = RoundedCornerShape(12.dp), pressOutset = 10.dp)
 
-/** A row that does something at once. */
+/** A row that does something at once; [value] is a quiet word after its name. */
 @Composable
-private fun ReaderActionRow(title: String, icon: ImageVector? = null, onClick: () -> Unit) {
+internal fun ReaderActionRow(title: String, icon: ImageVector? = null, value: String? = null, onClick: () -> Unit) {
     val stack = YomuTheme.stack
     ReaderGroupRow(Modifier.groupRowPress(onClick)) {
-        Text(title, color = stack.ink, style = StackType.Row, modifier = Modifier.weight(1f))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, color = stack.ink, style = StackType.Row)
+            if (value != null) Text(value, color = stack.muted, style = StackType.Row.copy(fontWeight = FontWeight.Normal))
+        }
         if (icon != null) Icon(icon, contentDescription = null, tint = stack.muted, modifier = Modifier.size(22.dp))
     }
 }
@@ -751,71 +728,6 @@ internal fun ReaderSliderRow(
 // endregion
 
 // region Customise
-
-/**
- * The reading fonts as tiles, each an "Ag" in its own face, the chosen one ringed and described; then
- * the installed ones in the same way, and the way to get more.
- */
-@Composable
-private fun ReaderFontList(
-    settings: ReaderSettings,
-    onUpdateSettings: (ReaderSettings) -> Unit,
-    customFonts: List<CustomFontRef>,
-    onGetFonts: () -> Unit,
-) {
-    val stack = YomuTheme.stack
-    val assets = LocalContext.current.assets
-    val chosen = settings.customFont?.family
-    ReaderGroup("Font") {
-        row {
-            LazyRow(
-                modifier = Modifier.bleedHorizontally(FontTileBleed).selectableGroup(),
-                contentPadding = PaddingValues(horizontal = FontTileBleed, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(ReaderFont.choices(settings.font)) { font ->
-                    val family = remember(font) { ComposeFontFamily(Font(path = "fonts/${font.name}-Regular.ttf", assetManager = assets)) }
-                    ReaderFontTile(font.displayName, family, selected = chosen == null && settings.font == font) {
-                        onUpdateSettings(settings.copy(font = font, customFont = null))
-                    }
-                }
-                items(customFonts) { custom ->
-                    val family = remember(custom.regularPath) { runCatching { ComposeFontFamily(Font(file = File(custom.regularPath))) }.getOrNull() }
-                    ReaderFontTile(custom.family, family, selected = chosen == custom.family) { onUpdateSettings(settings.copy(customFont = custom)) }
-                }
-            }
-        }
-        row {
-            val line = chosen ?: listOfNotNull(settings.font.displayName, settings.font.purpose?.replaceFirstChar(Char::lowercase)).joinToString(", ")
-            Text(line, color = stack.muted, style = StackType.Value, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
-        }
-        row { ReaderActionRow("Get more fonts", StackIcons.KeyboardArrowRight, onGetFonts) }
-    }
-}
-
-private val FontTileBleed = 24.dp
-private val FontTileSize = 78.dp
-
-@Composable
-private fun ReaderFontTile(name: String, family: ComposeFontFamily?, selected: Boolean, onClick: () -> Unit) {
-    val stack = YomuTheme.stack
-    val shape = RoundedCornerShape(18.dp)
-    Box(
-        modifier = Modifier
-            .size(FontTileSize)
-            .yomuPressable(onClick = onClick, role = Role.RadioButton, shape = shape, pressOutset = 0.dp)
-            .clip(shape)
-            .background(stack.raised)
-            .then(if (selected) Modifier.border(2.5.dp, stack.ink, shape) else Modifier)
-            .semantics(mergeDescendants = true) {
-                contentDescription = name
-                this.selected = selected
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("Ag", color = stack.ink, style = StackType.Body.copy(fontFamily = family ?: StackType.Body.fontFamily, fontSize = 30.sp, lineHeight = 36.sp), modifier = Modifier.clearAndSetSemantics { })
-    }
-}
 
 /** The spacing settings; null in [ReaderSettings] leaves one to the book ("Auto"). */
 private enum class ReaderSpacing(

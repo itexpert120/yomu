@@ -84,14 +84,14 @@ Four, and only one open at a time. A choice card over its own sheet is the one e
 
 ## 8. Reading themes
 
-- Six built in, each for a kind of light: **White** (daylight), **Mist** (bright rooms), **Sand** (lamplight), **Dusk** (evening), **Night** (dark room), **Black** (OLED, lights off).
+- Six built in, each for a kind of light: **White** (daylight), **Paper** (long reading), **Sepia** (lamplight), **Grey** (evening), **Night** (before sleep, little blue), **Black** (OLED, lights off).
 - Page text is at least 7:1 on its page. Quiet text is at least 4.5:1 on the page and on sheets.
 - Sheets, cards and messages take the theme of the page.
 
 ## 9. Reading fonts
 
-- Five built in. Each has a job no other one does: **Literata** (long reading, the default), **EB Garamond** (classic), **Bitter** (sturdy), **Atkinson Hyperlegible** (clearest letters), **Figtree** (modern).
-- The same text size looks the same size in every font.
+- Five built in. Each has a job no other one does: **Lora** (everyday serif, the default), **Merriweather** (strong and wide), **Garamond** (like a printed book), **Open Sans** (plain sans), **Atkinson** (clearest letters).
+- The same text size looks the same size, and as heavy, in every font and on every page colour.
 - A font someone already uses is never taken away.
 
 ## 10. Before a screen ships

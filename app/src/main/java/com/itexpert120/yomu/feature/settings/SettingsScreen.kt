@@ -60,7 +60,7 @@ internal enum class SettingsPlace { ReadingDefaults, Fonts, Sync, About }
 internal data class SettingsUiState(
     val selectedTheme: ThemePreference = ThemePreference.System,
     val oledDark: Boolean = false,
-    val headingFont: HeadingFont = HeadingFont.Literata,
+    val headingFont: HeadingFont = HeadingFont.Lora,
     val readerSettings: ReaderSettings = ReaderSettings(),
     val installedFontCount: Int = 0,
     val sync: SyncUiState = SyncUiState(),
@@ -75,7 +75,7 @@ internal class SettingsActions(
     val onSendFeedback: () -> Unit,
 )
 
-/** "Literata, White": the font and page theme every book starts with. */
+/** "Lora, White": the font and page theme every book starts with. */
 internal fun ReaderSettings.defaultsSummary(): String = "${customFont?.family ?: font.displayName}, ${theme.displayName}"
 
 /**

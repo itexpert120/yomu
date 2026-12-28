@@ -89,7 +89,9 @@ const fontURL = src => new URL(src, location.href).href
  * settings force what the reader chose:
  *   colors { page, ink, link, dark } — forced over the book's (null: follow the system scheme)
  *   font { family, faces: [{ src, style }] } — forced family (null: the book's fonts)
- *   fontScale, lineHeight (null: 1.5, the book may override), paragraphSpacing (em, null: book's)
+ *   fontScale, lineHeight (null: fontLineHeight, the book may override), paragraphSpacing (em, null: book's)
+ *   textWeight — the font's regular weight on this page. The book's CSS says "normal" for it, which
+ *     epub.js turns into --yomu-weight as it loads, so bold text and headings stay as they are
  *   align: 'publisher' | 'start' | 'justify'
  */
 // The reader's Left / Justify setting only swaps body text between left-aligned and justified:
@@ -152,7 +154,8 @@ const readerCSS = s => {
         body, body *:not(code):not(pre):not(kbd):not(samp):not(tt) {
             font-family: "${s.font.family}", serif !important;
         }` : ''
-    const lineHeight = s.lineHeight ?? 1.5
+    const lineHeight = s.lineHeight ?? s.fontLineHeight ?? 1.5
+    const weight = s.textWeight ?? 400
     const lineImportant = s.lineHeight != null ? '!important' : ''
     const hyphens = s.align === 'start' ? 'manual' : 'auto'
     return `
@@ -162,11 +165,16 @@ const readerCSS = s => {
         html {
             font-size: ${16 * (s.fontScale ?? 1)}px !important;
             line-height: ${lineHeight} ${lineImportant};
+            --yomu-weight: ${weight};
+            --yomu-bolder: 700;
+            font-weight: ${weight};
             orphans: 2;
             widows: 2;
             hanging-punctuation: allow-end last;
         }
         ${font}
+        /* The browser's own "bolder" only reaches 400 from a text weight under 350. */
+        :where(b, strong) { font-weight: 700; }
         p, li, blockquote, dd {
             line-height: ${lineHeight} ${lineImportant};
             hyphens: ${hyphens};
@@ -1770,14 +1778,37 @@ const showScrollbar = () => {
 globalThis.yomuApplySettings = async next => {
     // A new reading font is loaded first, so the restyle lands with it; otherwise (a theme, an
     // alignment) it all lands in this task, in one frame.
-    if (JSON.stringify(next.font) !== JSON.stringify(settings.font)) await preloadFonts(next)
-    settings = next
-    applyPageColor()
-    if (view.renderer) configure(view.renderer)
-    applyAlignmentEverywhere()
-    dropPreview()
-    // Turned dark (or adapting turned on): mark what's already on the page.
-    for (const { doc, index } of view.renderer?.getContents() ?? []) markPictures(doc, index)
+    const newFont = JSON.stringify(next.font) !== JSON.stringify(settings.font)
+    if (newFont) await preloadFonts(next)
+    const apply = () => {
+        settings = next
+        view.renderer?.holdPlace?.()
+        applyPageColor()
+        if (view.renderer) configure(view.renderer)
+        applyAlignmentEverywhere()
+        dropPreview()
+        // Turned dark (or adapting turned on): mark what's already on the page.
+        for (const { doc, index } of view.renderer?.getContents() ?? []) markPictures(doc, index)
+    }
+    if (newFont) crossfade(apply)
+    else apply()
+}
+
+/** Runs [change] behind a picture of the page, which then fades into the new one (yomu-reader.css). */
+const crossfade = change => {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        change()
+        return
+    }
+    const fade = document.startViewTransition(async () => {
+        change()
+        // The chapter lays out again as its own copy of the font arrives. No frames run in here.
+        const doc = view.renderer?.getContents()?.[0]?.doc
+        if (doc?.fonts) await within(doc.fonts.ready, 500)
+    })
+    // Another change, or the app in the background, ends a fade early.
+    fade.ready.catch(() => {})
+    fade.finished.catch(() => {})
 }
 
 /** Forgets the laid-out preview (the settings or the page size changed); the next relocate makes another. */

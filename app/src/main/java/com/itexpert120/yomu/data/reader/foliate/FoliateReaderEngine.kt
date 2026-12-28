@@ -727,6 +727,9 @@ private class FoliateReaderSession(
             )
             .put("font", font)
             .put("fontScale", settings.renderedFontScale.toDouble())
+            // Beside the font, not in it: a page colour that changes these needs no font loaded.
+            .put("textWeight", settings.textWeight)
+            .put("fontLineHeight", settings.fontLineHeight.toDouble())
             .apply {
                 settings.lineHeight?.let { put("lineHeight", it.toDouble()) }
                 settings.paragraphSpacing?.let { put("paragraphSpacing", it.toDouble()) }

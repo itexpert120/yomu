@@ -59,11 +59,11 @@ One menu, shared by the reader and Settings → Reading defaults. In the reader,
 
 **Customise:**
 
-- **Font:** Literata, EB Garamond, Bitter, Atkinson Hyperlegible, Figtree, any installed Google Fonts, and "Get more fonts".
+- **Font:** a row each, in its own face with what it is good for: Lora (the default), Merriweather, Garamond, Open Sans, Atkinson. Then the installed Google Fonts, the latest two until "All fonts", and "Get more fonts". Literata, Bitter, Figtree and older fonts stay for readers who use them. Each built-in font has its own size, line height, and weight on light and dark pages.
 - **Text:** spacing (Tight, Normal, Open, or Custom with sliders for line spacing, margins and paragraph spacing), alignment (Auto, Left, Justify), new theme.
 - **Pages and screen:** tap the edges to turn, volume keys turn pages, two pages in landscape, immersive pages, scrollbar (scroll only), adapt pictures to dark pages, keep the screen on, extra dim, and reset this book to the defaults.
 
-**Themes:** White, Mist, Sand, Dusk, Night, Black, and any the reader saves.
+**Themes:** White, Paper, Sepia, Grey, Night, Black, and any the reader saves.
 
 **Done automatically, with no setting:** hyphenation (except when aligned left), at least two lines of a paragraph at the top or bottom of a page, and hanging punctuation.
 

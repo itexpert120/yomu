@@ -186,8 +186,7 @@ private fun instrument(weight: Int, width: Float = 100f) = Font(
 val InstrumentSans = FontFamily(instrument(400), instrument(500), instrument(600), instrument(700))
 
 /**
- * Literata, a face drawn for books: the names of pages, sections and books. Everything you operate
- * stays in [InstrumentSans]. A cut-down copy (Latin, Greek, Cyrillic); other scripts fall back.
+ * Literata cut for large sizes, one of the title faces ([HeadingFace]). A cut-down copy (Latin, Greek, Cyrillic); other scripts fall back.
  */
 @OptIn(ExperimentalTextApi::class)
 val LiterataDisplay = FontFamily(
@@ -211,7 +210,7 @@ private fun style(size: Float, line: Float, weight: Int, tracking: TextUnit = 0.
  */
 object StackType {
     /** The heading styles in the face the reader chose; whatever draws a heading follows a change. */
-    private var headings by mutableStateOf(Headings(HeadingFace.Default))
+    private var headings by mutableStateOf(Headings(HeadingFace.Literata))
     val headingFace: HeadingFace get() = headings.face
 
     /** Sets every heading in [face]. */

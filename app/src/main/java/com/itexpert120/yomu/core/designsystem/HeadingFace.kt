@@ -16,7 +16,8 @@ import com.itexpert120.yomu.core.model.HeadingFont
 @Immutable
 data class HeadingFace(val family: FontFamily, val scale: Float = 1f) {
     companion object {
-        val Default = HeadingFace(LiterataDisplay)
+        /** What titles are set in until the app has set the chosen face: a resource, so it needs no context. */
+        val Literata = HeadingFace(LiterataDisplay)
     }
 }
 
@@ -26,7 +27,7 @@ fun rememberHeadingFace(font: HeadingFont): HeadingFace {
     val assets = LocalContext.current.assets
     return remember(font) {
         when (font) {
-            HeadingFont.Literata -> HeadingFace.Default
+            HeadingFont.Literata -> HeadingFace.Literata
             HeadingFont.Lora -> HeadingFace(variable("Lora", assets))
             HeadingFont.Garamond -> HeadingFace(variable("Garamond", assets), scale = 1.14f)
             HeadingFont.Bitter -> HeadingFace(variable("Bitter", assets), scale = 0.96f)

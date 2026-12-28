@@ -898,6 +898,10 @@ class Loader {
             /url\(\s*["']?([^'"\n]*?)\s*["']?\s*\)/gi,
             (_, url) => this.loadHref(url, href, parents)
                 .then(url => `url("${url}")`))
+            // Open Reader: "normal" is the reading font's own weight, which the page sets.
+            .then(css => css
+                .replace(/(font-weight\s*:\s*)(normal|400)(?![\w.-]|\s+\d)/gi, '$1var(--yomu-weight, $2)')
+                .replace(/(font-weight\s*:\s*)bolder(?![\w-])/gi, '$1var(--yomu-bolder, bolder)'))
         // apart from `url()`, strings can be used for `@import` (but why?!)
         return replaceSeries(replacedUrls,
             /@import\s*["']([^"'\n]*?)["']/gi,

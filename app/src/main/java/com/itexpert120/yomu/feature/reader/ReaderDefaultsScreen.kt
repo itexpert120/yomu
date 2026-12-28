@@ -243,7 +243,7 @@ internal fun ReaderDefaultsPreview(
     val pageText = Color(settings.textArgb)
     val pageMuted = Color(settings.colorPalette.secondaryTextArgb)
     val family = rememberReadingFontFamily(settings)
-    val lineHeight = settings.lineHeight ?: PreviewAutoLineHeight
+    val lineHeight = settings.lineHeight ?: settings.fontLineHeight
     val fontName = settings.customFont?.family ?: settings.font.displayName
     Column(
         modifier = modifier
@@ -268,7 +268,7 @@ internal fun ReaderDefaultsPreview(
             color = pageText,
             style = TextStyle(
                 fontFamily = family,
-                fontSize = (16 * settings.fontScale).sp,
+                fontSize = (16 * settings.renderedFontScale).sp,
                 lineHeight = lineHeight.em,
                 textAlign = if (settings.textAlign == ReaderTextAlign.Justify) TextAlign.Justify else TextAlign.Start,
                 hyphens = Hyphens.Auto,
@@ -281,18 +281,17 @@ internal fun ReaderDefaultsPreview(
 internal fun rememberReadingFontFamily(settings: ReaderSettings): FontFamily? {
     val assets = LocalContext.current.assets
     val custom = settings.customFont
-    return remember(settings.font, custom?.regularPath) {
+    val weight = settings.textWeight
+    return remember(settings.font, weight, custom?.regularPath) {
         runCatching {
             if (custom != null) {
                 FontFamily(Font(file = File(custom.regularPath)))
             } else {
-                FontFamily(Font(path = "fonts/${settings.font.name}-Regular.ttf", assetManager = assets))
+                bundledReadingFamily(settings.font, weight, assets)
             }
         }.getOrNull()
     }
 }
-
-private const val PreviewAutoLineHeight = 1.6f
 
 // The Wind in the Willows (Kenneth Grahame, 1908), public domain.
 private const val PreviewPassage =

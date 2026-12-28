@@ -23,8 +23,8 @@ class FoliateFontTest {
         assertEquals("Rubik", font.family)
         assertEquals(
             listOf(
-                FoliateFontFace("/assets/fonts/Rubik-Regular.ttf"),
-                FoliateFontFace("/assets/fonts/Rubik-Italic.ttf", style = "italic"),
+                FoliateFontFace("/assets/fonts/Rubik-Regular.ttf", weight = "300 900"),
+                FoliateFontFace("/assets/fonts/Rubik-Italic.ttf", style = "italic", weight = "300 900"),
             ),
             font.faces,
         )
@@ -45,6 +45,7 @@ class FoliateFontTest {
     fun cardoAlsoLoadsItsBold() {
         val faces = FoliateFont.of(ReaderSettings(font = ReaderFont.Cardo)).faces
         assertTrue(FoliateFontFace("/assets/fonts/Cardo-Bold.ttf", weight = "bold") in faces)
+        assertTrue(FoliateFontFace("/assets/fonts/Cardo-Regular.ttf") in faces)
     }
 
     @Test

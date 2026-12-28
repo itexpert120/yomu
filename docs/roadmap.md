@@ -221,7 +221,7 @@ Acceptance criteria:
 - Unsupported settings show clear inactive state.
 - Tablet multi-column reading is comfortable.
 
-**Status: Mostly complete.** Done: custom themes, bundled and Google fonts, line height, margins, paragraph spacing, alignment and justification, automatic hyphenation, two pages in landscape, and line art adapted to dark pages. Not built: word and letter spacing, text indent, font weight, fonts from the reader's own files, and background images.
+**Status: Mostly complete.** Done: custom themes, bundled fonts each tuned in size, line height and weight, Google fonts, line height, margins, paragraph spacing, alignment and justification, automatic hyphenation, two pages in landscape, and line art adapted to dark pages. Not built: word and letter spacing, text indent, a weight of the reader's own, fonts from the reader's own files, and background images.
 
 ## Phase 9: Library Management Depth
 

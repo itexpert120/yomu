@@ -12,7 +12,6 @@ data class CuratedFont(val family: String, val category: String)
  * already bundled (see [ReaderFont]) are intentionally omitted here.
  */
 val CURATED_GOOGLE_FONTS: List<CuratedFont> = listOf(
-    CuratedFont("Lora", "Serif"),
     CuratedFont("Source Serif 4", "Serif"),
     CuratedFont("PT Serif", "Serif"),
     CuratedFont("Cardo", "Serif"),

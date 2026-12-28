@@ -28,6 +28,7 @@ import com.itexpert120.yomu.core.designsystem.YomuSurfaceTheme
 import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
+import com.itexpert120.yomu.core.model.ReaderFont
 import com.itexpert120.yomu.core.model.ReaderLayout
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderThemeMode
@@ -307,6 +308,19 @@ private fun ReadingSettingsSample(
 @Preview(widthDp = 360, heightDp = 780)
 @Composable
 private fun DisplayCustomisePagePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReadingSettingsSample(page = ReaderDisplayPage.Customise) }
+
+@Preview(widthDp = 360, heightDp = 780, fontScale = 1.3f)
+@Composable
+private fun DisplayCustomiseLargeTextPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {
+    ReadingSettingsSample(settings = SampleSettings.copy(theme = ReaderThemeMode.Dusk, font = ReaderFont.Merriweather), page = ReaderDisplayPage.Customise)
+}
+
+// Two columns, and an earlier version's font still in use.
+@Preview(widthDp = 560, heightDp = 780)
+@Composable
+private fun DisplayCustomiseWidePreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
+    ReadingSettingsSample(settings = SampleSettings.copy(theme = ReaderThemeMode.Dark, font = ReaderFont.Literata), page = ReaderDisplayPage.Customise)
+}
 
 // As it opens on a phone (capped, scrolling under its title).
 @Preview(widthDp = 360, heightDp = 780)

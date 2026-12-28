@@ -15,9 +15,9 @@ enum class ReaderLayout { Scroll, Paged }
 @Serializable
 enum class ReaderThemeMode(val displayName: String) {
     Light("White"),
-    Mist("Mist"),
-    Sepia("Sand"),
-    Dusk("Dusk"),
+    Mist("Paper"),
+    Sepia("Sepia"),
+    Dusk("Grey"),
     Dark("Night"),
     Black("Black"),
     Custom("Custom"),
@@ -32,26 +32,40 @@ enum class ReaderPageTurn(val label: String) { Curl("Curl"), Slide("Slide"), Non
 enum class ReaderTextAlign(val label: String) { Default("Auto"), Left("Left"), Justify("Justify") }
 
 /**
- * Bundled reading fonts; [Literata] is the default. [cssFamily] is the family the page renders and
- * the enum name is the start of its asset files. [sizeAdjust] evens out how large each looks, so
- * the same text size is the same size in every font. [purpose] says when to choose it; the fonts
- * without one came with earlier versions and are offered only to readers who already use them.
+ * Bundled reading fonts; [Lora] is the default. [cssFamily] is the family the page renders and the
+ * enum name is the start of its asset files. The rest tunes each so they all read alike:
+ * [sizeAdjust] evens out how large it looks, [lineHeight] is its spacing where neither the reader
+ * nor the book sets one, [weight] and [darkWeight] are how heavy its text is on a light and a dark
+ * page (light text looks heavier), and [weights] is what its variable file holds (null: one weight).
+ * [purpose] says when to choose it; the fonts without one came with earlier versions and are offered
+ * only to readers who already use them.
  *
  * Removing a value is safe: stored or synced settings that name a font no longer bundled decode to
  * the default (the settings and sync Json coerce unknown enums).
  */
 @Serializable
-enum class ReaderFont(val displayName: String, val cssFamily: String, val sizeAdjust: Float = 1f, val purpose: String? = null) {
-    Literata("Literata", "Literata", purpose = "For long reading"),
-    Garamond("Garamond", "EB Garamond", sizeAdjust = 1.2f, purpose = "Classic and light"),
-    Bitter("Bitter", "Bitter", sizeAdjust = 0.97f, purpose = "Sturdy"),
-    Atkinson("Atkinson", "Atkinson Hyperlegible Next", sizeAdjust = 1.02f, purpose = "Clearest letters"),
-    Figtree("Figtree", "Figtree", sizeAdjust = 1.01f, purpose = "Modern"),
-    Lora("Lora", "Lora"),
-    Karla("Karla", "Karla"),
-    Rubik("Rubik", "Rubik"),
-    Cardo("Cardo", "Cardo"),
-    Nunito("Nunito", "Nunito"),
+enum class ReaderFont(
+    val displayName: String,
+    val cssFamily: String,
+    val weights: IntRange?,
+    val purpose: String? = null,
+    val sizeAdjust: Float = 1f,
+    val lineHeight: Float = ReaderSettings.DEFAULT_LINE_HEIGHT,
+    val weight: Int = 400,
+    val darkWeight: Int = weight,
+) {
+    Lora("Lora", "Lora", 400..700, "Everyday serif", lineHeight = 1.56f),
+    Merriweather("Merriweather", "Merriweather", 300..700, "Strong and wide", 0.9f, 1.6f, 380, 340),
+    Garamond("Garamond", "EB Garamond", 400..800, "Like a printed book", 1.22f, 1.52f, 440, 430),
+    OpenSans("Open Sans", "Open Sans", 300..700, "Plain sans", 0.94f, 1.58f, 400, 365),
+    Atkinson("Atkinson", "Atkinson Hyperlegible Next", 200..800, "Clearest letters", 1.01f, 1.56f, 400, 375),
+    Literata("Literata", "Literata", 200..900),
+    Bitter("Bitter", "Bitter", 100..900, sizeAdjust = 0.97f),
+    Figtree("Figtree", "Figtree", 300..900, sizeAdjust = 1.01f),
+    Karla("Karla", "Karla", 200..800),
+    Rubik("Rubik", "Rubik", 300..900),
+    Cardo("Cardo", "Cardo", null),
+    Nunito("Nunito", "Nunito", 200..1000),
     ;
 
     companion object {
@@ -94,7 +108,7 @@ data class ReaderSettings(
     val theme: ReaderThemeMode = ReaderThemeMode.Dark,
     val customBackground: Long? = null,
     val customText: Long? = null,
-    val font: ReaderFont = ReaderFont.Literata,
+    val font: ReaderFont = ReaderFont.Lora,
     // A user-installed custom font; when non-null it supersedes [font]. Selecting a bundled font
     // clears it. Round-trips in the settings JSON blob like everything else here.
     val customFont: CustomFontRef? = null,
@@ -197,6 +211,17 @@ data class ReaderSettings(
     /** The size the page is set at: [fontScale] evened out for the font ([ReaderFont.sizeAdjust]). */
     val renderedFontScale: Float get() = fontScale * if (customFont == null) font.sizeAdjust else 1f
 
+    /** How heavy the page's text is: tuned to the font and to a light or dark page. */
+    val textWeight: Int
+        get() = when {
+            customFont != null -> 400
+            isLightBackground -> font.weight
+            else -> font.darkWeight
+        }
+
+    /** The line height where neither the reader nor the book has set one. */
+    val fontLineHeight: Float get() = if (customFont == null) font.lineHeight else DEFAULT_LINE_HEIGHT
+
     /** Page background shared by the EPUB engine, chrome and system bars. */
     val backgroundArgb: Long get() = colorPalette.backgroundArgb
 
@@ -210,55 +235,55 @@ data class ReaderSettings(
         /** The page curl is an AGSL shader: Android 13 and up. */
         const val PAGE_CURL_MIN_SDK = 33
 
-        // White for daylight, Mist for bright rooms, Sand for lamplight, Dusk for the evening, Night
-        // for a dark room, Black for an OLED screen with the lights off.
+        // White for daylight, Paper for long reading, Sepia for lamplight, Grey for the evening,
+        // Night (warm, little blue) before sleep, Black for an OLED screen with the lights off.
         val LIGHT_PALETTE = ReaderColorPalette(
             backgroundArgb = 0xFFFFFFFF,
-            textArgb = 0xFF1F2326,
-            secondaryTextArgb = 0xFF5D666E,
-            selectionArgb = 0xFFCFDBE6,
+            textArgb = 0xFF1D1D1D,
+            secondaryTextArgb = 0xFF5F5F5F,
+            selectionArgb = 0xFFD3E0EE,
             linkArgb = 0xFF2F6AA3,
-            borderArgb = 0xFFE7EBED,
+            borderArgb = 0xFFE8E8E8,
         )
         val MIST_PALETTE = ReaderColorPalette(
-            backgroundArgb = 0xFFE6E9EB,
-            textArgb = 0xFF2A2F33,
-            secondaryTextArgb = 0xFF535C63,
-            selectionArgb = 0xFFC3D0DC,
+            backgroundArgb = 0xFFF0F0EE,
+            textArgb = 0xFF292929,
+            secondaryTextArgb = 0xFF595959,
+            selectionArgb = 0xFFCBD8E4,
             linkArgb = 0xFF2B5F92,
-            borderArgb = 0xFFD3D8DB,
+            borderArgb = 0xFFDDDDDA,
         )
         val SEPIA_PALETTE = ReaderColorPalette(
-            backgroundArgb = 0xFFF1E7D6,
-            textArgb = 0xFF3A2F24,
-            secondaryTextArgb = 0xFF695943,
-            selectionArgb = 0xFFDCCBA9,
+            backgroundArgb = 0xFFF4EBD9,
+            textArgb = 0xFF3C2F20,
+            secondaryTextArgb = 0xFF6B5A42,
+            selectionArgb = 0xFFE3D0A9,
             linkArgb = 0xFF3B6184,
-            borderArgb = 0xFFE0D3BC,
+            borderArgb = 0xFFE4D7BE,
         )
         val DUSK_PALETTE = ReaderColorPalette(
-            backgroundArgb = 0xFF363B40,
-            textArgb = 0xFFDFE2E4,
-            secondaryTextArgb = 0xFFC6CCD2,
-            selectionArgb = 0xFF485B6D,
+            backgroundArgb = 0xFF3B3C3E,
+            textArgb = 0xFFE4E4E4,
+            secondaryTextArgb = 0xFFC6C7C9,
+            selectionArgb = 0xFF4E6174,
             linkArgb = 0xFFA9CDF7,
-            borderArgb = 0xFF4A5056,
+            borderArgb = 0xFF505153,
         )
         val DARK_PALETTE = ReaderColorPalette(
-            backgroundArgb = 0xFF16191C,
-            textArgb = 0xFFC6CBCF,
-            secondaryTextArgb = 0xFFA9B2B9,
-            selectionArgb = 0xFF3D4C5A,
-            linkArgb = 0xFF82B7F5,
-            borderArgb = 0xFF2C3135,
+            backgroundArgb = 0xFF1C1815,
+            textArgb = 0xFFD3C5B3,
+            secondaryTextArgb = 0xFFAB9D8C,
+            selectionArgb = 0xFF51422F,
+            linkArgb = 0xFFD9A86C,
+            borderArgb = 0xFF342D27,
         )
         val BLACK_PALETTE = ReaderColorPalette(
             backgroundArgb = 0xFF000000,
-            textArgb = 0xFFA9AEB3,
-            secondaryTextArgb = 0xFFA0A7AE,
-            selectionArgb = 0xFF33414E,
-            linkArgb = 0xFF76ADEF,
-            borderArgb = 0xFF202327,
+            textArgb = 0xFFB0B0B0,
+            secondaryTextArgb = 0xFF9A9A9A,
+            selectionArgb = 0xFF37424D,
+            linkArgb = 0xFF7FAEE6,
+            borderArgb = 0xFF242424,
         )
 
         const val MIN_FONT_SCALE = 0.6f

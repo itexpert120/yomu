@@ -4,7 +4,7 @@ import com.itexpert120.yomu.core.model.ReaderFont
 import com.itexpert120.yomu.core.model.ReaderSettings
 import java.io.File
 
-/** One `@font-face` of the reading font: [src] is a path on the reader page's origin. */
+/** One `@font-face` of the reading font: [src] is a path on the reader page's origin, [weight] what its file holds. */
 internal data class FoliateFontFace(val src: String, val style: String = "normal", val weight: String = "normal")
 
 /**
@@ -39,11 +39,13 @@ internal data class FoliateFont(
                 )
             }
             val asset = settings.font.name
+            // Declared as one weight, a variable file would only ever draw that one.
+            val weight = settings.font.weights?.let { "${it.first} ${it.last}" } ?: "normal"
             return FoliateFont(
                 family = settings.font.cssFamily,
                 faces = listOfNotNull(
-                    FoliateFontFace("/assets/fonts/$asset-Regular.ttf"),
-                    FoliateFontFace("/assets/fonts/$asset-Italic.ttf", style = "italic"),
+                    FoliateFontFace("/assets/fonts/$asset-Regular.ttf", weight = weight),
+                    FoliateFontFace("/assets/fonts/$asset-Italic.ttf", style = "italic", weight = weight),
                     // Cardo is the one bundled family with a real bold.
                     if (settings.font == ReaderFont.Cardo) FoliateFontFace("/assets/fonts/Cardo-Bold.ttf", weight = "bold") else null,
                 ),

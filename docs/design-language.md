@@ -34,7 +34,7 @@ Highlight colours are in `YomuTheme.reading`. Reading themes are in `ReaderSetti
 
 ## Type
 
-- **Titles** are serif, in the title font chosen in Settings: Literata (default), Lora, Garamond, Bitter or Cardo.
+- **Titles** are serif, in the title font chosen in Settings: Lora (default), Literata, Garamond, Bitter or Cardo.
 - **Everything else** is Instrument Sans.
 - Use `StackType` styles, never a literal size.
 

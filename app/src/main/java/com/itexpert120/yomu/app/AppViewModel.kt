@@ -19,7 +19,7 @@ import javax.inject.Inject
 data class AppAppearance(
     val themePreference: ThemePreference = ThemePreference.System,
     val oledDark: Boolean = false,
-    val headingFont: HeadingFont = HeadingFont.Literata,
+    val headingFont: HeadingFont = HeadingFont.Lora,
     val isLoaded: Boolean = false,
 )
 

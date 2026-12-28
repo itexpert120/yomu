@@ -45,6 +45,9 @@ object YomuMotion {
     val EmphasizedDecel = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
     val EmphasizedAccel = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
+    /** Something gliding to where it was sent, as fast as [stiffness] makes it, never past it. */
+    fun <T> glide(stiffness: Float, visibilityThreshold: T? = null): FiniteAnimationSpec<T> = spring(Spring.DampingRatioNoBouncy, stiffness, visibilityThreshold)
+
     const val FadeThroughDurationMillis = 300
     const val FadeThroughScaleFrom = 0.92f
     const val ScreenTransitionDurationMillis = 300

@@ -261,7 +261,7 @@ fun ReaderScreen(
         delay(FontWarmUpMillis)
         withContext(Dispatchers.IO) {
             ReaderFont.choices(currentSettings.font).forEach { font ->
-                runCatching { fonts.preload(FontFamily(Font(path = "fonts/${font.name}-Regular.ttf", assetManager = assets))) }
+                runCatching { fonts.preload(bundledReadingFamily(font, currentSettings.copy(font = font, customFont = null).textWeight, assets)) }
             }
         }
     }

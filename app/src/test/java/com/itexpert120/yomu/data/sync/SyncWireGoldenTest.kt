@@ -195,6 +195,9 @@ class SyncWireGoldenTest {
     fun readerSettingsFromOlderVersionsStillDecode() {
         val older = """{"layout":"Scroll","theme":"Sepia","font":"Merriweather","fontScale":1.4,"lineHeight":1.8,"customFont":null}"""
         val applied = ReaderSettingsSync.merge(ReaderSettings(fontScale = 0.9f), older) { null }
-        assertEquals(ReaderSettings(layout = ReaderLayout.Scroll, theme = ReaderThemeMode.Sepia, fontScale = 0.9f), applied)
+        assertEquals(ReaderSettings(layout = ReaderLayout.Scroll, theme = ReaderThemeMode.Sepia, font = ReaderFont.Merriweather, fontScale = 0.9f), applied)
+        // A font this version doesn't have reads as the default.
+        val unknown = ReaderSettingsSync.merge(ReaderSettings(), """{"font":"Spectral"}""") { null }
+        assertEquals(ReaderFont.Lora, unknown.font)
     }
 }

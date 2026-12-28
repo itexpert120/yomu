@@ -106,12 +106,12 @@ internal fun ReaderSettings.chromeColors(): ReaderChromeColors {
     )
 }
 
-/** The bundled Literata, for reading-text previews in sheets (highlights, notes, search context). */
+/** The default reading font, for reading-text previews in sheets (highlights, notes, search context). */
 @Composable
 internal fun rememberReadingSerif(): FontFamily {
     val assets = LocalContext.current.assets
     return remember(assets) {
-        FontFamily(Font("fonts/Literata-Regular.ttf", assets), Font("fonts/Literata-Italic.ttf", assets, style = FontStyle.Italic))
+        FontFamily(Font("fonts/Lora-Regular.ttf", assets), Font("fonts/Lora-Italic.ttf", assets, style = FontStyle.Italic))
     }
 }
 

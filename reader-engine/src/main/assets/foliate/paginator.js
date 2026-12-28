@@ -992,6 +992,17 @@ export class Paginator extends HTMLElement {
         const newPage = Math.round(anchor * (textPages - 1))
         await this.#scrollToPage(newPage + 1, reason)
     }
+    /**
+     * Open Reader: from here on, hold the text on screen. A place reached by a fraction (a position
+     * from an older version, the end of a chapter paged back to) is otherwise worked out from that
+     * fraction again after a restyle, which is other text. The start stays the start.
+     */
+    holdPlace() {
+        const range = this.#lastVisibleRange
+        if (typeof this.#anchor !== 'number' || this.#anchor === 0) return
+        if (!range || range.collapsed || range.startContainer.ownerDocument !== this.#view?.document) return
+        this.#anchor = range
+    }
     #getVisibleRange() {
         if (this.scrolled) return getVisibleRange(this.#view.document,
             this.start + this.#margin, this.end - this.#margin, this.#getRectMapper())

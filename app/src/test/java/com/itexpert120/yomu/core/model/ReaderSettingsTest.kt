@@ -17,13 +17,36 @@ class ReaderSettingsTest {
             check("text", palette.textArgb, 7.0)
             check("quiet text", palette.secondaryTextArgb, 4.5)
             check("link", palette.linkArgb, 4.5)
+            val selected = contrast(palette.textArgb, palette.selectionArgb)
+            assertTrue("${theme.displayName} selected text is $selected:1", selected >= 4.5)
         }
     }
 
     @Test
     fun choicesKeepAnEarlierFontOnlyForItsReader() {
-        assertEquals(5, ReaderFont.choices(ReaderFont.Literata).size)
-        assertTrue(ReaderFont.Lora in ReaderFont.choices(ReaderFont.Lora))
+        val offered = listOf(ReaderFont.Lora, ReaderFont.Merriweather, ReaderFont.Garamond, ReaderFont.OpenSans, ReaderFont.Atkinson)
+        assertEquals(offered, ReaderFont.choices(ReaderFont.Lora))
+        assertEquals(offered + ReaderFont.Literata, ReaderFont.choices(ReaderFont.Literata))
+    }
+
+    @Test
+    fun everyStoredFontAndThemeNameIsStillKnown() {
+        // Saved and synced settings carry these names.
+        val fonts = listOf("Literata", "Garamond", "Bitter", "Atkinson", "Figtree", "Lora", "Karla", "Rubik", "Cardo", "Nunito")
+        assertTrue(ReaderFont.entries.map { it.name }.containsAll(fonts))
+        assertEquals(listOf("Light", "Mist", "Sepia", "Dusk", "Dark", "Black", "Custom"), ReaderThemeMode.entries.map { it.name })
+    }
+
+    @Test
+    fun textIsLighterOnADarkPageWhereTheFontNeedsIt() {
+        val settings = ReaderSettings(font = ReaderFont.Merriweather)
+        assertEquals(380, settings.copy(theme = ReaderThemeMode.Light).textWeight)
+        assertEquals(340, settings.copy(theme = ReaderThemeMode.Dusk).textWeight)
+        assertEquals(400, settings.copy(customFont = CustomFontRef("Inter", "/fonts/Inter.ttf")).textWeight)
+        ReaderFont.entries.forEach { font ->
+            val held = font.weights ?: 400..400
+            assertTrue("$font holds its weights", font.weight in held && font.darkWeight in held)
+        }
     }
 
     private fun contrast(a: Long, b: Long): Double {

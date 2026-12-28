@@ -12,8 +12,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.itexpert120.yomu.core.model.HeadingFont
 
 /**
  * The few theme values Material has no role for: the highlight palette (tuned separately for light
@@ -137,6 +139,11 @@ fun YomuDesignTheme(
     val mode = themeMode ?: if (darkTheme) YomuThemeMode.Dark else YomuThemeMode.Light
     val stack = StackColors.forMode(mode)
     val colorScheme = remember(stack) { stack.toColorScheme() }
+    // The app sets the chosen title face itself; a preview has only this.
+    if (LocalInspectionMode.current) {
+        val face = rememberHeadingFace(HeadingFont.Lora)
+        remember(face) { face.also(StackType::useHeadings) }
+    }
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,

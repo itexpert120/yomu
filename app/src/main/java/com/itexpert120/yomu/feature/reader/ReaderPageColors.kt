@@ -10,14 +10,14 @@ import com.itexpert120.yomu.core.model.ReaderThemeMode
 
 /**
  * The colours of everything the reader puts over the page: its sheets, menu, notices and the words in
- * the margins. Each page theme has its own set, so a Sand page gets sand-coloured sheets rather than
+ * the margins. Each page theme has its own set, so a Sepia page gets sepia sheets rather than
  * the app's; a custom theme's are mixed from its two colours.
  */
 internal fun ReaderSettings.pageColors(): StackColors = when (theme) {
     ReaderThemeMode.Light -> White
-    ReaderThemeMode.Mist -> Mist
-    ReaderThemeMode.Sepia -> Sand
-    ReaderThemeMode.Dusk -> Dusk
+    ReaderThemeMode.Mist -> Paper
+    ReaderThemeMode.Sepia -> Sepia
+    ReaderThemeMode.Dusk -> Grey
     ReaderThemeMode.Dark -> Night
     ReaderThemeMode.Black -> Black
     ReaderThemeMode.Custom -> customPageColors(Color(backgroundArgb), Color(textArgb), Color(colorPalette.secondaryTextArgb), !isLightBackground)
@@ -41,12 +41,12 @@ private fun contrast(a: Color, b: Color): Float {
 
 private const val RestContrast = 3f
 
-private val White = pageSet(0xFFFFFFFF, 0xFF1F2326, 0xFF5D666E, 0xFFFFFFFF, 0xFFECEFF1, 0xFFD5DADE, 0xFFFFFFFF, dark = false)
-private val Mist = pageSet(0xFFE6E9EB, 0xFF2A2F33, 0xFF535C63, 0xFFF5F7F8, 0xFFE1E5E8, 0xFFC5CBD0, 0xFFFFFFFF, dark = false)
-private val Sand = pageSet(0xFFF1E7D6, 0xFF3A2F24, 0xFF695943, 0xFFF9F3E8, 0xFFEBE0CD, 0xFFD6C8B0, 0xFFFFFFFF, dark = false)
-private val Dusk = pageSet(0xFF363B40, 0xFFDFE2E4, 0xFFC6CCD2, 0xFF40464C, 0xFF4B5259, 0xFF626A72, 0xFF363B40, dark = true)
-private val Night = pageSet(0xFF16191C, 0xFFC6CBCF, 0xFFA9B2B9, 0xFF23292E, 0xFF2E353B, 0xFF4A5259, 0xFF16191C, dark = true)
-private val Black = pageSet(0xFF000000, 0xFFA9AEB3, 0xFFA0A7AE, 0xFF16181A, 0xFF25292C, 0xFF3D4348, 0xFF000000, dark = true)
+private val White = pageSet(0xFFFFFFFF, 0xFF1D1D1D, 0xFF5F5F5F, 0xFFFFFFFF, 0xFFEEEEEE, 0xFFD6D6D6, 0xFFFFFFFF, dark = false)
+private val Paper = pageSet(0xFFF0F0EE, 0xFF292929, 0xFF595959, 0xFFFAFAF9, 0xFFE4E4E1, 0xFFCDCDC9, 0xFFFFFFFF, dark = false)
+private val Sepia = pageSet(0xFFF4EBD9, 0xFF3C2F20, 0xFF6B5A42, 0xFFFBF4E6, 0xFFECDFC5, 0xFFD5C5A5, 0xFFFFFFFF, dark = false)
+private val Grey = pageSet(0xFF3B3C3E, 0xFFE4E4E4, 0xFFC6C7C9, 0xFF454648, 0xFF525356, 0xFF6A6C6F, 0xFF3B3C3E, dark = true)
+private val Night = pageSet(0xFF1C1815, 0xFFD3C5B3, 0xFFAB9D8C, 0xFF29231F, 0xFF362F29, 0xFF544A41, 0xFF1C1815, dark = true)
+private val Black = pageSet(0xFF000000, 0xFFB0B0B0, 0xFF9A9A9A, 0xFF171717, 0xFF262626, 0xFF424242, 0xFF000000, dark = true)
 
 internal fun customPageColors(page: Color, ink: Color, muted: Color, dark: Boolean): StackColors {
     val sheet = if (dark) lerp(page, ink, 0.07f) else lerp(page, Color.White, 0.45f)
