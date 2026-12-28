@@ -45,11 +45,17 @@ Everything outside `data/reader` sees only `core/reader`:
 | `ReaderNavigator` | The part Compose may host |
 | `ReaderLocator` | A position, with chapter, pages left and printed page |
 | `ReaderPublicationCache` | Contents and chapter sizes, stored with the book |
-| `ReaderRenderState` | Opening, Transitioning or Ready |
+| `ReaderRenderState` | Opening or Ready |
 
-`SwitchingReaderEngine` is what gets injected. It sends work to `FoliateReaderEngine`, or to `ReadiumReaderEngine` when that is chosen in Diagnostics. Both write the same shape of locator, so positions move between them.
+`FoliateReaderEngine` is the only engine. Readium is used for its parser alone: `ReadiumEpubParser` reads metadata and the cover at import, and the contents and chapter sizes.
 
-Add a reader feature by adding it to `ReaderSession` with a default, then implementing it in the engines. Don't reach around the boundary.
+Earlier versions drew books with Readium too, so three things stay as they were:
+
+- Contents ids, hrefs and chapter sizes come from Readium's parser. Read marks, progress and synced records are stored under them. `EpubParserGoldenTest` pins them; a change there loses reading data.
+- Positions are stored in Readium's locator shape, with foliate's CFI added. Older versions that sync can read it.
+- A position, bookmark or highlight without a CFI is found by the text it quotes, then by its progress.
+
+Add a reader feature by adding it to `ReaderSession` with a default, then implementing it in `FoliateReaderEngine`. Don't reach around the boundary.
 
 ## Opening a book
 
@@ -86,8 +92,8 @@ These rules came from real failures. Keep them.
 **The page**
 
 - Ready is published only once the page is styled and drawn. A timeout is an error the reader can retry, never a shortcut to Ready.
-- Android can kill the WebView's process at any time. Both engines rebuild the page in the same place instead of crashing.
-- `ReaderEngine.installRestoreGuard` must run before `super.onCreate`, or Readium's fragment crashes when the activity is recreated.
+- Android can kill the WebView's process at any time. The engine rebuilds the page in the same place instead of crashing.
+- `ReaderEngine.installRestoreGuard` must run before `super.onCreate`. The saved state names the fragment that held the page, and after an app update that class may be gone or renamed; without the guard, restoring it crashes.
 - The reader takes over the window (bars, cutout, brightness) and puts it back exactly as it was.
 
 **Files**

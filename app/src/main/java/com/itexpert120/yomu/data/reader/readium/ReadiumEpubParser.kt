@@ -1,28 +1,133 @@
 package com.itexpert120.yomu.data.reader.readium
 
+import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
+import com.itexpert120.yomu.core.reader.ReaderPublicationCache
 import com.itexpert120.yomu.core.reader.ReaderTocItem
+import com.itexpert120.yomu.core.reader.isContentsFile
 import com.itexpert120.yomu.data.reader.anchorPositions
+import com.itexpert120.yomu.data.reader.readOpfNames
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import org.readium.r2.shared.DelicateReadiumApi
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.cover
 import org.readium.r2.shared.util.Url
+import org.readium.r2.shared.util.asset.AssetRetriever
+import org.readium.r2.shared.util.getOrElse
+import org.readium.r2.shared.util.http.DefaultHttpClient
+import org.readium.r2.shared.util.toUrl
+import org.readium.r2.streamer.PublicationOpener
+import org.readium.r2.streamer.parser.DefaultPublicationParser
 import java.io.File
 import java.net.URLDecoder
 import java.util.zip.ZipFile
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.ceil
+
+/**
+ * Reads EPUBs with Readium's parser: metadata and cover at import, contents and chapter sizes for
+ * the reader. The only class that touches Readium, which draws nothing here.
+ *
+ * Read marks, progress and synced records are stored under the ids, hrefs and sizes made here, so
+ * they must never change (`EpubParserGoldenTest`).
+ */
+@Singleton
+class ReadiumEpubParser @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    data class ExtractedMetadata(
+        val title: String?,
+        val author: String?,
+        val description: String?,
+        val language: String?,
+        val publisher: String?,
+        val cover: Bitmap?,
+        val publicationCache: ReaderPublicationCache,
+    )
+
+    private val httpClient = DefaultHttpClient()
+    private val assetRetriever = AssetRetriever(context.contentResolver, httpClient)
+    private val publicationOpener = PublicationOpener(
+        publicationParser = DefaultPublicationParser(
+            context = context,
+            httpClient = httpClient,
+            assetRetriever = assetRetriever,
+            pdfFactory = null,
+        ),
+    )
+
+    /** The book's metadata, cover and contents, or null if the file can't be opened as a publication. */
+    suspend fun extract(file: File): ExtractedMetadata? = read(file) { publication ->
+        val metadata = publication.metadata
+        // The names as the publisher wrote them, not an alternate script Readium may prefer.
+        val own = readOpfNames(file)
+        ExtractedMetadata(
+            title = own?.title ?: metadata.title,
+            // The same person can be listed twice (dc:creator and a dcterms:creator meta).
+            author = (own?.creators?.takeIf { it.isNotEmpty() } ?: metadata.authors.map { it.name.trim() })
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .joinToString(", ")
+                .ifBlank { null },
+            description = metadata.description,
+            language = metadata.languages.firstOrNull(),
+            publisher = metadata.publishers.mapNotNull { it.name }.firstOrNull(),
+            cover = publication.cover(),
+            publicationCache = publication.index(file),
+        )
+    }
+
+    /** The contents and chapter sizes of the book at [filePath], or null if it can't be read. */
+    suspend fun publicationCache(filePath: String): ReaderPublicationCache? = try {
+        File(filePath).let { file -> read(file) { it.index(file) } }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** The contents of the book at [filePath], or null if it can't be opened. */
+    suspend fun tableOfContents(filePath: String): List<ReaderTocItem>? = File(filePath).let { file ->
+        read(file) { it.contents(file) }
+    }
+
+    private suspend fun <T> read(file: File, block: suspend (Publication) -> T): T? {
+        val asset = assetRetriever.retrieve(file.toUrl(isDirectory = false)).getOrElse { return null }
+        val publication = publicationOpener.open(asset, allowUserInteraction = false)
+            .getOrElse {
+                asset.close()
+                return null
+            }
+        return try {
+            block(publication)
+        } finally {
+            runCatching { publication.close() }
+        }
+    }
+
+    private suspend fun Publication.index(file: File) = ReaderPublicationCache(
+        toc = contents(file),
+        resourceWeights = resourceWeightMap(file.absolutePath, readingOrder),
+    )
+
+    private suspend fun Publication.contents(file: File): List<ReaderTocItem> = withContext(Dispatchers.Default) {
+        flattenedTableOfContents().withAnchorStarts(file.absolutePath).map { it.item }
+    }
+}
 
 internal data class ReadiumTocEntry(
     val item: ReaderTocItem,
     val locator: Locator?,
-    val readingOrderIndex: Int,
-    val startProgression: Double,
 )
 
-/** Maps Readium's navigation tree once for both Yomu UI rows and logical reader sections. */
+/** The book's navigation tree as flat rows, in order. */
 @OptIn(DelicateReadiumApi::class)
 internal fun Publication.flattenedTableOfContents(): List<ReadiumTocEntry> = buildList {
     val exactResources = LinkedHashMap<String, Link>()
@@ -41,12 +146,6 @@ internal fun Publication.flattenedTableOfContents(): List<ReadiumTocEntry> = bui
     indexLinks(readingOrder)
     indexLinks(resources)
     indexLinks(links)
-
-    val orderIndices = buildMap {
-        readingOrder.forEachIndexed { index, link ->
-            putIfAbsent(link.url().normalize().removeFragment().removeQuery().toString(), index)
-        }
-    }
 
     fun addLinks(links: List<Link>, depth: Int) {
         links.forEach { link ->
@@ -75,9 +174,6 @@ internal fun Publication.flattenedTableOfContents(): List<ReadiumTocEntry> = bui
                     )
                 }
                 val resourceHref = locator?.href?.toString() ?: link.url().toString()
-                val orderIndex = locator?.let {
-                    orderIndices[it.href.normalize().removeFragment().removeQuery().toString()]
-                } ?: -1
                 add(
                     ReadiumTocEntry(
                         item = ReaderTocItem(
@@ -88,8 +184,6 @@ internal fun Publication.flattenedTableOfContents(): List<ReadiumTocEntry> = bui
                             resourceHref = resourceHref,
                         ),
                         locator = locator,
-                        readingOrderIndex = orderIndex,
-                        startProgression = locator?.locations?.progression ?: 0.0,
                     ),
                 )
             }
@@ -129,45 +223,18 @@ internal suspend fun List<ReadiumTocEntry>.withAnchorStarts(filePath: String): L
         val href = locator.href.toString()
         val fragment = locator.locations.fragments.firstOrNull()
         if (fragment == null) {
-            lastStart[href] = entry.startProgression
+            lastStart[href] = 0.0
             return@map entry
         }
         val measured = positions[href]?.let { found -> anchorForms(fragment).firstNotNullOfOrNull { found[it] } }
         val start = measured ?: lastStart[href] ?: 0.0
         lastStart[href] = start
-        entry.copy(item = entry.item.copy(startProgression = start), startProgression = start)
+        entry.copy(item = entry.item.copy(startProgression = start))
     }
 }
 
 /** A fragment as written, and percent-decoded (non-ASCII ids arrive encoded). */
 private fun anchorForms(fragment: String): List<String> = listOfNotNull(fragment, runCatching { URLDecoder.decode(fragment, Charsets.UTF_8.name()) }.getOrNull()).distinct()
-
-/** Rehydrates the import-time TOC against the current publication without walking the TOC tree. */
-@OptIn(DelicateReadiumApi::class)
-internal fun Publication.cachedTableOfContents(items: List<ReaderTocItem>): List<ReadiumTocEntry>? {
-    val orderIndices = buildMap {
-        readingOrder.forEachIndexed { index, link ->
-            putIfAbsent(link.url().normalize().removeFragment().removeQuery().toString(), index)
-        }
-    }
-    val entries = items.map { item ->
-        val locator = item.locatorJson?.let {
-            runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull()
-        }
-        if (item.locatorJson != null && locator == null) return null
-        val orderIndex = locator?.let {
-            orderIndices[it.href.normalize().removeFragment().removeQuery().toString()]
-                ?: return null
-        } ?: -1
-        ReadiumTocEntry(
-            item = item,
-            locator = locator,
-            readingOrderIndex = orderIndex,
-            startProgression = item.startProgression ?: locator?.locations?.progression ?: 0.0,
-        )
-    }
-    return entries
-}
 
 /**
  * Readium's `Url.fromEpubHref` rejects any href containing non-ASCII characters (e.g.
@@ -189,5 +256,39 @@ private fun Locator.stableTocId(): String = buildString {
     locations.fragments.firstOrNull()?.takeIf { it.isNotBlank() }?.let {
         append('#')
         append(it)
+    }
+}
+
+private const val POSITION_CHUNK_BYTES = 1024.0
+
+/** Stable cache key shared by import-time and open-time resource metadata. */
+internal fun Link.normalizedResourceCacheKey(): String = url().normalize().removeFragment().removeQuery().toString()
+
+/**
+ * Computes the position weight for each reading-order resource from the EPUB central directory.
+ * This is intentionally metadata-only: it does not read resource bodies.
+ */
+internal suspend fun resourceWeightMap(
+    filePath: String,
+    readingOrder: List<Link>,
+): Map<String, Int> = withContext(Dispatchers.IO) {
+    runCatching {
+        ZipFile(File(filePath)).use { archive ->
+            readingOrder.associate { link ->
+                val entryName = link.url().toString()
+                    .substringBefore('#')
+                    .substringBefore('?')
+                    .removePrefix("/")
+                val length = (
+                    archive.getEntry(entryName)
+                        ?: archive.getEntry(java.net.URLDecoder.decode(entryName, Charsets.UTF_8.name()))
+                    )?.size?.takeUnless { isContentsFile(entryName) } ?: 0L
+                link.normalizedResourceCacheKey() to ceil(
+                    length.coerceAtLeast(1L).toDouble() / POSITION_CHUNK_BYTES,
+                ).toInt().coerceAtLeast(1)
+            }
+        }
+    }.getOrElse {
+        readingOrder.associate { it.normalizedResourceCacheKey() to 1 }
     }
 }

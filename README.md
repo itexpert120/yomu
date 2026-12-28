@@ -39,4 +39,4 @@ Android 8.0 (API 26) and up. The page curl needs Android 13.
 | `:reader-engine` | The reading page, built on [foliate-js](https://github.com/johnfactotum/foliate-js) |
 | `:benchmark` | Benchmarks and the Baseline Profile |
 
-It uses Hilt, Room, DataStore, Navigation Compose, Coil, Readium and Convex. Start with [docs/](docs/README.md); [CONTEXT.md](CONTEXT.md) explains the words used in the code. Inside the code the project is called "Yomu".
+It uses Hilt, Room, DataStore, Navigation Compose, Coil, Readium (to parse EPUBs) and Convex. Start with [docs/](docs/README.md); [CONTEXT.md](CONTEXT.md) explains the words used in the code. Inside the code the project is called "Yomu".

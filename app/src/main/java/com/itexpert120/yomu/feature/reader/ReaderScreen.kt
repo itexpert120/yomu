@@ -316,39 +316,18 @@ fun ReaderScreen(
     val chromeColors = remember(reading.settings) { reading.settings.chromeColors() }
     val background = chromeColors.page
 
-    // Page reveal: the new chapter fades in on an effects spring while travelling a short distance
-    // in its reading direction on a spatial spring — rising into place going forward, settling down
-    // going back — so a chapter change reads as continuous motion rather than a pop.
+    // The page fades in once it is ready.
     val reveal = remember { Animatable(1f) }
-    val revealShift = remember { Animatable(0f) }
     val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val fastEffectsSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     LaunchedEffect(reading.renderState) {
-        when (val render = reading.renderState) {
-            is ReaderRenderState.Transitioning -> {
-                reveal.snapTo(0f)
-                revealShift.snapTo(if (render.forward) 1f else -1f)
-            }
-
-            !is ReaderRenderState.Ready -> {
-                reveal.snapTo(0f)
-                revealShift.snapTo(0f)
-            }
-
-            else -> if (!yomuAnimationsEnabled()) {
-                reveal.snapTo(1f)
-                revealShift.snapTo(0f)
-            } else {
-                coroutineScope {
-                    launch { reveal.animateTo(1f, effectsSpec) }
-                    launch { revealShift.animateTo(0f, spatialSpec) }
-                }
-            }
+        when {
+            reading.renderState !is ReaderRenderState.Ready -> reveal.snapTo(0f)
+            !yomuAnimationsEnabled() -> reveal.snapTo(1f)
+            else -> reveal.animateTo(1f, effectsSpec)
         }
     }
     val marginSpring = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    val revealTravelPx = with(LocalDensity.current) { ChapterRevealTravel.toPx() }
     // Session creation changes which layer owns the opening scrim. Keep the indicator as movable
     // content so Compose transfers its animation state instead of disposing and restarting it.
     val openingContent = remember {
@@ -374,14 +353,10 @@ fun ReaderScreen(
                 ReaderNavigatorHost(
                     navigator = navigator,
                     backgroundArgb = reading.settings.backgroundArgb,
-                    immersive = true,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(top = topInset, bottom = bottomInset + belowHinge)
-                        .graphicsLayer {
-                            alpha = reveal.value
-                            translationY = revealShift.value * revealTravelPx
-                        },
+                        .graphicsLayer { alpha = reveal.value },
                 )
 
                 // Until the first page paints, cover the WebView with the book's cover on the page's colour.
@@ -400,18 +375,6 @@ fun ReaderScreen(
                     ) {
                         openingContent(Modifier.align(Alignment.Center), reading.title, reading.coverImagePath)
                     }
-                }
-
-                // During any chapter transition, hold an opaque cover (no message) until the new
-                // chapter's layout CSS — chiefly the chapter-start top padding — has applied, so the
-                // page is revealed already-padded instead of the padding popping in a few frames later.
-                val coverChapterTransition = reading.renderState is ReaderRenderState.Transitioning
-                if (coverChapterTransition) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(background),
-                    )
                 }
 
                 // The margins' words, and the discs after a tap. A scrolling page and an immersive one

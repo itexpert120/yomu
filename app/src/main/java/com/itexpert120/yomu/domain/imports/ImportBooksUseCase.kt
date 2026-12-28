@@ -2,13 +2,12 @@ package com.itexpert120.yomu.domain.imports
 
 import android.net.Uri
 import com.itexpert120.yomu.core.model.BookId
-import com.itexpert120.yomu.core.reader.ReaderPublicationCache
 import com.itexpert120.yomu.core.storage.BookFiles
 import com.itexpert120.yomu.core.storage.FileStorage
 import com.itexpert120.yomu.data.books.BookRepository
 import com.itexpert120.yomu.data.books.ImportedBook
 import com.itexpert120.yomu.data.books.PublicationIndex
-import com.itexpert120.yomu.data.reader.readium.ReadiumMetadataExtractor
+import com.itexpert120.yomu.data.reader.readium.ReadiumEpubParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -34,7 +33,7 @@ sealed interface ImportResult {
 class ImportBooksUseCase @Inject constructor(
     private val fileStorage: FileStorage,
     private val bookFiles: BookFiles,
-    private val extractor: ReadiumMetadataExtractor,
+    private val parser: ReadiumEpubParser,
     private val repository: BookRepository,
     private val publications: PublicationIndex,
 ) {
@@ -80,7 +79,7 @@ class ImportBooksUseCase @Inject constructor(
             return repository.findIdByHash(staged.sha256)?.let { ImportResult.Duplicate(it.value) }
                 ?: ImportResult.Failed("Duplicate couldn't be resolved")
         }
-        val metadata = runCatching { extractor.extract(staged.file) }.getOrNull()
+        val metadata = runCatching { parser.extract(staged.file) }.getOrNull()
         val displayName = fileStorage.displayName(uri)
         val coverPath = metadata?.cover?.let { staged.saveCover(it) }
         val inserted = repository.insert(
@@ -106,8 +105,7 @@ class ImportBooksUseCase @Inject constructor(
         )
         if (inserted) {
             // The TOC read during extraction seeds the index, so the book's first open doesn't parse.
-            val publication = metadata?.publicationCache ?: metadata?.tableOfContents?.let { ReaderPublicationCache(toc = it) }
-            publication?.let { runCatching { publications.remember(BookId(bookId), it) } }
+            metadata?.publicationCache?.let { runCatching { publications.remember(BookId(bookId), it) } }
             return ImportResult.Imported(bookId)
         }
         return repository.findIdByHash(staged.sha256)?.let { ImportResult.Duplicate(it.value) }

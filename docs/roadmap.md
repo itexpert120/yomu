@@ -171,7 +171,7 @@ Acceptance criteria:
 - Progress persists after closing/reopening.
 - TOC navigation works.
 
-**Status: Complete, and since replaced as the default.** The `ReaderEngine` and `ReaderSession` interfaces let foliate-js take over as the default engine. Readium remains as the fallback and for metadata.
+**Status: Complete, and since replaced.** The `ReaderEngine` and `ReaderSession` interfaces let foliate-js take over. Readium's reader was removed in December 2026; its parser remains, for metadata, covers, contents and chapter sizes.
 
 ## Phase 7: Core Reader Features
 

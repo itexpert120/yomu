@@ -47,17 +47,9 @@ data class ReaderPublicationCache(
         val path = href.substringBefore('#').substringBefore('?').removePrefix("/")
         return runCatching { java.net.URLDecoder.decode(path.replace("+", "%2B"), "UTF-8") }.getOrDefault(path)
     }
-
-    /** Validates and orders cached weights against the opened publication's reading order. */
-    fun validatedWeights(readingOrderKeys: List<String>): List<Int>? {
-        if (readingOrderKeys.any { resourceWeights[it]?.let { weight -> weight > 0 } != true }) {
-            return null
-        }
-        return readingOrderKeys.map { resourceWeights.getValue(it) }
-    }
 }
 
-/** Request used to open a publication without exposing Readium types across the reader boundary. */
+/** Request used to open a publication without exposing engine types across the reader boundary. */
 data class ReaderOpenRequest(
     val filePath: String,
     val initialLocatorJson: String?,
@@ -76,8 +68,6 @@ data class ReaderOpenResult(
 /** Atomic presentation state for the navigator. */
 sealed interface ReaderRenderState {
     data object Opening : ReaderRenderState
-
-    data class Transitioning(val forward: Boolean) : ReaderRenderState
 
     data class Ready(val href: String?) : ReaderRenderState
 }
@@ -188,7 +178,7 @@ data class ReaderSearchResult(
     val chapterTitle: String?,
 )
 
-/** Opens books for reading. Implemented by the Readium adapter; no engine types leak out. */
+/** Opens books for reading. No engine types leak out. */
 interface ReaderEngine {
     suspend fun open(request: ReaderOpenRequest): ReaderOpenResult?
 
@@ -243,9 +233,6 @@ interface ReaderNavigator {
      * a previous configuration is replaced.
      */
     fun host(container: FragmentContainerView, fragmentManager: FragmentManager)
-
-    /** Whether the page runs under the system bars (immersive) or inset below them. */
-    fun setImmersive(immersive: Boolean)
 
     /** Removes the reading view from its container (the host is going away). */
     fun unhost()

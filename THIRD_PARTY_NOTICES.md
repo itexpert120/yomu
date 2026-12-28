@@ -2,7 +2,8 @@
 
 Open Reader includes or uses the following third-party software and content:
 
-- Readium Kotlin Toolkit — BSD 3-Clause License.
+- Readium Kotlin Toolkit (shared and streamer modules, used only to parse EPUB files) — BSD 3-Clause License.
+- foliate-js, which shows books — MIT License (`reader-engine/src/main/assets/foliate/LICENSE`).
 - AndroidX, Jetpack Compose, Room, Navigation, DataStore, and Hilt integrations — Apache License 2.0.
 - Kotlin and kotlinx.serialization — Apache License 2.0.
 - Coil — Apache License 2.0.

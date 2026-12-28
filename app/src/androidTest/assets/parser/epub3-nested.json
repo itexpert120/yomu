@@ -1,0 +1,214 @@
+{
+  "metadata": {
+    "title": "The Nested Book",
+    "author": "Ann Author, Ben Writer",
+    "description": "Two parts & an epilogue.",
+    "language": "en",
+    "publisher": "Small Press",
+    "cover": "60x90"
+  },
+  "import": {
+    "toc": [
+      {
+        "id": "#",
+        "title": "Part One",
+        "locatorJson": null,
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/c1.xhtml",
+        "title": "One",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One\",\"locations\":{\"progression\":0}}",
+        "depth": 1
+      },
+      {
+        "id": "OEBPS\/Text\/c1.xhtml#s2",
+        "title": "One, continued",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One, continued\",\"locations\":{\"fragments\":[\"s2\"]}}",
+        "depth": 2,
+        "resourceHref": "OEBPS\/Text\/c1.xhtml",
+        "startProgression": 0.5
+      },
+      {
+        "id": "OEBPS\/Text\/c2.xhtml?x=1",
+        "title": "Two",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c2.xhtml?x=1\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Two\",\"locations\":{\"progression\":0}}",
+        "depth": 1
+      },
+      {
+        "id": "OEBPS\/Text\/c3.xhtml",
+        "title": "Part Two",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c3.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Part Two\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/c4.xhtml",
+        "title": "Three",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c4.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Three\",\"locations\":{\"progression\":0}}",
+        "depth": 1
+      },
+      {
+        "id": "OEBPS\/Text\/c1.xhtml",
+        "title": "One again",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One again\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/not-there.xhtml",
+        "title": "Lost",
+        "locatorJson": null,
+        "depth": 0
+      }
+    ],
+    "sizes": [
+      [
+        "OEBPS\/nav.xhtml",
+        1
+      ],
+      [
+        "OEBPS\/Text\/c1.xhtml",
+        3
+      ],
+      [
+        "OEBPS\/Text\/c2.xhtml",
+        2
+      ],
+      [
+        "OEBPS\/Text\/c3.xhtml",
+        1
+      ],
+      [
+        "OEBPS\/Text\/c4.xhtml",
+        6
+      ]
+    ]
+  },
+  "open": {
+    "toc": [
+      {
+        "id": "#",
+        "title": "Part One",
+        "locatorJson": null,
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/c1.xhtml",
+        "title": "One",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One\",\"locations\":{\"progression\":0}}",
+        "depth": 1
+      },
+      {
+        "id": "OEBPS\/Text\/c1.xhtml#s2",
+        "title": "One, continued",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One, continued\",\"locations\":{\"fragments\":[\"s2\"]}}",
+        "depth": 2,
+        "resourceHref": "OEBPS\/Text\/c1.xhtml",
+        "startProgression": 0.5
+      },
+      {
+        "id": "OEBPS\/Text\/c2.xhtml?x=1",
+        "title": "Two",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c2.xhtml?x=1\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Two\",\"locations\":{\"progression\":0}}",
+        "depth": 1
+      },
+      {
+        "id": "OEBPS\/Text\/c3.xhtml",
+        "title": "Part Two",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c3.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Part Two\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/c4.xhtml",
+        "title": "Three",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c4.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Three\",\"locations\":{\"progression\":0}}",
+        "depth": 1
+      },
+      {
+        "id": "OEBPS\/Text\/c1.xhtml",
+        "title": "One again",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One again\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/not-there.xhtml",
+        "title": "Lost",
+        "locatorJson": null,
+        "depth": 0
+      }
+    ],
+    "sizes": [
+      [
+        "OEBPS\/nav.xhtml",
+        1
+      ],
+      [
+        "OEBPS\/Text\/c1.xhtml",
+        3
+      ],
+      [
+        "OEBPS\/Text\/c2.xhtml",
+        2
+      ],
+      [
+        "OEBPS\/Text\/c3.xhtml",
+        1
+      ],
+      [
+        "OEBPS\/Text\/c4.xhtml",
+        6
+      ]
+    ]
+  },
+  "contents": [
+    {
+      "id": "#",
+      "title": "Part One",
+      "locatorJson": null,
+      "depth": 0
+    },
+    {
+      "id": "OEBPS\/Text\/c1.xhtml",
+      "title": "One",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One\",\"locations\":{\"progression\":0}}",
+      "depth": 1
+    },
+    {
+      "id": "OEBPS\/Text\/c1.xhtml#s2",
+      "title": "One, continued",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One, continued\",\"locations\":{\"fragments\":[\"s2\"]}}",
+      "depth": 2,
+      "resourceHref": "OEBPS\/Text\/c1.xhtml",
+      "startProgression": 0.5
+    },
+    {
+      "id": "OEBPS\/Text\/c2.xhtml?x=1",
+      "title": "Two",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c2.xhtml?x=1\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Two\",\"locations\":{\"progression\":0}}",
+      "depth": 1
+    },
+    {
+      "id": "OEBPS\/Text\/c3.xhtml",
+      "title": "Part Two",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c3.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Part Two\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    },
+    {
+      "id": "OEBPS\/Text\/c4.xhtml",
+      "title": "Three",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c4.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Three\",\"locations\":{\"progression\":0}}",
+      "depth": 1
+    },
+    {
+      "id": "OEBPS\/Text\/c1.xhtml",
+      "title": "One again",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/c1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One again\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    },
+    {
+      "id": "OEBPS\/Text\/not-there.xhtml",
+      "title": "Lost",
+      "locatorJson": null,
+      "depth": 0
+    }
+  ]
+}

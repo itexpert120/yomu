@@ -447,7 +447,7 @@ class ReadingExperienceTest {
             awaitCondition { experience.state.value.renderState is ReaderRenderState.Ready }
 
             now = 4_000L
-            session.renderState.value = ReaderRenderState.Transitioning(forward = true)
+            session.renderState.value = ReaderRenderState.Opening
             session.renderState.value = ReaderRenderState.Ready("chapter-two.xhtml")
             awaitCondition {
                 experience.state.value.renderState == ReaderRenderState.Ready("chapter-two.xhtml")
@@ -964,8 +964,6 @@ class ReadingExperienceTest {
         var closed = false
 
         override fun host(container: FragmentContainerView, fragmentManager: FragmentManager) = Unit
-
-        override fun setImmersive(immersive: Boolean) = Unit
 
         override fun unhost() = Unit
 

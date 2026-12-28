@@ -25,7 +25,6 @@ import com.itexpert120.yomu.core.reader.ReaderNavigator
 fun ReaderNavigatorHost(
     navigator: ReaderNavigator,
     backgroundArgb: Long,
-    immersive: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val activity = LocalContext.current.findFragmentActivity()
@@ -49,13 +48,11 @@ fun ReaderNavigatorHost(
             FragmentContainerView(context).also { container.value = it }.apply {
                 id = containerId
                 setBackgroundColor(backgroundArgb.toInt())
-                navigator.setImmersive(immersive)
                 navigator.host(this, activity.supportFragmentManager)
             }
         },
         update = { container ->
             container.setBackgroundColor(backgroundArgb.toInt())
-            navigator.setImmersive(immersive)
         },
     )
 

@@ -1,0 +1,76 @@
+{
+  "metadata": {
+    "title": "كتاب",
+    "author": "كاتب",
+    "description": null,
+    "language": "ar",
+    "publisher": null,
+    "cover": null
+  },
+  "import": {
+    "toc": [
+      {
+        "id": "OEBPS\/fasl1.xhtml",
+        "title": "الفصل الأول",
+        "locatorJson": "{\"href\":\"OEBPS\\\/fasl1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"الفصل الأول\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/fasl2.xhtml",
+        "title": "الفصل الثاني",
+        "locatorJson": "{\"href\":\"OEBPS\\\/fasl2.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"الفصل الثاني\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      }
+    ],
+    "sizes": [
+      [
+        "OEBPS\/fasl1.xhtml",
+        3
+      ],
+      [
+        "OEBPS\/fasl2.xhtml",
+        2
+      ]
+    ]
+  },
+  "open": {
+    "toc": [
+      {
+        "id": "OEBPS\/fasl1.xhtml",
+        "title": "الفصل الأول",
+        "locatorJson": "{\"href\":\"OEBPS\\\/fasl1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"الفصل الأول\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/fasl2.xhtml",
+        "title": "الفصل الثاني",
+        "locatorJson": "{\"href\":\"OEBPS\\\/fasl2.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"الفصل الثاني\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      }
+    ],
+    "sizes": [
+      [
+        "OEBPS\/fasl1.xhtml",
+        3
+      ],
+      [
+        "OEBPS\/fasl2.xhtml",
+        2
+      ]
+    ]
+  },
+  "contents": [
+    {
+      "id": "OEBPS\/fasl1.xhtml",
+      "title": "الفصل الأول",
+      "locatorJson": "{\"href\":\"OEBPS\\\/fasl1.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"الفصل الأول\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    },
+    {
+      "id": "OEBPS\/fasl2.xhtml",
+      "title": "الفصل الثاني",
+      "locatorJson": "{\"href\":\"OEBPS\\\/fasl2.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"الفصل الثاني\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    }
+  ]
+}

@@ -28,7 +28,7 @@ import com.itexpert120.yomu.core.model.ThemePreference
 import com.itexpert120.yomu.core.reader.ReaderEngine
 import dagger.hilt.android.AndroidEntryPoint
 
-// FragmentActivity (not ComponentActivity) so the Readium EpubNavigatorFragment can be hosted.
+// FragmentActivity (not ComponentActivity) so the reading page, a fragment, can be hosted.
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
 
@@ -47,8 +47,8 @@ class MainActivity : FragmentActivity() {
         persistPlatformSplashTheme(splashTheme)
         val splashScreen = installSplashScreen()
         splashScreen.setOnExitAnimationListener(::animateSplashExit)
-        // Before super.onCreate, so a reading view saved before a config change (rotation) or process
-        // death can be re-instantiated during restore instead of crashing; the reader replaces it.
+        // Before super.onCreate, so a page saved before a rotation, process death or app update can be
+        // re-instantiated during restore instead of crashing; the reader replaces it.
         ReaderEngine.installRestoreGuard(this)
         super.onCreate(savedInstanceState)
         // Hold the splash until the theme is known and the library has its books, so the splash

@@ -10,8 +10,8 @@ Versions are in `gradle/libs.versions.toml`.
 
 **In use**
 
-- **foliate-js** (MIT, vendored in `:reader-engine`): the default reader. It came after this research; it opens books faster than Readium and allows the page curl, fixed-layout books and our own text selection.
-- **Readium**: the fallback reader, and metadata, covers and contents at import.
+- **foliate-js** (MIT, vendored in `:reader-engine`): the reader. It came after this research; it opens books faster than Readium and allows the page curl, fixed-layout books and our own text selection.
+- **Readium** (`readium-shared`, `readium-streamer`): parses EPUBs for metadata, covers, contents and chapter sizes. It drew the pages too until December 2026.
 - **Room, DataStore, Hilt, Navigation Compose, Coil, kotlinx.serialization**, and the Storage Access Framework for import.
 - **Convex** for sync, **CameraX** and **ZXing** for its QR codes, **media3** for the read-aloud service.
 - **androidx.webkit** (WebView start-up), **androidx.window** (folding screens), **Macrobenchmark** and a **Baseline Profile**.
@@ -26,7 +26,7 @@ The key architectural decision is that Yomu owns the UI. Readium should open, pa
 
 ## EPUB Engine
 
-### Chosen first: Readium Kotlin Toolkit (now the fallback)
+### Chosen first: Readium Kotlin Toolkit (now only the parser)
 
 Source links:
 

@@ -118,11 +118,14 @@ dependencies {
     implementation(libs.androidx.navigationevent)
     // Installs the bundled Baseline Profile on sideloaded installs (no Play cloud profiles).
     implementation(libs.androidx.profileinstaller)
-    // WebView async start-up (reader warm-up); also what Readium uses.
+    // WebView async start-up (reader warm-up).
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.window)
     baselineProfile(project(":benchmark"))
     implementation(libs.androidx.browser)
+    // The reading page is a fragment, and the theme is an AppCompat one.
+    implementation(libs.androidx.fragment)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
@@ -151,7 +154,6 @@ dependencies {
     implementation(project(":reader-engine"))
     implementation(libs.readium.shared)
     implementation(libs.readium.streamer)
-    implementation(libs.readium.navigator)
     implementation(libs.androidx.media3.session)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

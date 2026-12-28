@@ -8,7 +8,7 @@ Conventions for building Open Reader: Gradle, Compose, DI, data and tests.
 - **Versions live only in `gradle/libs.versions.toml`**, used as `libs.*`. This document doesn't repeat them.
 - Hilt is set to `enableAggregatingTask = false`, so KSP reads Kotlin's metadata instead of Hilt's older javac aggregator.
 - Room exports its schemas to `app/schemas`.
-- The theme parent is `Theme.AppCompat.DayNight.NoActionBar`, because the Readium fallback is hosted as a fragment.
+- The theme parent is `Theme.AppCompat.DayNight.NoActionBar`, from when Readium's page needed it.
 - Spotless with ktlint formats the code: `./gradlew spotlessApply`.
 - Release and benchmark builds are minified. A Baseline Profile is checked in.
 - Import runs inside the app. WorkManager and Paging aren't used.
@@ -112,11 +112,11 @@ Avoid:
 
 ## Reader Interop Pattern
 
-Both engines show their page as a fragment in one `FragmentContainerView`. `ReaderNavigatorHost` is a thin composable around it, and `ReaderNavigator.host()` owns the whole transaction. It shows the page and nothing else: menus, sheets, settings and saving belong to the reader's own layers. See [App architecture](app-architecture.md).
+The reader shows its page as a fragment in one `FragmentContainerView`. `ReaderNavigatorHost` is a thin composable around it, and `ReaderNavigator.host()` owns the whole transaction. It shows the page and nothing else: menus, sheets, settings and saving belong to the reader's own layers. See [App architecture](app-architecture.md).
 
 ## Hilt Pattern
 
-Modules in `app/di/`: `CoroutineModule`, `DatabaseModule`, `DataStoreModule`, `ReaderModule` (binds `ReaderEngine` to `SwitchingReaderEngine`), `ReadAloudModule` and `RepositoryModule`.
+Modules in `app/di/`: `CoroutineModule`, `DatabaseModule`, `DataStoreModule`, `ReaderModule` (binds `ReaderEngine` to `FoliateReaderEngine`), `ReadAloudModule` and `RepositoryModule`.
 
 Guidelines:
 

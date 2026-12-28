@@ -291,7 +291,8 @@ private val TermsSections = listOf(
 private val AcknowledgementSections = listOf(
     ProseSection(
         null,
-        "EPUB parsing and rendering by the Readium Kotlin toolkit (BSD-3-Clause). " +
+        "EPUB files are read with the parser of the Readium Kotlin toolkit (BSD-3-Clause) " +
+            "and shown with foliate-js (MIT). " +
             "Cover loading by Coil. Built with Jetpack Compose. Sync runs on Convex. " +
             "Bundled reading fonts are used under the SIL Open Font License. Dictionary " +
             "definitions from freedictionaryapi.com, sourced from Wiktionary (CC BY-SA).",

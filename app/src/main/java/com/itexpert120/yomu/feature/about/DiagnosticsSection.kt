@@ -21,14 +21,12 @@ import com.itexpert120.yomu.core.designsystem.YomuTheme
 import com.itexpert120.yomu.core.designsystem.YomuThemeMode
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.data.diagnostics.CrashLog
-import com.itexpert120.yomu.data.reader.ReaderEngineChoice
 import com.itexpert120.yomu.feature.settings.SettingsCard
 import com.itexpert120.yomu.feature.settings.SettingsInset
 import com.itexpert120.yomu.feature.settings.SettingsParagraph
 import com.itexpert120.yomu.feature.settings.SettingsRow
 import com.itexpert120.yomu.feature.settings.SettingsSectionLabel
 import com.itexpert120.yomu.feature.settings.SettingsSubpage
-import com.itexpert120.yomu.feature.settings.SettingsSwitchRow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -40,13 +38,8 @@ import javax.inject.Inject
 @HiltViewModel
 class DiagnosticsViewModel @Inject constructor(
     private val crashLog: CrashLog,
-    private val engineChoice: ReaderEngineChoice,
 ) : ViewModel() {
     val hasEntries: StateFlow<Boolean> = crashLog.hasEntries
-
-    val useReadium: StateFlow<Boolean> = engineChoice.useReadium
-
-    fun onUseReadiumChange(value: Boolean) = engineChoice.setUseReadium(value)
 
     private val _shareRequests = Channel<Intent>(Channel.CONFLATED)
     val shareRequests: Flow<Intent> = _shareRequests.receiveAsFlow()
@@ -60,11 +53,10 @@ class DiagnosticsViewModel @Inject constructor(
     }
 }
 
-/** About → Diagnostics: share or clear the local crash log, and the reading-engine switch. */
+/** About → Diagnostics: share or clear the local crash log. */
 @Composable
 internal fun DiagnosticsPage(onBack: () -> Unit, viewModel: DiagnosticsViewModel = hiltViewModel()) {
     val hasEntries by viewModel.hasEntries.collectAsStateWithLifecycle()
-    val useReadium by viewModel.useReadium.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(viewModel) {
         viewModel.shareRequests.collect { context.startActivity(it) }
@@ -73,8 +65,6 @@ internal fun DiagnosticsPage(onBack: () -> Unit, viewModel: DiagnosticsViewModel
         hasEntries = hasEntries,
         onShare = viewModel::onShare,
         onClear = viewModel::onClear,
-        useReadium = useReadium,
-        onUseReadiumChange = viewModel::onUseReadiumChange,
         onBack = onBack,
     )
 }
@@ -84,8 +74,6 @@ internal fun DiagnosticsScreen(
     hasEntries: Boolean,
     onShare: () -> Unit,
     onClear: () -> Unit,
-    useReadium: Boolean,
-    onUseReadiumChange: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     val stack = YomuTheme.stack
@@ -100,15 +88,6 @@ internal fun DiagnosticsScreen(
             SettingsRow(title = "Share crash log", enabled = hasEntries, onClick = onShare)
             SettingsRow(title = "Clear crash log", enabled = hasEntries, destructive = hasEntries, onClick = onClear)
         }
-        // The old engine stays one switch away.
-        SettingsCard {
-            SettingsSwitchRow(
-                title = "Use previous reading engine",
-                subtitle = "From the next book you open",
-                checked = useReadium,
-                onCheckedChange = onUseReadiumChange,
-            )
-        }
     }
 }
 
@@ -116,7 +95,7 @@ internal fun DiagnosticsScreen(
 @Composable
 private fun DiagnosticsPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Light) {
-        DiagnosticsScreen(hasEntries = true, onShare = {}, onClear = {}, useReadium = false, onUseReadiumChange = {}, onBack = {})
+        DiagnosticsScreen(hasEntries = true, onShare = {}, onClear = {}, onBack = {})
     }
 }
 
@@ -124,6 +103,6 @@ private fun DiagnosticsPreview() {
 @Composable
 private fun DiagnosticsEmptyDarkPreview() {
     YomuDesignTheme(themeMode = YomuThemeMode.Dark) {
-        DiagnosticsScreen(hasEntries = false, onShare = {}, onClear = {}, useReadium = true, onUseReadiumChange = {}, onBack = {})
+        DiagnosticsScreen(hasEntries = false, onShare = {}, onClear = {}, onBack = {})
     }
 }

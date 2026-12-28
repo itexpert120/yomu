@@ -1,7 +1,6 @@
-package com.itexpert120.yomu
+package com.itexpert120.yomu.data.reader.readium
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.itexpert120.yomu.data.reader.readium.flattenedTableOfContents
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -15,7 +14,7 @@ import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.mediatype.MediaType
 
 @RunWith(AndroidJUnit4::class)
-class ReadiumTocMapperTest {
+class ReadiumContentsTest {
     @Test
     fun largeNavigationTreeResolvesThroughTheManifestIndex() {
         val readingOrder = (0 until 2_000).map { index ->
@@ -41,7 +40,6 @@ class ReadiumTocMapperTest {
         val mapped = publication.flattenedTableOfContents()
 
         assertEquals(2_000, mapped.size)
-        assertEquals(1_999, mapped.last().readingOrderIndex)
         assertEquals("Text/chapter1999.xhtml#section-1999", mapped.last().item.id)
         assertNotNull(mapped.last().item.locatorJson)
     }
@@ -69,7 +67,6 @@ class ReadiumTocMapperTest {
             listOf("Text/chapter.xhtml#one", "Text/chapter.xhtml#two"),
             mapped.map { it.item.id },
         )
-        assertEquals(listOf(0, 0), mapped.map { it.readingOrderIndex })
     }
 
     @Test
@@ -91,7 +88,6 @@ class ReadiumTocMapperTest {
         val entry = publication.flattenedTableOfContents().single()
 
         assertNotNull(entry.item.locatorJson)
-        assertEquals(0, entry.readingOrderIndex)
         assertEquals("Text/ch864.xhtml", entry.locator!!.href.toString())
         assertEquals(listOf("chapter-851-dwayne-dantèss"), entry.locator!!.locations.fragments)
     }

@@ -10,7 +10,7 @@ Checked against the source on 28 December 2026.
 
 - **Modules:** `:app`, `:reader-engine` (the foliate-js reader page, page curl, fast in-book search) and `:benchmark` (macrobenchmarks, Baseline Profile generator).
 - **Toolchain:** Java 17 with core-library desugaring, `minSdk 26`, `compileSdk`/`targetSdk 37`. Versions are in `gradle/libs.versions.toml`.
-- **Reader engine:** foliate-js in a WebView by default; Readium is the fallback (About → Diagnostics) and still supplies metadata, covers and contents. Both sit behind `core/reader`.
+- **Reader engine:** foliate-js in a WebView, behind `core/reader`. Readium only parses EPUBs: metadata, covers, contents and chapter sizes.
 - **Storage:** Room v20 with additive migrations from v1, and Preferences DataStore.
 - **Look:** Stack, Open Reader's own design system: neutral greys and ink, colour only from covers and reading themes. Material 3 is used underneath for behaviour.
 - **Network:** the dictionary, Wikipedia, Google Fonts, and optional end-to-end-encrypted sync. Reading works offline.

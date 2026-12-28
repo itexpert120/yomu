@@ -41,8 +41,7 @@ import javax.inject.Singleton
  * font chips (each named in its own face) fell back to the UI font. Fonts installed as woff2 by
  * earlier versions are fetched again as TrueType once ([upgradeWoff2]); until then they still read.
  *
- * The foliate reader page serves the files on its own origin (`/userfonts/<file>`); Readium embeds
- * them as @font-face data URLs (it can only serve fonts from bundled assets, not app-private files).
+ * The foliate reader page serves the files on its own origin (`/userfonts/<file>`).
  */
 @Singleton
 class FontRepository @Inject constructor(

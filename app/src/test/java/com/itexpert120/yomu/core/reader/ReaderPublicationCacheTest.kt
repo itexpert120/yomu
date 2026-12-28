@@ -48,16 +48,4 @@ class ReaderPublicationCacheTest {
         assertEquals(toc, decoded?.toc)
         assertEquals(emptyMap<String, Int>(), decoded?.resourceWeights)
     }
-
-    @Test
-    fun weightsAreValidatedAndOrderedByOpenedPublication() {
-        val cache = ReaderPublicationCache(resourceWeights = mapOf("b" to 3, "a" to 1, "extra" to 9))
-
-        assertEquals(listOf(1, 3), cache.validatedWeights(listOf("a", "b")))
-        assertNull(cache.validatedWeights(listOf("a", "missing")))
-        assertNull(
-            ReaderPublicationCache(resourceWeights = mapOf("a" to 0))
-                .validatedWeights(listOf("a")),
-        )
-    }
 }

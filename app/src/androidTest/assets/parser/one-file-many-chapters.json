@@ -1,0 +1,178 @@
+{
+  "metadata": {
+    "title": "Poems",
+    "author": "A Poet",
+    "description": null,
+    "language": "en",
+    "publisher": null,
+    "cover": null
+  },
+  "import": {
+    "toc": [
+      {
+        "id": "OEBPS\/all.xhtml",
+        "title": "Poems",
+        "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Poems\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/all.xhtml#p1",
+        "title": "First",
+        "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"First\",\"locations\":{\"fragments\":[\"p1\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/all.xhtml",
+        "startProgression": 0.05
+      },
+      {
+        "id": "OEBPS\/all.xhtml#p2",
+        "title": "Second",
+        "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Second\",\"locations\":{\"fragments\":[\"p2\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/all.xhtml",
+        "startProgression": 0.4
+      },
+      {
+        "id": "OEBPS\/all.xhtml#gone",
+        "title": "Missing",
+        "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Missing\",\"locations\":{\"fragments\":[\"gone\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/all.xhtml",
+        "startProgression": 0.4
+      },
+      {
+        "id": "OEBPS\/all.xhtml#p3",
+        "title": "Third",
+        "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Third\",\"locations\":{\"fragments\":[\"p3\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/all.xhtml",
+        "startProgression": 0.8
+      },
+      {
+        "id": "OEBPS\/notes.xhtml#n1",
+        "title": "Notes",
+        "locatorJson": "{\"href\":\"OEBPS\\\/notes.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Notes\",\"locations\":{\"fragments\":[\"n1\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/notes.xhtml",
+        "startProgression": 0.5454545454545454
+      }
+    ],
+    "sizes": [
+      [
+        "OEBPS\/all.xhtml",
+        7
+      ],
+      [
+        "OEBPS\/notes.xhtml",
+        1
+      ]
+    ]
+  },
+  "open": {
+    "toc": [
+      {
+        "id": "OEBPS\/all.xhtml",
+        "title": "Poems",
+        "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Poems\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/all.xhtml#p1",
+        "title": "First",
+        "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"First\",\"locations\":{\"fragments\":[\"p1\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/all.xhtml",
+        "startProgression": 0.05
+      },
+      {
+        "id": "OEBPS\/all.xhtml#p2",
+        "title": "Second",
+        "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Second\",\"locations\":{\"fragments\":[\"p2\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/all.xhtml",
+        "startProgression": 0.4
+      },
+      {
+        "id": "OEBPS\/all.xhtml#gone",
+        "title": "Missing",
+        "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Missing\",\"locations\":{\"fragments\":[\"gone\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/all.xhtml",
+        "startProgression": 0.4
+      },
+      {
+        "id": "OEBPS\/all.xhtml#p3",
+        "title": "Third",
+        "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Third\",\"locations\":{\"fragments\":[\"p3\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/all.xhtml",
+        "startProgression": 0.8
+      },
+      {
+        "id": "OEBPS\/notes.xhtml#n1",
+        "title": "Notes",
+        "locatorJson": "{\"href\":\"OEBPS\\\/notes.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Notes\",\"locations\":{\"fragments\":[\"n1\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/notes.xhtml",
+        "startProgression": 0.5454545454545454
+      }
+    ],
+    "sizes": [
+      [
+        "OEBPS\/all.xhtml",
+        7
+      ],
+      [
+        "OEBPS\/notes.xhtml",
+        1
+      ]
+    ]
+  },
+  "contents": [
+    {
+      "id": "OEBPS\/all.xhtml",
+      "title": "Poems",
+      "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Poems\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    },
+    {
+      "id": "OEBPS\/all.xhtml#p1",
+      "title": "First",
+      "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"First\",\"locations\":{\"fragments\":[\"p1\"]}}",
+      "depth": 0,
+      "resourceHref": "OEBPS\/all.xhtml",
+      "startProgression": 0.05
+    },
+    {
+      "id": "OEBPS\/all.xhtml#p2",
+      "title": "Second",
+      "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Second\",\"locations\":{\"fragments\":[\"p2\"]}}",
+      "depth": 0,
+      "resourceHref": "OEBPS\/all.xhtml",
+      "startProgression": 0.4
+    },
+    {
+      "id": "OEBPS\/all.xhtml#gone",
+      "title": "Missing",
+      "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Missing\",\"locations\":{\"fragments\":[\"gone\"]}}",
+      "depth": 0,
+      "resourceHref": "OEBPS\/all.xhtml",
+      "startProgression": 0.4
+    },
+    {
+      "id": "OEBPS\/all.xhtml#p3",
+      "title": "Third",
+      "locatorJson": "{\"href\":\"OEBPS\\\/all.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Third\",\"locations\":{\"fragments\":[\"p3\"]}}",
+      "depth": 0,
+      "resourceHref": "OEBPS\/all.xhtml",
+      "startProgression": 0.8
+    },
+    {
+      "id": "OEBPS\/notes.xhtml#n1",
+      "title": "Notes",
+      "locatorJson": "{\"href\":\"OEBPS\\\/notes.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Notes\",\"locations\":{\"fragments\":[\"n1\"]}}",
+      "depth": 0,
+      "resourceHref": "OEBPS\/notes.xhtml",
+      "startProgression": 0.5454545454545454
+    }
+  ]
+}

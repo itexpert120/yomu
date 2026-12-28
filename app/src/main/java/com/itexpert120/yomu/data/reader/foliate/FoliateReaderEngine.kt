@@ -38,7 +38,7 @@ import com.itexpert120.yomu.core.reader.ReaderSession
 import com.itexpert120.yomu.core.reader.ReaderTocItem
 import com.itexpert120.yomu.data.diagnostics.CrashLog
 import com.itexpert120.yomu.data.reader.ReadingPosition
-import com.itexpert120.yomu.data.reader.readium.ReadiumReaderEngine
+import com.itexpert120.yomu.data.reader.readium.ReadiumEpubParser
 import com.itexpert120.yomu.reader.epub.EpubBook
 import com.itexpert120.yomu.reader.web.FoliateReader
 import com.itexpert120.yomu.reader.web.PageCurlSupport
@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -76,18 +77,18 @@ import kotlin.math.ceil
 /**
  * Reads EPUBs with foliate-js in a WebView ([FoliateReader]), turning pages natively.
  *
- * Positions cross the boundary in the same locator JSON the Readium engine writes (href +
- * progression, plus foliate's CFI under `locations.cfi`), so stored positions, bookmarks, TOC
- * targets and chapter read state keep working with either engine. The TOC and its ids still come
- * from Readium's parser (import-time cache, or [ReadiumReaderEngine.publicationCache] on a miss), so
- * chapter read marks stay keyed the same.
+ * Positions are stored as Readium's locator JSON (href + progression, plus foliate's CFI under
+ * `locations.cfi`): earlier versions of the app read books with Readium, their positions, bookmarks
+ * and highlights are still in libraries, and devices that sync may still run one. The contents and
+ * their ids come from Readium's parser (kept from import, or [ReadiumEpubParser.publicationCache] on
+ * a miss), so chapter read marks stay keyed the same.
  *
  * Scroll mode continues into the adjacent chapter when the reader pulls on past either end.
  */
 @Singleton
 class FoliateReaderEngine @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val readium: ReadiumReaderEngine,
+    private val parser: ReadiumEpubParser,
     private val crashLog: CrashLog,
 ) : ReaderEngine {
 
@@ -104,6 +105,8 @@ class FoliateReaderEngine @Inject constructor(
     private class Prepared(val book: FoliateBook, val cache: ReaderPublicationCache)
 
     init {
+        // Earlier versions kept which engine to read with here.
+        prepareScope.launch { context.deleteSharedPreferences("reader_engine") }
         // Leaving the app (or memory pressure) gives the warm page and the prepared book back.
         context.registerComponentCallbacks(
             object : ComponentCallbacks2 {
@@ -144,7 +147,7 @@ class FoliateReaderEngine @Inject constructor(
     private suspend fun load(filePath: String, publicationCache: ReaderPublicationCache?): Prepared? {
         val file = File(filePath).takeIf { it.isFile } ?: return null
         val cache = publicationCache?.takeIf { it.toc.isNotEmpty() }
-            ?: readium.publicationCache(filePath)
+            ?: parser.publicationCache(filePath)
             ?: ReaderPublicationCache()
         val book = runCatching { FoliateBook.read(file, cache) }
             .onFailure { Log.w(TAG, "Couldn't read ${file.name}", it) }
@@ -261,7 +264,7 @@ class FoliateReaderEngine @Inject constructor(
         return FoliateReader(activity)
     }
 
-    override suspend fun tableOfContents(filePath: String): List<ReaderTocItem>? = readium.tableOfContents(filePath)
+    override suspend fun tableOfContents(filePath: String): List<ReaderTocItem>? = parser.tableOfContents(filePath)
 
     private companion object {
         const val TAG = "FoliateEngine"
@@ -275,7 +278,7 @@ internal class FoliateBook(
     /** Spine items' paths inside the EPUB, in foliate's section order. */
     val paths: List<String>,
     val mediaTypes: List<String>,
-    /** The same items as locator hrefs, written exactly as the Readium engine writes them. */
+    /** The same items as locator hrefs, written exactly as Readium writes them. */
     val readingOrder: List<String>,
     val weights: List<Int>,
 ) {
@@ -292,8 +295,8 @@ internal class FoliateBook(
     companion object {
         fun read(file: File, cache: ReaderPublicationCache): FoliateBook {
             val (title, spine) = EpubBook.open(file).use { it.title to it.spine }
-            // Prefer the exact href strings Readium produced (TOC targets and its resource keys) so
-            // positions written by either engine compare equal; encode the rest the same way.
+            // Prefer the exact href strings Readium's parser produced (TOC targets and its resource keys)
+            // so positions compare equal with stored ones; encode the rest the same way.
             val known = HashMap<String, String>()
             cache.toc.forEach { known.putIfAbsent(Uri.decode(it.resourceHref.removePrefix("/")), it.resourceHref) }
             cache.resourceWeights.keys.forEach { known.putIfAbsent(Uri.decode(it.removePrefix("/")), it) }
@@ -414,9 +417,6 @@ private class FoliateReaderSession(
             transaction.add(container.id, FoliateHostFragment::class.java, null, HOST_TAG).commitAllowingStateLoss()
         }
     }
-
-    // The reader screen lays the page out around its own chrome in both modes.
-    override fun setImmersive(immersive: Boolean) = Unit
 
     override fun unhost() {
         val fragmentManager = hostFragmentManager ?: return
@@ -639,8 +639,8 @@ private class FoliateReaderSession(
             when {
                 cfi != null -> put("cfi", cfi)
 
-                // A position the Readium engine wrote (bookmark, highlight, synced position) is
-                // found by its text, as Readium would.
+                // A position without a CFI (from a version that read with Readium, or an
+                // imported Calibre highlight) is found by its text.
                 text != null -> put("text", text).put("fraction", progression ?: 0.0)
 
                 fragment != null -> put("href", "${book.paths[index]}#$fragment")
@@ -762,7 +762,7 @@ private class FoliateReaderSession(
     /**
      * The current locator plus the text at the top of the screen (`text.before/highlight/after`,
      * as it stands in the book). The CFI already survives other screens and fonts here; the text
-     * lets an engine that anchors on text (Readium) land on the same paragraph.
+     * lets a synced device on an older version, reading with Readium, land on the same paragraph.
      */
     override suspend fun portableLocator(): String? = withContext(Dispatchers.Main.immediate) {
         val current = _currentLocator.value ?: return@withContext null
@@ -829,8 +829,8 @@ private class FoliateReaderSession(
         drawHighlights()
     }
 
-    // Highlights made in this engine carry a CFI; the Readium engine's carry their text, which the
-    // page finds when their chapter loads.
+    // Highlights carry a CFI; those made by a version that read with Readium carry only their text,
+    // which the page finds when their chapter loads.
     private fun drawHighlights() {
         val reader = reader ?: return
         val list = JSONArray()
@@ -1024,7 +1024,6 @@ private class FoliateReaderSession(
         const val TAG = "FoliateSession"
         const val HOST_TAG = "foliate-reader"
 
-        // As many hits as the Readium engine returns.
         const val MAX_SEARCH_RESULTS = 150
         const val FIRST_SCAN_BLOCK = 32
         const val MAX_SCAN_BLOCK = 256

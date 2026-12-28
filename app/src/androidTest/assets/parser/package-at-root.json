@@ -1,0 +1,102 @@
+{
+  "metadata": {
+    "title": "Root",
+    "author": "R",
+    "description": null,
+    "language": "en-GB",
+    "publisher": null,
+    "cover": null
+  },
+  "import": {
+    "toc": [
+      {
+        "id": "one.xhtml",
+        "title": "One",
+        "locatorJson": "{\"href\":\"one.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "two.xhtml",
+        "title": "Two",
+        "locatorJson": "{\"href\":\"two.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Two\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "https:\/\/example.org\/",
+        "title": "Away",
+        "locatorJson": null,
+        "depth": 0
+      }
+    ],
+    "sizes": [
+      [
+        "nav\/toc.xhtml",
+        1
+      ],
+      [
+        "one.xhtml",
+        2
+      ],
+      [
+        "two.xhtml",
+        2
+      ]
+    ]
+  },
+  "open": {
+    "toc": [
+      {
+        "id": "one.xhtml",
+        "title": "One",
+        "locatorJson": "{\"href\":\"one.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "two.xhtml",
+        "title": "Two",
+        "locatorJson": "{\"href\":\"two.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Two\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "https:\/\/example.org\/",
+        "title": "Away",
+        "locatorJson": null,
+        "depth": 0
+      }
+    ],
+    "sizes": [
+      [
+        "nav\/toc.xhtml",
+        1
+      ],
+      [
+        "one.xhtml",
+        2
+      ],
+      [
+        "two.xhtml",
+        2
+      ]
+    ]
+  },
+  "contents": [
+    {
+      "id": "one.xhtml",
+      "title": "One",
+      "locatorJson": "{\"href\":\"one.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"One\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    },
+    {
+      "id": "two.xhtml",
+      "title": "Two",
+      "locatorJson": "{\"href\":\"two.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Two\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    },
+    {
+      "id": "https:\/\/example.org\/",
+      "title": "Away",
+      "locatorJson": null,
+      "depth": 0
+    }
+  ]
+}

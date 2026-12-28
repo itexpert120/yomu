@@ -14,11 +14,9 @@ The text owns the screen. Reading is always full screen, with the system bars hi
 - **Messages** are one capsule in the bottom margin: going back after a jump, a failed save, a newer position from another device.
 - On a half-folded device the page stays above the hinge and the menu below it.
 
-## Engines
+## Engine
 
-foliate-js renders books by default. Readium can be chosen instead in About → Diagnostics ("Use previous reading engine"). Positions, bookmarks and highlights work across both.
-
-Only foliate has the page curl, the picture viewer, the current printed page number, and fixed-layout books.
+foliate-js shows every book. Readium only parses the files: metadata, covers, contents and chapter sizes. Positions, bookmarks and highlights made by earlier versions, which could read with Readium, still open in the right place.
 
 ## Turning pages
 

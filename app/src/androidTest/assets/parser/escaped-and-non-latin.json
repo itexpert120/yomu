@@ -1,0 +1,214 @@
+{
+  "metadata": {
+    "title": "草枕",
+    "author": "夏目漱石",
+    "description": null,
+    "language": "ja",
+    "publisher": null,
+    "cover": null
+  },
+  "import": {
+    "toc": [
+      {
+        "id": "OEBPS\/Text\/chapter%20one.xhtml",
+        "title": "一",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/chapter%20one.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"一\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml",
+        "title": "二",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"二\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml#dantèss",
+        "title": "二の二",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"二の二\",\"locations\":{\"fragments\":[\"dantèss\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml",
+        "startProgression": 0.3
+      },
+      {
+        "id": "OEBPS\/Text\/%E7%AC%AC%E4%B8%89.xhtml#節",
+        "title": "三",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/%E7%AC%AC%E4%B8%89.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"三\",\"locations\":{\"fragments\":[\"節\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/Text\/%E7%AC%AC%E4%B8%89.xhtml",
+        "startProgression": 0.6
+      },
+      {
+        "id": "OEBPS\/Text\/a+b.xhtml",
+        "title": "四",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/a+b.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"四\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/d&e.xhtml#x y",
+        "title": "五",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/d&e.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"五\",\"locations\":{\"fragments\":[\"x y\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/Text\/d&e.xhtml",
+        "startProgression": 0.2
+      },
+      {
+        "id": "OEBPS\/Text\/a+b.xhtml#節",
+        "title": "六",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/a+b.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"六\",\"locations\":{\"fragments\":[\"節\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/Text\/a+b.xhtml",
+        "startProgression": 0.7
+      }
+    ],
+    "sizes": [
+      [
+        "OEBPS\/Text\/chapter%20one.xhtml",
+        2
+      ],
+      [
+        "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml",
+        3
+      ],
+      [
+        "OEBPS\/Text\/%E7%AC%AC%E4%B8%89.xhtml",
+        2
+      ],
+      [
+        "OEBPS\/Text\/a%2Bb.xhtml",
+        5
+      ],
+      [
+        "OEBPS\/Text\/d%26e.xhtml",
+        3
+      ]
+    ]
+  },
+  "open": {
+    "toc": [
+      {
+        "id": "OEBPS\/Text\/chapter%20one.xhtml",
+        "title": "一",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/chapter%20one.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"一\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml",
+        "title": "二",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"二\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml#dantèss",
+        "title": "二の二",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"二の二\",\"locations\":{\"fragments\":[\"dantèss\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml",
+        "startProgression": 0.3
+      },
+      {
+        "id": "OEBPS\/Text\/%E7%AC%AC%E4%B8%89.xhtml#節",
+        "title": "三",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/%E7%AC%AC%E4%B8%89.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"三\",\"locations\":{\"fragments\":[\"節\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/Text\/%E7%AC%AC%E4%B8%89.xhtml",
+        "startProgression": 0.6
+      },
+      {
+        "id": "OEBPS\/Text\/a+b.xhtml",
+        "title": "四",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/a+b.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"四\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/Text\/d&e.xhtml#x y",
+        "title": "五",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/d&e.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"五\",\"locations\":{\"fragments\":[\"x y\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/Text\/d&e.xhtml",
+        "startProgression": 0.2
+      },
+      {
+        "id": "OEBPS\/Text\/a+b.xhtml#節",
+        "title": "六",
+        "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/a+b.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"六\",\"locations\":{\"fragments\":[\"節\"]}}",
+        "depth": 0,
+        "resourceHref": "OEBPS\/Text\/a+b.xhtml",
+        "startProgression": 0.7
+      }
+    ],
+    "sizes": [
+      [
+        "OEBPS\/Text\/chapter%20one.xhtml",
+        2
+      ],
+      [
+        "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml",
+        3
+      ],
+      [
+        "OEBPS\/Text\/%E7%AC%AC%E4%B8%89.xhtml",
+        2
+      ],
+      [
+        "OEBPS\/Text\/a%2Bb.xhtml",
+        5
+      ],
+      [
+        "OEBPS\/Text\/d%26e.xhtml",
+        3
+      ]
+    ]
+  },
+  "contents": [
+    {
+      "id": "OEBPS\/Text\/chapter%20one.xhtml",
+      "title": "一",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/chapter%20one.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"一\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    },
+    {
+      "id": "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml",
+      "title": "二",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"二\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    },
+    {
+      "id": "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml#dantèss",
+      "title": "二の二",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"二の二\",\"locations\":{\"fragments\":[\"dantèss\"]}}",
+      "depth": 0,
+      "resourceHref": "OEBPS\/Text\/%E7%AC%AC%E4%BA%8C%E7%AB%A0.xhtml",
+      "startProgression": 0.3
+    },
+    {
+      "id": "OEBPS\/Text\/%E7%AC%AC%E4%B8%89.xhtml#節",
+      "title": "三",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/%E7%AC%AC%E4%B8%89.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"三\",\"locations\":{\"fragments\":[\"節\"]}}",
+      "depth": 0,
+      "resourceHref": "OEBPS\/Text\/%E7%AC%AC%E4%B8%89.xhtml",
+      "startProgression": 0.6
+    },
+    {
+      "id": "OEBPS\/Text\/a+b.xhtml",
+      "title": "四",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/a+b.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"四\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    },
+    {
+      "id": "OEBPS\/Text\/d&e.xhtml#x y",
+      "title": "五",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/d&e.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"五\",\"locations\":{\"fragments\":[\"x y\"]}}",
+      "depth": 0,
+      "resourceHref": "OEBPS\/Text\/d&e.xhtml",
+      "startProgression": 0.2
+    },
+    {
+      "id": "OEBPS\/Text\/a+b.xhtml#節",
+      "title": "六",
+      "locatorJson": "{\"href\":\"OEBPS\\\/Text\\\/a+b.xhtml\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"六\",\"locations\":{\"fragments\":[\"節\"]}}",
+      "depth": 0,
+      "resourceHref": "OEBPS\/Text\/a+b.xhtml",
+      "startProgression": 0.7
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "metadata": {
+    "title": "An Older Book",
+    "author": "Old Writer",
+    "description": null,
+    "language": "fr",
+    "publisher": "Vieille Maison",
+    "cover": "40x60"
+  },
+  "import": {
+    "toc": [
+      {
+        "id": "OEBPS\/a.html",
+        "title": "Livre I",
+        "locatorJson": "{\"href\":\"OEBPS\\\/a.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Livre I\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/a.html#ch1",
+        "title": "Chapitre 1",
+        "locatorJson": "{\"href\":\"OEBPS\\\/a.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Chapitre 1\",\"locations\":{\"fragments\":[\"ch1\"]}}",
+        "depth": 1,
+        "resourceHref": "OEBPS\/a.html",
+        "startProgression": 0.1
+      },
+      {
+        "id": "OEBPS\/b.html",
+        "title": "Chapitre 2",
+        "locatorJson": "{\"href\":\"OEBPS\\\/b.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Chapitre 2\",\"locations\":{\"progression\":0}}",
+        "depth": 1
+      },
+      {
+        "id": "OEBPS\/c.html",
+        "title": "Livre II",
+        "locatorJson": "{\"href\":\"OEBPS\\\/c.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Livre II\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      }
+    ],
+    "sizes": [
+      [
+        "OEBPS\/a.html",
+        2
+      ],
+      [
+        "OEBPS\/b.html",
+        4
+      ],
+      [
+        "OEBPS\/c.html",
+        1
+      ]
+    ]
+  },
+  "open": {
+    "toc": [
+      {
+        "id": "OEBPS\/a.html",
+        "title": "Livre I",
+        "locatorJson": "{\"href\":\"OEBPS\\\/a.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Livre I\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      },
+      {
+        "id": "OEBPS\/a.html#ch1",
+        "title": "Chapitre 1",
+        "locatorJson": "{\"href\":\"OEBPS\\\/a.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Chapitre 1\",\"locations\":{\"fragments\":[\"ch1\"]}}",
+        "depth": 1,
+        "resourceHref": "OEBPS\/a.html",
+        "startProgression": 0.1
+      },
+      {
+        "id": "OEBPS\/b.html",
+        "title": "Chapitre 2",
+        "locatorJson": "{\"href\":\"OEBPS\\\/b.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Chapitre 2\",\"locations\":{\"progression\":0}}",
+        "depth": 1
+      },
+      {
+        "id": "OEBPS\/c.html",
+        "title": "Livre II",
+        "locatorJson": "{\"href\":\"OEBPS\\\/c.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Livre II\",\"locations\":{\"progression\":0}}",
+        "depth": 0
+      }
+    ],
+    "sizes": [
+      [
+        "OEBPS\/a.html",
+        2
+      ],
+      [
+        "OEBPS\/b.html",
+        4
+      ],
+      [
+        "OEBPS\/c.html",
+        1
+      ]
+    ]
+  },
+  "contents": [
+    {
+      "id": "OEBPS\/a.html",
+      "title": "Livre I",
+      "locatorJson": "{\"href\":\"OEBPS\\\/a.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Livre I\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    },
+    {
+      "id": "OEBPS\/a.html#ch1",
+      "title": "Chapitre 1",
+      "locatorJson": "{\"href\":\"OEBPS\\\/a.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Chapitre 1\",\"locations\":{\"fragments\":[\"ch1\"]}}",
+      "depth": 1,
+      "resourceHref": "OEBPS\/a.html",
+      "startProgression": 0.1
+    },
+    {
+      "id": "OEBPS\/b.html",
+      "title": "Chapitre 2",
+      "locatorJson": "{\"href\":\"OEBPS\\\/b.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Chapitre 2\",\"locations\":{\"progression\":0}}",
+      "depth": 1
+    },
+    {
+      "id": "OEBPS\/c.html",
+      "title": "Livre II",
+      "locatorJson": "{\"href\":\"OEBPS\\\/c.html\",\"type\":\"application\\\/xhtml+xml\",\"title\":\"Livre II\",\"locations\":{\"progression\":0}}",
+      "depth": 0
+    }
+  ]
+}
