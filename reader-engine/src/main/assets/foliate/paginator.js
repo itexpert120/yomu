@@ -961,6 +961,14 @@ export class Paginator extends HTMLElement {
             this.#afterScroll(reason)
         }
     }
+    /**
+     * Open Reader: shows the place [offset] from the start without settling there: no relocation is
+     * reported and no anchor kept, so a finger on the progress bar can drive it every frame.
+     */
+    scrubTo(offset) {
+        const back = this.scrolled ? this.#vertical : this.#rtl
+        this.#container[this.scrollProp] = back ? -offset : offset
+    }
     async #scrollToPage(page, reason, smooth) {
         const offset = this.size * (this.#rtl ? -page : page)
         return this.#scrollTo(offset, reason, smooth)

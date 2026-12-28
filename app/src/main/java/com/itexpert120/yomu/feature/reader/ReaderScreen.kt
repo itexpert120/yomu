@@ -500,7 +500,10 @@ fun ReaderScreen(
                             seeks++
                             onAction(ReaderAction.SeekInChapter(it))
                         },
-                        onScrub = { scrub = it },
+                        onScrub = {
+                            scrub = it
+                            onAction(ReaderAction.PreviewInChapter(it?.toDouble()))
+                        },
                         onCloseMenu = { onAction(ReaderAction.HideControls) },
                     )
 
@@ -733,8 +736,10 @@ private fun ReaderNotices(state: ReaderUiState, onAction: (ReaderAction) -> Unit
         onTimeout = { onAction(ReaderAction.Annotations(AnnotationTransferAction.DismissNotice(it))) },
     )
     val quiet = settingsError == null && annotationError == null && undo == null && transferNotice == null
-    // Held while the controls are up: over the text it would cover it.
-    val jumpBack = state.experience.jumpBack.takeIf { quiet && !state.chrome.controlsVisible }
+    // Held while the controls are up, as it would cover the text; but the way back from the progress
+    // bar is offered right over the bar, where the finger just was.
+    val besideBar = state.experience.jumpBackFromSlider && !state.chrome.menuOpen
+    val jumpBack = state.experience.jumpBack.takeIf { quiet && (!state.chrome.controlsVisible || besideBar) }
     ReaderJumpBackNotice(
         label = jumpBack,
         onClick = { onAction(ReaderAction.JumpBack) },

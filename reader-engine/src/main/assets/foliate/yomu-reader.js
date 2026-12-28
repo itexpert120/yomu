@@ -447,7 +447,8 @@ document.addEventListener('click', e => {
 let shown = false
 let settledSeq = 0
 view.addEventListener('relocate', ({ detail }) => {
-    if (!shown) return
+    // A page only looked at under the progress bar isn't a position.
+    if (!shown || scrub) return
     followCrossing(detail)
     reportLocation(detail)
     applyTurnMode()
@@ -1954,7 +1955,82 @@ const goTo = target => {
     return view.renderer.goTo({ index: target?.index ?? 0, anchor: target?.fraction ?? 0 })
 }
 
-globalThis.yomuGoTo = target => goTo(target).catch(e => report('error', { message: String(e?.stack ?? e) }))
+// --- The progress bar's preview ---
+// While a finger is on the bar the page glides after it: through the scroll, or from page to page.
+// Another section of the same chapter is loaded one at a time, the latest place asked for winning.
+const SCRUB_EASE_MS = 70
+const SCRUB_SETTLE_MS = 250
+let scrub = null
+
+const scrubOffset = progress => {
+    const r = view.renderer
+    const anchor = progressAnchor(progress)()
+    return r.scrolled ? anchor * r.viewSize : (Math.round(anchor * (r.pages - 3)) + 1) * r.size
+}
+
+const loadScrub = s => {
+    const { index, progress } = s
+    s.section = index
+    s.loading = view.renderer.goTo({ index, anchor: progressAnchor(progress) })
+        .catch(e => report('error', { message: String(e?.stack ?? e) }))
+        .finally(() => {
+            s.loading = null
+            if (scrub === s) runScrub(s)
+        })
+}
+
+const runScrub = s => {
+    if (s.frame || s.loading) return
+    if (s.section !== s.index) return loadScrub(s)
+    const r = view.renderer
+    // A fixed-layout page is a section of its own: there is nothing to glide through.
+    if (!r.scrubTo || (!r.scrolled && r.pages <= 3)) return
+    s.frame = requestAnimationFrame(now => {
+        s.frame = 0
+        if (scrub !== s) return
+        if (s.section !== s.index) return loadScrub(s)
+        const to = scrubOffset(s.progress)
+        let from = r.start
+        // Over many pages only the last stretch slides; the rest would be a blur.
+        if (!r.scrolled) from = Math.max(to - r.size * 1.5, Math.min(to + r.size * 1.5, from))
+        const passed = Math.min(50, now - (s.at ?? now - 16))
+        s.at = now
+        const there = settings.animated === false || Math.abs(to - from) < 2
+        r.scrubTo(there ? to : from + (to - from) * (1 - Math.exp(-passed / SCRUB_EASE_MS)))
+        if (there) s.at = null
+        else runScrub(s)
+    })
+}
+
+globalThis.yomuScrub = ({ index, progress }) => {
+    scrub ??= { section: view.renderer.getContents?.()[0]?.index }
+    Object.assign(scrub, { index, progress, ending: false })
+    runScrub(scrub)
+}
+
+/** Lets the preview come to rest, then gives the page back; false when the finger is on the bar again. */
+const endScrub = async () => {
+    const s = scrub
+    if (!s) return true
+    s.ending = true
+    const until = performance.now() + SCRUB_SETTLE_MS
+    while (s.ending && s.frame && performance.now() < until) await new Promise(requestAnimationFrame)
+    await s.loading
+    if (scrub !== s) return true
+    if (!s.ending) return false
+    cancelAnimationFrame(s.frame)
+    scrub = null
+    return true
+}
+
+globalThis.yomuGoTo = async target => {
+    try {
+        if (scrub && !await endScrub()) return
+        await goTo(target)
+    } catch (e) {
+        report('error', { message: String(e?.stack ?? e) })
+    }
+}
 
 // Loading the book needs no page size, so it can run before the reader is on screen (even before
 // the tap, for the book the app expects you to open).

@@ -37,6 +37,7 @@ import com.itexpert120.yomu.core.reader.ReaderSearchResult
 import com.itexpert120.yomu.core.reader.ReaderSelection
 import com.itexpert120.yomu.core.reader.ReaderSession
 import com.itexpert120.yomu.core.reader.ReaderTocItem
+import com.itexpert120.yomu.core.reader.isContentsFile
 import com.itexpert120.yomu.data.diagnostics.CrashLog
 import com.itexpert120.yomu.data.reader.ReadingPosition
 import com.itexpert120.yomu.data.reader.StoryPlace
@@ -310,7 +311,8 @@ internal class FoliateBook(
             cache.resourceWeights.keys.forEach { known.putIfAbsent(Uri.decode(it.removePrefix("/")), it) }
             val weights = ZipFile(file).use { zip ->
                 spine.map { item ->
-                    val size = zip.getEntry(item.path)?.size ?: 0L
+                    // As the index weighs it, so a page has the same number in Contents and in the margin.
+                    val size = zip.getEntry(item.path)?.size?.takeUnless { isContentsFile(item.path) } ?: 0L
                     ceil(size.coerceAtLeast(1L) / 1024.0).toInt().coerceAtLeast(1)
                 }
             }
@@ -640,13 +642,31 @@ private class FoliateReaderSession(
     }
 
     override fun goToChapterProgression(progression: Double) {
-        val (href, resourceProgress) = position.chapterTarget(progression) ?: return
-        val index = position.resourceIndexOf(href).takeIf { it in book.paths.indices } ?: return
-        // In the page's own progress terms (pages / scroll range), which only it can turn into a place.
-        go(JSONObject().put("index", index).put("progress", resourceProgress))
+        chapterPlace(progression)?.let(::go)
     }
 
+    override fun previewChapterProgression(progression: Double?) {
+        if (progression != null) {
+            val place = chapterPlace(progression) ?: return
+            previewing = true
+            reader?.scrub(place.toString())
+        } else if (previewing) {
+            go(target)
+        }
+    }
+
+    /** In the page's own progress terms (pages / scroll range), which only it can turn into a place. */
+    private fun chapterPlace(progression: Double): JSONObject? {
+        val (href, resourceProgress) = position.chapterTarget(progression) ?: return null
+        val index = position.resourceIndexOf(href).takeIf { it in book.paths.indices } ?: return null
+        return JSONObject().put("index", index).put("progress", resourceProgress)
+    }
+
+    // The page shows a place under the slider; [target] is still where reading is.
+    private var previewing = false
+
     private fun go(next: JSONObject) {
+        previewing = false
         target = next
         reader?.goTo(next.toString())
     }

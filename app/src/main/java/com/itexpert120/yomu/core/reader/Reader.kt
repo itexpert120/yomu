@@ -329,6 +329,13 @@ interface ReaderSession : ReaderNavigator {
     fun goToChapterProgression(progression: Double) = Unit
 
     /**
+     * Shows the page at [progression] of the chapter while a finger is on the slider, without going
+     * there: [currentLocator] stays where reading is until [goToChapterProgression]. Null puts the
+     * page back, unless a jump has been made since.
+     */
+    fun previewChapterProgression(progression: Double?) = Unit
+
+    /**
      * The current position in a form that survives a different screen size, font, or layout: the
      * first visible element (selector + surrounding text) with the chapter progression as fallback.
      * Used to resume on other devices. Null when the navigator can't tell yet.

@@ -30,6 +30,9 @@ internal class JumpHistory(
     /** Where Back goes, or null when nothing is on offer. */
     val back: ReaderLocator? get() = entries.lastOrNull()?.origin
 
+    /** Whether that place was left by the position slider. */
+    val backFromSlider: Boolean get() = entries.lastOrNull()?.coalesce == true
+
     /**
      * The reader is jumping away from [origin]. A [coalesce]d jump (a slider seek) made straight after
      * another, before reading on, keeps the first one's origin: scrubbing twice goes back once.

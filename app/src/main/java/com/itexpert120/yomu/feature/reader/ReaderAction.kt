@@ -26,6 +26,9 @@ sealed interface ReaderAction {
 
     /** The progress bar: go to [progression] (0..1) of the chapter being read. */
     data class SeekInChapter(val progression: Double) : ReaderAction
+
+    /** A finger on the progress bar: show the page at [progression] without going there; null once it lets go. */
+    data class PreviewInChapter(val progression: Double?) : ReaderAction
     data object NextChapter : ReaderAction
     data object PreviousChapter : ReaderAction
     data class UpdateSettings(val settings: ReaderSettings) : ReaderAction
@@ -190,6 +193,8 @@ internal fun ReaderAction.toExperienceAction(): ReadingExperienceAction? = when 
     is ReaderAction.SelectChapter -> navigateTo(locatorJson)
 
     is ReaderAction.SeekInChapter -> ReadingExperienceAction.Navigate(ReaderNavigation.ChapterProgression(progression))
+
+    is ReaderAction.PreviewInChapter -> ReadingExperienceAction.PreviewInChapter(progression)
 
     ReaderAction.NextChapter -> ReadingExperienceAction.Navigate(ReaderNavigation.NextChapter)
 

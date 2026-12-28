@@ -335,8 +335,8 @@ internal val ProgressBarLift = 60.dp
 
 /**
  * How far through the chapter the page is: a bare bar floating on the line of the page number. Drag
- * or tap it to go elsewhere in the chapter; the page moves on release. [onScrub] is told where a
- * finger is on it, null once it lets go.
+ * or hold it and the page follows the finger, a notch marking where reading was; it goes there on
+ * release. [onScrub] is told where a finger is on it, null once it lets go.
  */
 @Composable
 internal fun ReaderProgressBar(
@@ -360,6 +360,7 @@ internal fun ReaderProgressBar(
             onSeek(it.toDouble())
         },
         look = ReaderSliderLook.FloatingBar,
+        holds = true,
         modifier = modifier.widthIn(max = 480.dp).fillMaxWidth(),
     )
 }

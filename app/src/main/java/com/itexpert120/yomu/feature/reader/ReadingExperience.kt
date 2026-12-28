@@ -162,6 +162,8 @@ data class ReadingExperienceState(
     val minutesLeftInBook: Int? = null,
     // "Back to page 112": the way back after a jump, while it's on offer.
     val jumpBack: String? = null,
+    // It leads back from a slider seek: offered beside the slider, while the controls are still up.
+    val jumpBackFromSlider: Boolean = false,
     // A picture opened from the page, and what became of saving it.
     val viewedImage: ReaderImage? = null,
     val imageMessage: String? = null,
@@ -209,6 +211,7 @@ internal sealed interface ReadingExperienceAction {
     data object AcceptSyncOffer : ReadingExperienceAction
     data object DismissSyncOffer : ReadingExperienceAction
     data object JumpBack : ReadingExperienceAction
+    data class PreviewInChapter(val progression: Double?) : ReadingExperienceAction
     data object DismissJumpBack : ReadingExperienceAction
     data object CloseImage : ReadingExperienceAction
     data object SaveImage : ReadingExperienceAction
@@ -512,6 +515,8 @@ internal class ReadingExperience(
 
             ReadingExperienceAction.JumpBack -> jumpBack()
 
+            is ReadingExperienceAction.PreviewInChapter -> session?.previewChapterProgression(action.progression)
+
             ReadingExperienceAction.DismissJumpBack -> dismissJumpBack()
 
             ReadingExperienceAction.CloseImage -> {
@@ -585,6 +590,7 @@ internal class ReadingExperience(
                     val page = state.pageCount?.let { count -> origin.bookProgress?.let { BookPages.number(BookPages.at(it, count)) } }
                     jumpBackLabel(origin, origin.chapterId?.let(tocTitles::get), page)
                 },
+                jumpBackFromSlider = jumps.backFromSlider,
             )
         }
         jumpBackJob?.cancel()

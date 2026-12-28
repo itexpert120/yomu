@@ -243,6 +243,9 @@ class FoliateReader(
     /** Jumps to [targetJson]: `{ cfi }`, `{ href }` or `{ index, fraction }`. */
     fun goTo(targetJson: String) = call("globalThis.yomuGoTo?.($targetJson)")
 
+    /** Shows `{ index, progress }` without going there: no position is reported until the next [goTo]. */
+    fun scrub(targetJson: String) = call("globalThis.yomuScrub?.($targetJson)")
+
     /**
      * Searches the book: [requestJson] is `{ id, query, sections, limit }` (see yomuSearch in
      * yomu-reader.js); hits arrive through [onEvent] as `search-hits`, then `search-done`.

@@ -4,8 +4,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -48,7 +52,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -138,7 +146,8 @@ internal enum class ReaderSliderLook { Handle, Knob, Bar, FloatingBar }
 /**
  * Stack's slider in explicit colours (4dp track, ink fill, 6×24 handle), for chrome drawn in the
  * page's colours. The drag position is held here and read only while drawing; [onDrag] reports it
- * and [onSeek] fires once on release. Accessible as an adjustable range.
+ * and [onSeek] fires once on release. With [holds], a finger resting on it starts a drag too, for a
+ * slider nothing scrolls under. Accessible as an adjustable range.
  */
 @Composable
 internal fun ReaderChromeSlider(
@@ -153,6 +162,7 @@ internal fun ReaderChromeSlider(
     onDrag: ((Float) -> Unit)? = null,
     onDragEnd: (() -> Unit)? = null,
     look: ReaderSliderLook = ReaderSliderLook.Handle,
+    holds: Boolean = false,
 ) {
     val currentOnSeek by rememberUpdatedState(onSeek)
     val currentOnDrag by rememberUpdatedState(onDrag)
@@ -163,6 +173,28 @@ internal fun ReaderChromeSlider(
     fun fractionAt(x: Float, width: Int) = (if (rtl) 1f - x / width else x / width).coerceIn(0f, 1f)
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(fraction) }
+    // Where the slider stood when the finger took it.
+    var dragOrigin by remember { mutableFloatStateOf(fraction) }
+    val currentFraction by rememberUpdatedState(fraction)
+
+    fun take(at: Float) {
+        dragging = true
+        dragOrigin = currentFraction.coerceIn(0f, 1f)
+        dragFraction = at
+        currentOnDrag?.invoke(at)
+    }
+
+    fun move(change: PointerInputChange, amount: Float, width: Int) {
+        change.consume()
+        dragFraction = (dragFraction + (if (rtl) -amount else amount) / width).coerceIn(0f, 1f)
+        currentOnDrag?.invoke(dragFraction)
+    }
+
+    fun letGo(seek: Boolean) {
+        dragging = false
+        if (seek) currentOnSeek(dragFraction)
+        currentOnDragEnd?.invoke()
+    }
     // The bar swells under the finger.
     val held = animateFloatAsState(if (dragging) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "sliderHeld")
     val shown = { if (dragging) dragFraction else fraction.coerceIn(0f, 1f) }
@@ -184,33 +216,27 @@ internal fun ReaderChromeSlider(
             .then(
                 if (enabled) {
                     Modifier
-                        .pointerInput(rtl) {
+                        .pointerInput(rtl, holds) {
+                            if (holds) {
+                                detectHeldDrag(
+                                    onTap = { currentOnSeek(fractionAt(it, size.width)) },
+                                    onStart = { take(fractionAt(it, size.width)) },
+                                    onMove = { change, amount -> move(change, amount, size.width) },
+                                    onEnd = ::letGo,
+                                )
+                                return@pointerInput
+                            }
                             detectTapGestures { offset ->
                                 currentOnSeek(fractionAt(offset.x, size.width))
                             }
                         }
-                        .pointerInput(rtl) {
+                        .pointerInput(rtl, holds) {
+                            if (holds) return@pointerInput
                             detectHorizontalDragGestures(
-                                onDragStart = { offset ->
-                                    dragging = true
-                                    dragFraction = fractionAt(offset.x, size.width)
-                                    currentOnDrag?.invoke(dragFraction)
-                                },
-                                onDragEnd = {
-                                    dragging = false
-                                    currentOnSeek(dragFraction)
-                                    currentOnDragEnd?.invoke()
-                                },
-                                onDragCancel = {
-                                    dragging = false
-                                    currentOnDragEnd?.invoke()
-                                },
-                            ) { change, amount ->
-                                change.consume()
-                                val moved = if (rtl) -amount else amount
-                                dragFraction = (dragFraction + moved / size.width).coerceIn(0f, 1f)
-                                currentOnDrag?.invoke(dragFraction)
-                            }
+                                onDragStart = { offset -> take(fractionAt(offset.x, size.width)) },
+                                onDragEnd = { letGo(seek = true) },
+                                onDragCancel = { letGo(seek = false) },
+                            ) { change, amount -> move(change, amount, size.width) }
                         }
                 } else {
                     Modifier
@@ -221,6 +247,7 @@ internal fun ReaderChromeSlider(
                     val height = (10f + 6f * held.value).dp.toPx()
                     if (look == ReaderSliderLook.FloatingBar) drawBarShadow(height)
                     drawBar(shown(), rtl, height, fill, track)
+                    if (holds && held.value > 0f) drawOrigin(dragOrigin, shown(), rtl, height, fill, track, held.value.coerceIn(0f, 1f))
                     return@drawBehind
                 }
                 if (look == ReaderSliderLook.Knob) {
@@ -254,6 +281,47 @@ private fun DrawScope.drawBar(fraction: Float, rtl: Boolean, height: Float, fill
     clipPath(capsule) {
         drawRect(track, Offset(0f, top), Size(size.width, height))
         drawRect(fill, Offset(if (rtl) size.width - filled else 0f, top), Size(filled, height))
+    }
+}
+
+/** A notch in the bar at [origin], where the finger took it, in the colour that shows there. */
+private fun DrawScope.drawOrigin(origin: Float, fraction: Float, rtl: Boolean, height: Float, fill: Color, track: Color, alpha: Float) {
+    val width = 3.dp.toPx()
+    val tall = height * 0.5f
+    val x = ((if (rtl) 1f - origin else origin) * size.width).coerceIn(height / 2, size.width - height / 2)
+    drawRoundRect(if (origin < fraction) track else fill, Offset(x - width / 2, (size.height - tall) / 2), Size(width, tall), CornerRadius(width / 2), alpha = alpha)
+}
+
+private const val SliderHoldMillis = 180L
+
+private class Slop(val change: PointerInputChange?)
+
+/** A drag along the slider that a finger resting on it starts as well as one moving; anything shorter is a tap. */
+private suspend fun PointerInputScope.detectHeldDrag(
+    onTap: (x: Float) -> Unit,
+    onStart: (x: Float) -> Unit,
+    onMove: (PointerInputChange, Float) -> Unit,
+    onEnd: (seek: Boolean) -> Unit,
+) = awaitEachGesture {
+    val down = awaitFirstDown()
+    // Null once the finger has rested.
+    val slop = withTimeoutOrNull(SliderHoldMillis) { Slop(awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }) }
+    if (slop != null && slop.change == null) {
+        val up = currentEvent.changes.firstOrNull { it.id == down.id }
+        if (up != null && up.changedToUp()) {
+            up.consume()
+            onTap(up.position.x)
+        }
+        return@awaitEachGesture
+    }
+    var done = false
+    try {
+        onStart((slop?.change ?: down).position.x)
+        val lifted = horizontalDrag(down.id) { onMove(it, it.positionChange().x) }
+        done = true
+        onEnd(lifted)
+    } finally {
+        if (!done) onEnd(false)
     }
 }
 
