@@ -304,12 +304,17 @@ internal class FoliatePageCurl(
         fun once() {
             if (done) return
             done = true
-            webView.postOnAnimation(block)
+            block()
         }
         webView.postVisualStateCallback(
             0L,
             object : WebView.VisualStateCallback() {
-                override fun onComplete(requestId: Long) = once()
+                override fun onComplete(requestId: Long) {
+                    // The very next frame has the page; it can be copied once it is committed.
+                    if (!webView.isAttachedToWindow) return once()
+                    webView.viewTreeObserver.registerFrameCommitCallback { main.post(::once) }
+                    webView.invalidate()
+                }
             },
         )
         webView.invalidate()
@@ -397,6 +402,11 @@ internal class FoliatePageCurl(
         @Volatile
         private var rested = false
 
+        /** The page the turn goes to is not here yet, and still worth waiting for. */
+        private val awaitsTarget
+            get() = targetSince == 0L && jumped != false && caughtAt == 0L && SystemClock.uptimeMillis() - startedAt < TARGET_PATIENCE_MS
+        private var peeledAt = 0L
+
         // The next turn is waiting for this one's leaf to land.
         private var hurried = false
         private var onLanded: (() -> Unit)? = null
@@ -446,15 +456,7 @@ internal class FoliatePageCurl(
                     if (!moved) return@whenJumped finish(committed = false)
                     // The page is usually a frame or two away: worth the wait, so it is there under
                     // the leaf from the start.
-                    var started = false
-                    val go = {
-                        if (!started && !finished && turn === this) {
-                            started = true
-                            settle(true, 0f, 0f)
-                        }
-                    }
-                    onTarget += go
-                    main.postDelayed(go, TAP_PATIENCE_MS)
+                    whenTargetComes(TARGET_PATIENCE_MS) { settle(true, 0f, 0f) }
                 }
             }
         }
@@ -466,7 +468,12 @@ internal class FoliatePageCurl(
         private fun onJumped(moved: Boolean) {
             jumped = moved
             jumpedAt = SystemClock.uptimeMillis()
-            if (moved) captureTarget()
+            if (moved) {
+                captureTarget()
+                // The first snapshot is taken as soon as the page is there, which can be before the
+                // app's own margins have its number: once more for those.
+                main.postDelayed({ if (turn === this && !returning) captureTarget() }, MARGINS_AFTER_MS)
+            }
             redraw()
             val waiting = onJump.toList()
             onJump.clear()
@@ -487,27 +494,30 @@ internal class FoliatePageCurl(
             if (turn === this && !returning) snapshotTarget(since)
         }
 
+        /** Tries again on the next frame. */
+        private fun retryTarget(since: Long) {
+            webView.postOnAnimation { snapshotTarget(since) }
+        }
+
         private fun snapshotTarget(since: Long) {
-            webView.postOnAnimation {
-                if (turn !== this || returning) return@postOnAnimation
-                // Two pages can look alike (blank ones): past the limit it is taken as it is.
-                val patient = SystemClock.uptimeMillis() - since < STALE_TARGET_MS
-                rejected = if (patient) prints[this.shot] else null
-                withSnapshot(freshFor = 0L) { shot ->
-                    rejected = null
-                    if (turn !== this || returning) return@withSnapshot
-                    if (shot == null) {
-                        if (patient) snapshotTarget(since) else targetArrived()
-                        return@withSnapshot
-                    }
-                    val replaced = target
-                    target = shot
-                    redraw()
-                    targetArrived()
-                    // A retake (the section settled later) frees the one it replaces.
-                    if (replaced != null && replaced !== shot && replaced !== this.shot && replaced !== current) {
-                        surface.releaseAfterDrawing(listOf(replaced))
-                    }
+            if (turn !== this || returning) return
+            // Two pages can look alike (blank ones): past the limit it is taken as it is.
+            val patient = SystemClock.uptimeMillis() - since < STALE_TARGET_MS
+            rejected = if (patient) prints[this.shot] else null
+            withSnapshot(freshFor = 0L) { shot ->
+                rejected = null
+                if (turn !== this || returning) return@withSnapshot
+                if (shot == null) {
+                    if (patient) retryTarget(since) else targetArrived()
+                    return@withSnapshot
+                }
+                val replaced = target
+                target = shot
+                redraw()
+                targetArrived()
+                // A retake (the section settled later) frees the one it replaces.
+                if (replaced != null && replaced !== shot && replaced !== this.shot && replaced !== current) {
+                    surface.releaseAfterDrawing(listOf(replaced))
                 }
             }
         }
@@ -581,17 +591,25 @@ internal class FoliatePageCurl(
         /** One vsync of a held leaf, on the render thread; null once it is where the finger has it. */
         private fun follow(frameNanos: Long): CurlFrame? = synchronized(this) {
             if (!following || turn !== this) return null
+            // Until the page under it is there (a few frames) the leaf only begins to peel, no
+            // further than its blank margin, then catches up with the finger.
+            val peeling = awaitsTarget
+            if (peeling) peeledAt = SystemClock.uptimeMillis()
+            val (restX, _) = grip.rest(commit = false)
+            val peel = 2 * leafWidth * PEEL_SHARE
+            val (toX, toY) = if (peeling) grip.constrain(goalX.coerceIn(restX - peel, restX + peel), goalY) else goalX to goalY
+            val catchingUp = 1f - smoothstep((SystemClock.uptimeMillis() - peeledAt) / CATCH_UP_MS)
             val dt = if (lastFrameNanos == 0L) 1f / 120f else ((frameNanos - lastFrameNanos) / 1e9f).coerceIn(1f / 240f, 1f / 30f)
             lastFrameNanos = frameNanos
             // No page that way after all: the leaf sinks back rather than dropping.
-            val share = followShare(dt, if (jumped == false) SINK_SECONDS else FOLLOW_SECONDS)
-            val dx = (goalX - px) * share
-            val dy = (goalY - py) * share
+            val share = followShare(dt, if (jumped == false) SINK_SECONDS else FOLLOW_SECONDS + (CATCH_UP_SECONDS - FOLLOW_SECONDS) * catchingUp)
+            val dx = (toX - px) * share
+            val dy = (toY - py) * share
             dragSpeed += (hypot(dx, dy) / dt - dragSpeed) * min(1f, dt * DRAG_SPEED_RESPONSE)
             // Eased, or the roll would swell and shrink with every unevenness of the finger.
             val roll = loosenessFor(dragSpeed)
             looseness += (roll - looseness) * min(1f, dt * LOOSENESS_RESPONSE)
-            if (abs(goalX - px) < 0.2f && abs(goalY - py) < 0.2f && abs(roll - looseness) < 0.002f) {
+            if (!peeling && abs(goalX - px) < 0.2f && abs(goalY - py) < 0.2f && abs(roll - looseness) < 0.002f) {
                 following = false
                 return null
             }
@@ -612,7 +630,22 @@ internal class FoliatePageCurl(
             val commits = jumped != false && grip.commits(goalX, cvx, minFling)
             val (pvx, pvy) = grip.pointVelocity(canonX(x), y, cvx, velocityY)
             val give = if (jumped == false) 0.15f else 1f
-            settle(commits, pvx * give, pvy * give)
+            if (!commits || !awaitsTarget) return settle(commits, pvx * give, pvy * give)
+            // A flick over before the page under it was there: it goes on the moment it is.
+            whenTargetComes(startedAt + TARGET_PATIENCE_MS - SystemClock.uptimeMillis()) { settle(jumped != false, pvx, pvy) }
+        }
+
+        /** Runs [block] once the page the turn goes to is here, or after [patience] ms without it. */
+        private fun whenTargetComes(patience: Long, block: () -> Unit) {
+            var started = false
+            val go = {
+                if (!started && !finished && turn === this) {
+                    started = true
+                    block()
+                }
+            }
+            onTarget += go
+            main.postDelayed(go, patience)
         }
 
         /** Let go and not (yet) turned: the leaf is on its way back, or back and waiting for the page. */
@@ -1141,10 +1174,20 @@ internal class FoliatePageCurl(
         const val UNNOTICED_MS = 24L
 
         /** How far a leaf lifts before what is under it can be seen, as a share of its turn. */
-        const val SEEN_SHARE = 0.03f
+        const val SEEN_SHARE = 0.045f
 
-        /** How long a tapped turn waits for the page it goes to before it starts without it. */
-        const val TAP_PATIENCE_MS = 120L
+        /** How far a leaf peels while the page under it is on its way: less than [SEEN_SHARE]. */
+        const val PEEL_SHARE = 0.04f
+
+        /** How long a turn waits for the page it goes to before it goes on without it. */
+        const val TARGET_PATIENCE_MS = 200L
+
+        /** How a leaf that waited comes up to the finger. */
+        const val CATCH_UP_SECONDS = 0.05f
+        const val CATCH_UP_MS = 180f
+
+        /** When, after a jump, the app's margins have the new page's number. */
+        const val MARGINS_AFTER_MS = 100L
 
         // The snapshot fingerprint's grid.
         const val PRINT_COLUMNS = 40

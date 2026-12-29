@@ -423,9 +423,8 @@ const jumpOnce = async (dir, id) => {
     const turn = (dir > 0 ? view.next() : view.prev()).catch(() => {})
     const ok = await moved
     // At a section's end the first stop is foliate's blank padding page, which the preview already
-    // covers (holdPreview); the app retakes its snapshot when the section itself settles.
-    await nextFrame()
-    await nextFrame()
+    // covers (holdPreview); the app retakes its snapshot when the section itself settles. No frames
+    // are waited for here: the app waits for the one that shows the page (postVisualStateCallback).
     report('jumped', { id, moved: ok })
     // The next jump goes once foliate takes turns again (a load that hangs doesn't hold it forever).
     await within(turn, CROSSING_TIMEOUT_MS)
