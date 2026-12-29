@@ -13,7 +13,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
 
-internal const val APP_ID = "com.itexpert120.yomu"
+internal const val APP_ID = "com.itexpert120.openreader"
 internal const val NORMAL_TITLE = "Benchmark 24"
 
 /** Shared user journeys for the Baseline Profile generator and the library macrobenchmarks. */
@@ -23,7 +23,7 @@ internal object LibraryJourneys {
         val file = GeneratedEpubFixtures.generateAll(context).getValue("normal")
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fixtures", file)
         val import = Intent(Intent.ACTION_VIEW).apply {
-            setClassName(APP_ID, "$APP_ID.MainActivity")
+            setClassName(APP_ID, "com.itexpert120.yomu.MainActivity")
             setDataAndType(uri, "application/epub+zip")
             clipData = ClipData.newRawUri("Benchmark EPUB", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
