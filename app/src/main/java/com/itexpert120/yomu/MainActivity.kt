@@ -21,7 +21,7 @@ import com.itexpert120.yomu.app.SplashThemeStore
 import com.itexpert120.yomu.app.YomuApp
 import com.itexpert120.yomu.app.YomuSplashTheme
 import com.itexpert120.yomu.app.enableYomuEdgeToEdge
-import com.itexpert120.yomu.app.preferNativeRefreshRate
+import com.itexpert120.yomu.app.runAtFullFrameRate
 import com.itexpert120.yomu.app.shortcuts.AppShortcut
 import com.itexpert120.yomu.app.toSplashTheme
 import com.itexpert120.yomu.app.updateYomuSystemBarIcons
@@ -73,7 +73,7 @@ class MainActivity :
                 (!contentReady && SystemClock.uptimeMillis() - splashStart < SPLASH_CONTENT_WAIT_MS)
         }
         enableYomuEdgeToEdge()
-        preferNativeRefreshRate()
+        window.runAtFullFrameRate()
         // Cold start from an external "Open with"/share, or a launcher quick action.
         if (savedInstanceState == null) handleExternalIntent(intent)
         setContent {
