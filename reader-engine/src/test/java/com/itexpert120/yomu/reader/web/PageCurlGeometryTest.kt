@@ -79,6 +79,17 @@ class PageCurlGeometryTest {
     }
 
     @Test
+    fun aHeldLeafFollowsAlikeAtEveryRefreshRate() {
+        fun left(hz: Int): Float {
+            var gap = 1f
+            repeat(hz / 20) { gap -= gap * followShare(1f / hz, 0.014f) }
+            return gap
+        }
+        assertEquals(left(60), left(120), 0.001f)
+        assertTrue(left(60) < 0.05f)
+    }
+
+    @Test
     fun aLeafCaughtInTheAirStaysWhereItIs() {
         for (fromTurned in listOf(false, true)) {
             val grip = CurlGrip(w, w, h, startX = 1500f, startY = 300f, fromTurned = fromTurned, startAlong = 0.4f, heldY = h)

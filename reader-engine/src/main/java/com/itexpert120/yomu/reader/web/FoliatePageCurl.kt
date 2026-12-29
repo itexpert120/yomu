@@ -152,13 +152,16 @@ internal class FoliatePageCurl(
         val startY = if (byKey) area.height * KEY_TURN_HEIGHT else downY + offY
         val running = turn
         if (running != null) {
-            val next = running.handOver()
-            if (next == null) {
-                // It can't end yet (still jumping): the tap follows it.
-                queuedTap = dir
-                return
+            val waits = running.whenLanded {
+                val next = running.handOver()
+                if (next == null) {
+                    queuedTap = dir
+                } else {
+                    Turn(dir, next.shot, byTap = true, startX = 0f, startY = startY, ready = next.ready).also { turn = it }.start()
+                }
             }
-            Turn(dir, next.shot, byTap = true, startX = 0f, startY = startY, ready = next.ready).also { turn = it }.start()
+            // It can't end yet (still jumping): the tap follows it.
+            if (!waits) queuedTap = dir
             return
         }
         withSnapshot(freshFor = TAP_SNAPSHOT_MAX_AGE_MS) { shot ->
@@ -382,10 +385,21 @@ internal class FoliatePageCurl(
         // settle on the render thread, never both at once.
         @Volatile
         private var looseness = if (byTap) TAP_LOOSENESS else 1f
-        private var lastDragAt = 0L
-        private var lastPx = 0f
-        private var lastPy = 0f
         private var dragSpeed = 0f
+
+        // Where the finger has the free-edge point. While it is held the leaf eases after it on the
+        // render thread's own vsync ([follow]), so a busy main thread never shows as a jerk.
+        private var goalX = 0f
+        private var goalY = 0f
+        private var following = false
+
+        // The leaf has come to rest; the main thread may not have heard yet.
+        @Volatile
+        private var rested = false
+
+        // The next turn is waiting for this one's leaf to land.
+        private var hurried = false
+        private var onLanded: (() -> Unit)? = null
         private var finished = false
 
         // Counts settles: one caught by the finger must not finish the turn. Guarded, with the
@@ -544,34 +558,47 @@ internal class FoliatePageCurl(
         }
 
         /** The finger is at ([x], [y]), view coordinates. */
-        fun drag(x: Float, y: Float) {
+        fun drag(x: Float, y: Float) = synchronized(this) {
             val (nx, ny) = grip.point(canonX(x), y)
             // No page that way (the book's end): the leaf only gives a little.
             if (jumped == false) {
                 val (rx, ry) = grip.rest(commit = false)
-                px = rx + (nx - rx) * 0.15f
-                py = ry + (ny - ry) * 0.15f
+                goalX = rx + (nx - rx) * 0.15f
+                goalY = ry + (ny - ry) * 0.15f
             } else {
                 val carried = if (carryY != 0f) carryY * exp((caughtAt - SystemClock.uptimeMillis()) / CARRY_FADE_MS) else 0f
                 val (cx, cy) = grip.constrain(nx, ny + carried)
-                px = cx
-                py = cy
+                goalX = cx
+                goalY = cy
             }
-            val now = SystemClock.uptimeMillis()
-            val dt = (now - lastDragAt) / 1000f
-            if (lastDragAt != 0L && dt > 0.004f) {
-                val speed = hypot(px - lastPx, py - lastPy) / dt
-                // A pause between moves reads as the finger slowing down.
-                dragSpeed += (speed - dragSpeed) * min(1f, dt * DRAG_SPEED_RESPONSE)
-                // Eased, or the roll would swell and shrink with every unevenness of the finger.
-                looseness += (loosenessFor(dragSpeed) - looseness) * min(1f, dt * LOOSENESS_RESPONSE)
+            if (!following) {
+                following = true
+                lastFrameNanos = 0L
+                surface.animate(::follow)
             }
-            if (lastDragAt == 0L || dt > 0.004f) {
-                lastDragAt = now
-                lastPx = px
-                lastPy = py
+        }
+
+        /** One vsync of a held leaf, on the render thread; null once it is where the finger has it. */
+        private fun follow(frameNanos: Long): CurlFrame? = synchronized(this) {
+            if (!following || turn !== this) return null
+            val dt = if (lastFrameNanos == 0L) 1f / 120f else ((frameNanos - lastFrameNanos) / 1e9f).coerceIn(1f / 240f, 1f / 30f)
+            lastFrameNanos = frameNanos
+            // No page that way after all: the leaf sinks back rather than dropping.
+            val share = followShare(dt, if (jumped == false) SINK_SECONDS else FOLLOW_SECONDS)
+            val dx = (goalX - px) * share
+            val dy = (goalY - py) * share
+            dragSpeed += (hypot(dx, dy) / dt - dragSpeed) * min(1f, dt * DRAG_SPEED_RESPONSE)
+            // Eased, or the roll would swell and shrink with every unevenness of the finger.
+            val roll = loosenessFor(dragSpeed)
+            looseness += (roll - looseness) * min(1f, dt * LOOSENESS_RESPONSE)
+            if (abs(goalX - px) < 0.2f && abs(goalY - py) < 0.2f && abs(roll - looseness) < 0.002f) {
+                following = false
+                return null
             }
-            redraw()
+            val (cx, cy) = grip.constrain(px + dx, py + dy)
+            px = cx
+            py = cy
+            frame()
         }
 
         private fun loosenessFor(speed: Float): Float {
@@ -582,14 +609,14 @@ internal class FoliatePageCurl(
         /** Let go at ([x], [y]) with the finger's velocity (view px/s). */
         fun release(x: Float, y: Float, velocityX: Float, velocityY: Float) {
             val cvx = if (mirror) -velocityX else velocityX
-            val commits = jumped != false && grip.commits(px, cvx, minFling)
+            val commits = jumped != false && grip.commits(goalX, cvx, minFling)
             val (pvx, pvy) = grip.pointVelocity(canonX(x), y, cvx, velocityY)
             val give = if (jumped == false) 0.15f else 1f
             settle(commits, pvx * give, pvy * give)
         }
 
         /** Let go and not (yet) turned: the leaf is on its way back, or back and waiting for the page. */
-        private val goingBack get() = !commit && (animating || finished)
+        private val goingBack get() = !commit && (animating || rested || finished)
 
         /**
          * The finger takes hold of the leaf again on its way back, wherever it is, instead of having
@@ -603,16 +630,57 @@ internal class FoliatePageCurl(
                 val inAir = abs(px - restX) > leafWidth * IN_AIR_SHARE
                 if (!inAir && towards != dir) return false
                 animating = false
+                rested = false
                 finished = false
                 settles++
                 grip = CurlGrip(hinge, leafWidth, height, canonX(x), y, fromTurned, startAlong = grip.along(px), heldY = if (inAir) grip.cornerY else null)
                 carryY = if (inAir) py - grip.point(canonX(x), y).second else 0f
                 caughtAt = SystemClock.uptimeMillis()
-                lastDragAt = 0L
                 dragSpeed = hypot(vx, vy)
             }
             log("curl-catch dir=$dir")
             return true
+        }
+
+        /**
+         * Runs [then] once the leaf has landed, for the next turn to start: at once if it already
+         * has, else it lands quickly first, never cut off in the air. False when this turn can't
+         * make way yet: it is still held, or foliate still jumping.
+         */
+        fun whenLanded(then: () -> Unit): Boolean {
+            if (!goingBack && !canComplete) return false
+            val landed = synchronized(this) {
+                if (animating) {
+                    hurried = true
+                    stiffness = HURRY_STIFFNESS
+                    onLanded = then
+                }
+                !animating
+            }
+            if (landed) {
+                // The render thread may have landed it with its own word of that still on the way.
+                finished = true
+                settles++
+                then()
+                if (turn === this) {
+                    finished = false
+                    finish(commit)
+                }
+            }
+            return true
+        }
+
+        /** The leaf came to rest (main thread). */
+        private fun landed(committed: Boolean) {
+            val next = onLanded
+            onLanded = null
+            if (next != null) {
+                finished = true
+                next()
+                if (turn !== this) return
+                finished = false
+            }
+            finish(committed)
         }
 
         /**
@@ -645,8 +713,12 @@ internal class FoliatePageCurl(
             }
         }
 
-        fun settle(commits: Boolean, velocityX: Float, velocityY: Float) {
+        fun settle(commits: Boolean, velocityX: Float, velocityY: Float) = synchronized(this) {
             commit = commits
+            following = false
+            rested = false
+            hurried = false
+            onLanded = null
             settles++
             if (byTap) {
                 tapV = 0f
@@ -667,14 +739,16 @@ internal class FoliatePageCurl(
             log("curl dir=$dir tap=$byTap commit=$commits")
         }
 
+        /** Only a turn already let go toward the page it jumped to. */
+        private val canComplete get() = (animating || rested || finished) && commit && jumped == true && target != null
+
         /**
          * Ends a turn that is settling onto the page it went to at once, for the next turn to start
          * from that page (quick taps or swipes in a row). False when it can't: the jump isn't done,
          * or the turn is going back.
          */
         private fun completeNow(): Boolean {
-            // Only a turn already let go toward the page it jumped to.
-            if (!(animating || finished) || !commit || jumped != true || target == null) return false
+            if (!canComplete) return false
             synchronized(this) { animating = false }
             finished = true
             turn = null
@@ -726,9 +800,14 @@ internal class FoliatePageCurl(
                 py = cy
                 // The roll eases toward what its speed now asks for (it never jumps).
                 looseness += (loosenessFor(hypot(vx, vy)) - looseness) * min(1f, dt * LOOSENESS_RESPONSE)
-                abs(px - tx) < 0.5f && abs(py - ty) < 0.5f && abs(vx) < 30f && abs(vy) < 30f
+                if (hurried) {
+                    abs(px - tx) < 3f && abs(py - ty) < 3f
+                } else {
+                    abs(px - tx) < 0.5f && abs(py - ty) < 0.5f && abs(vx) < 30f && abs(vy) < 30f
+                }
             }
             if (done) {
+                rested = true
                 animating = false
                 if (byTap) {
                     val (x, y) = tapPoint(if (commit != fromTurned) 1f else 0f)
@@ -740,7 +819,7 @@ internal class FoliatePageCurl(
                 }
                 val committed = commit
                 val settle = settles
-                main.post { if (settle == settles) finish(committed) }
+                main.post { if (settle == settles) landed(committed) }
             }
             return frame()
         }
@@ -758,6 +837,7 @@ internal class FoliatePageCurl(
                 // page under it is that page.
                 if (committed) return@whenJumped whenTargetShown { if (turn === this) reveal(true) }
                 // Back where the turn began: undo the jump under the overlay first.
+                if (returning) return@whenJumped
                 returning = true
                 val id = nextJumpId++
                 jumpWaiters[id] = { revealWhenBack(SystemClock.uptimeMillis()) }
@@ -801,7 +881,10 @@ internal class FoliatePageCurl(
         }
 
         fun cancelNow() {
-            synchronized(this) { animating = false }
+            synchronized(this) {
+                animating = false
+                following = false
+            }
             finish(committed = false)
         }
 
@@ -917,15 +1000,13 @@ internal class FoliatePageCurl(
                         dragging = true
                         dragTurn = running
                     } else {
-                        val next = running.handOver()
-                        if (next == null) {
-                            // Still jumping: this drag can't lift a page.
-                            late = true
-                            ignoring = true
-                            return true
-                        }
                         dragging = true
-                        beginDrag(dir, next.shot, next.ready)
+                        val waits = running.whenLanded {
+                            if (!dragging || dragTurn != null || !active) return@whenLanded
+                            val next = running.handOver()
+                            if (next == null) tooLate() else beginDrag(dir, next.shot, next.ready)
+                        }
+                        if (!waits) tooLate()
                     }
                 }
                 dragTurn?.drag(lastX + offX, lastY + offY)
@@ -956,6 +1037,13 @@ internal class FoliatePageCurl(
         return dragging || ignoring
     }
 
+    /** The turn before is still jumping: this drag can't lift a page. */
+    private fun tooLate() {
+        dragging = false
+        late = true
+        ignoring = true
+    }
+
     /** Lifts [shot]'s page for the finger, held from where it is now, so it starts flat. */
     private fun beginDrag(dir: Int, shot: Bitmap, ready: (() -> Unit) -> Unit = { it() }) {
         val t = Turn(dir, shot, byTap = false, startX = lastX + offX, startY = lastY + offY, ready = ready)
@@ -972,7 +1060,7 @@ internal class FoliatePageCurl(
         dragTurn = null
         if (t == null) {
             // The snapshot wasn't there before the finger lifted: a quick flick still turns.
-            captureWaiters.clear()
+            if (turn == null) captureWaiters.clear()
             if (lifted) turnBySwipe()
             return
         }
@@ -1050,7 +1138,7 @@ internal class FoliatePageCurl(
         const val TARGET_FADE_MS = 180f
 
         /** Blank paper shown no longer than this is not noticed: the page just appears. */
-        const val UNNOTICED_MS = 120L
+        const val UNNOTICED_MS = 24L
 
         /** How far a leaf lifts before what is under it can be seen, as a share of its turn. */
         const val SEEN_SHARE = 0.03f
@@ -1078,6 +1166,13 @@ internal class FoliatePageCurl(
 
         // How quickly (1/s) the smoothed drag speed, and the settle's roll, follow the speed now.
         const val DRAG_SPEED_RESPONSE = 14f
+
+        /** How closely a held leaf follows the finger, and sinks back where there is no page. */
+        const val FOLLOW_SECONDS = 0.014f
+        const val SINK_SECONDS = 0.09f
+
+        /** A leaf lands in about a tenth of a second when the next turn is waiting for it. */
+        const val HURRY_STIFFNESS = 2500f
 
         /** How far from its rest a leaf counts as in the air, as a share of its width. */
         const val IN_AIR_SHARE = 0.04f

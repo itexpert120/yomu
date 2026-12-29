@@ -54,10 +54,6 @@ internal class PageCurlSurface(context: Context) :
     private var shown: CurlFrame? = null
     private var hasSurface = false
 
-    // The display's fastest rate, asked for only while a turn is drawn: this surface is not part of
-    // the window, so nothing else tells the system it is animating.
-    private var peakRate = 0f
-    private var voted = false
     private var frame: CurlFrame? = null
     private var frameSeq = 0L
     private var dirty = false
@@ -177,7 +173,6 @@ internal class PageCurlSurface(context: Context) :
             return
         }
         try {
-            vote(surface, frame != null)
             canvas.drawPaint(clear)
             warmUp(canvas)
             val shader = curl
@@ -192,12 +187,6 @@ internal class PageCurlSurface(context: Context) :
         if (measuring) record(frame, System.nanoTime() - started)
         shown = frame
         notifyDrawn(seq)
-    }
-
-    private fun vote(surface: Surface, turning: Boolean) {
-        if (turning == voted || peakRate <= 0f) return
-        voted = turning
-        runCatching { surface.setFrameRate(if (turning) peakRate else 0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) }
     }
 
     /**
@@ -242,9 +231,11 @@ internal class PageCurlSurface(context: Context) :
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         val peak = display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f
+        // This surface is not part of the window, so it asks for the display's fastest rate itself:
+        // once, for as long as it is there. Asked for turn by turn, the display would switch rates
+        // as each one began and ended, which shows as a flicker on some panels.
+        if (peak > 0f) runCatching { holder.surface.setFrameRate(peak, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) }
         handler.post {
-            peakRate = peak
-            voted = false
             hasSurface = true
             dirty = true
             schedule()

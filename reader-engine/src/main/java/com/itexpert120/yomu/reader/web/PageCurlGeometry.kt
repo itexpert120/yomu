@@ -1,6 +1,7 @@
 package com.itexpert120.yomu.reader.web
 
 import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -236,6 +237,12 @@ internal class CurlGrip(
         private const val VELOCITY_STEP = 0.004f
     }
 }
+
+/**
+ * How much of the way to where the finger has it the leaf goes in a frame of [dt] seconds, easing
+ * over [time]: the same path at any refresh rate, and a late or doubled touch event never shows.
+ */
+internal fun followShare(dt: Float, time: Float): Float = 1f - exp(-dt / time)
 
 /**
  * A tap's turn: the free-edge point at [cornerY] (the top or bottom corner, or mid-edge) sweeps over
