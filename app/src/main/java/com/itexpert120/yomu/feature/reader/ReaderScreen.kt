@@ -417,7 +417,8 @@ fun ReaderScreen(
                                     kind = "left",
                                 )
                             } else {
-                                MarginWords(reading.chapterTitle ?: reading.title, kind = "title")
+                                val title = reading.chapterTitle ?: reading.title
+                                MarginWords(title, kind = "title", pages = reading.locator?.spread?.let { listOf(title, title.takeIf { _ -> it.facing }) })
                             },
                             bottom = MarginWords(
                                 marginPageLabel(
@@ -428,6 +429,7 @@ fun ReaderScreen(
                                     // With the controls up the progress bar has its line.
                                 ).takeUnless { noticeShown || tapped },
                                 kind = if (tapped) "place" else "page",
+                                pages = reading.spreadPages.takeUnless { noticeShown || tapped },
                             ),
                             margins = margins,
                             washed = !marginWords,
@@ -435,6 +437,7 @@ fun ReaderScreen(
                             topMotion = fromEdge(-1),
                             bottomMotion = fromEdge(1),
                             strength = { strength.value },
+                            rightToLeft = reading.rightToLeft,
                         )
                         ReaderBookmarkMark(reading.currentPageBookmarked, margins, strength = { strength.value })
                     }

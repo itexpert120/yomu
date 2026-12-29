@@ -91,6 +91,28 @@ private fun ReaderChromeSample(theme: ReaderThemeMode, controls: Boolean, belowH
     }
 }
 
+@Preview(name = "Spread", widthDp = 1280, heightDp = 800)
+@Composable
+private fun ReaderSpreadPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Dark) { ReaderSpreadSample(controls = false) }
+
+@Preview(name = "Spread, controls", widthDp = 1280, heightDp = 800)
+@Composable
+private fun ReaderSpreadControlsPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) { ReaderSpreadSample(controls = true) }
+
+@Composable
+private fun ReaderSpreadSample(controls: Boolean) = YomuSurfaceTheme(SampleSettings.pageColors()) {
+    val margins = rememberReaderMargins()
+    val title = "The Piper at the Gates of Dawn"
+    Box(Modifier.fillMaxSize().background(YomuTheme.stack.desk)) {
+        ReaderMarginText(
+            top = MarginWords(title, "title", pages = listOf(title, title)),
+            bottom = MarginWords(null, "page", pages = listOf("26", "27").takeUnless { controls }),
+            margins = margins,
+        )
+        ReaderControls(controls, false, margins, "27 of 194", false, {}, {}, ReaderMenuActions({}, {}, {}, {}), chapterProgress = 0.42)
+    }
+}
+
 @Preview(name = "Tabletop fold", widthDp = 840, heightDp = 900)
 @Composable
 private fun ReaderTabletopPreview() = YomuDesignTheme(themeMode = YomuThemeMode.Light) {

@@ -339,4 +339,13 @@ class ReadingPositionTest {
         assertEquals(href, actual?.first)
         assertEquals(progression, actual!!.second, 0.0001)
     }
+
+    @Test
+    fun theFirstPageOfASpreadEndsOnePageEarlier() {
+        val position = ReadingPosition(listOf(section("only", 0)), listOf("a"), listOf(1), ReaderLayout.Paged)
+        position.onPage("a", 3, 8)
+        assertEquals(0.5, position.onLocator("a", 0.3, null, null).bookProgress, 1e-9)
+        assertEquals(0.375, position.firstPageProgress(2)!!, 1e-9)
+        assertEquals(null, position.firstPageProgress(1))
+    }
 }

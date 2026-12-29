@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
@@ -135,7 +136,14 @@ private val MarginSideRoom = 72.dp
 
 /** Words in a margin, and what they tell: new words of the same [kind] (a turned page's) are simply set, another kind fades in. */
 @Immutable
-internal data class MarginWords(val text: String?, val kind: String)
+internal data class MarginWords(
+    val text: String?,
+    val kind: String,
+    /** In a spread, the words of each page instead, over or under its own text; the page read first at the front. */
+    val pages: List<String?>? = null,
+) {
+    val blank: Boolean get() = if (pages != null) pages.all { it.isNullOrBlank() } else text.isNullOrBlank()
+}
 
 /**
  * How strongly what stands in the margins is drawn: faded into the page while reading, whole once
@@ -148,7 +156,7 @@ internal fun rememberMarginStrength(awake: Boolean): State<Float> {
     return animateFloatAsState(if (awake) 1f else rest, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "marginStrength")
 }
 
-/** The words in the top and bottom margins. A spread's two page numbers each stand under their page. */
+/** The words in the top and bottom margins. In a spread each page has its own, as in a printed book. */
 @Composable
 internal fun BoxScope.ReaderMarginText(
     top: MarginWords,
@@ -160,9 +168,9 @@ internal fun BoxScope.ReaderMarginText(
     topMotion: Modifier = Modifier,
     bottomMotion: Modifier = Modifier,
     strength: () -> Float = { 1f },
+    rightToLeft: Boolean = false,
 ) {
     val stack = YomuTheme.stack
-    val style = StackType.Value.copy(fontSize = 13.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum")
     if (washed) {
         Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(margins.textTop + MarginWash).pageWash(stack.desk, solid = margins.textTop, fromTop = true))
         Box(
@@ -170,46 +178,53 @@ internal fun BoxScope.ReaderMarginText(
                 .pageWash(stack.desk, solid = margins.textBottom + below, fromTop = false),
         )
     }
-    MarginSwap(top, Modifier.align(Alignment.TopCenter).then(topMotion).graphicsLayer { alpha = strength() }.padding(top = margins.titleTop).padding(horizontal = MarginSideRoom)) { text ->
-        Text(
-            text = text,
-            color = stack.muted,
-            style = style,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().semantics { heading() },
-        )
+    MarginSwap(top, rightToLeft, Modifier.align(Alignment.TopCenter).then(topMotion).graphicsLayer { alpha = strength() }.padding(top = margins.titleTop)) { text, modifier ->
+        MarginLabel(text, modifier.semantics { heading() })
     }
-    MarginSwap(bottom, Modifier.align(Alignment.BottomCenter).then(bottomMotion).graphicsLayer { alpha = strength() }.padding(bottom = margins.numberBottom + below)) { text ->
-        val pages = text.split('–')
-        Row(Modifier.padding(horizontal = if (pages.size == 2) 0.dp else MarginSideRoom).fillMaxWidth()) {
-            pages.forEach { page ->
-                Text(
-                    text = page,
-                    color = stack.muted,
-                    style = style,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
+    MarginSwap(bottom, rightToLeft, Modifier.align(Alignment.BottomCenter).then(bottomMotion).graphicsLayer { alpha = strength() }.padding(bottom = margins.numberBottom + below)) { text, modifier ->
+        MarginLabel(text, modifier)
     }
 }
 
 @Composable
-private fun MarginSwap(words: MarginWords, modifier: Modifier, content: @Composable (String) -> Unit) {
+private fun MarginLabel(text: String, modifier: Modifier) {
+    Text(
+        text = text,
+        color = YomuTheme.stack.muted,
+        style = StackType.Value.copy(fontSize = 13.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum"),
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun MarginSwap(words: MarginWords, rightToLeft: Boolean, modifier: Modifier, content: @Composable (String, Modifier) -> Unit) {
     val enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
     val exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
     AnimatedContent(
         targetState = words,
         modifier = modifier.fillMaxWidth().heightIn(min = MarginLine),
-        contentKey = { it.kind to it.text.isNullOrBlank() },
+        contentKey = { Triple(it.kind, it.pages != null, it.blank) },
         transitionSpec = { enter togetherWith exit using null },
         label = "marginWords",
-    ) { shown -> if (!shown.text.isNullOrBlank()) content(shown.text) }
+    ) { shown ->
+        val pages = shown.pages
+        if (shown.blank) return@AnimatedContent
+        if (pages == null) {
+            content(shown.text.orEmpty(), Modifier.padding(horizontal = MarginSideRoom).fillMaxWidth())
+        } else {
+            CompositionLocalProvider(LocalLayoutDirection provides if (rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                Row(Modifier.fillMaxWidth()) {
+                    pages.forEach { page ->
+                        val half = Modifier.weight(1f).padding(horizontal = MarginSideRoom)
+                        if (page.isNullOrBlank()) Spacer(half) else content(page, half)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** How far past the margin's words the page takes to come back. */
@@ -297,7 +312,7 @@ internal fun BoxScope.ReaderControls(
         visible = visible && !menuOpen,
         enter = yomuChromeEnter(),
         exit = if (visible) fade else yomuChromeExit(),
-        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = (margins.numberBottom - discShift).coerceAtLeast(0.dp)),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = margins.numberBottom - discShift + ControlsRise),
     ) {
         ReaderDisc(StackIcons.Toc, "Menu", onOpenMenu)
     }
@@ -308,7 +323,7 @@ internal fun BoxScope.ReaderControls(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             // Clear of the menu's disc, and as far from the other edge, so it stands in the middle.
-            .padding(start = ProgressBarSide, end = ProgressBarSide, bottom = (margins.numberBottom - discShift).coerceAtLeast(0.dp)),
+            .padding(start = ProgressBarSide, end = ProgressBarSide, bottom = margins.numberBottom - discShift + ControlsRise),
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides if (rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr) {
             ReaderProgressBar(chapterProgress, onSeek, onScrub)
@@ -329,19 +344,22 @@ internal fun BoxScope.ReaderControls(
             place = place,
             bookmarked = bookmarked,
             actions = actions,
-            modifier = Modifier.padding(start = 24.dp, top = 40.dp, end = 16.dp, bottom = margins.numberBottom).yomuBackPreview(cardBack, cardOrigin, shadowed = true),
+            modifier = Modifier.padding(start = 24.dp, top = 40.dp, end = 16.dp, bottom = margins.numberBottom + ControlsRise).yomuBackPreview(cardBack, cardOrigin, shadowed = true),
         )
     }
 }
+
+/** The controls at the bottom stand a little over the page number's line: on it they hug the screen's edge. */
+private val ControlsRise = 12.dp
 
 // The disc's edge gap and size, and 8dp between.
 private val ProgressBarSide = 70.dp
 
 /** How far a notice moves up to stand over the [ReaderProgressBar] instead of on it. */
-internal val ProgressBarLift = 60.dp
+internal val ProgressBarLift = 60.dp + ControlsRise
 
 /**
- * How far through the chapter the page is: a bare bar floating on the line of the page number. Drag
+ * How far through the chapter the page is: a bare bar floating just over the line of the page number. Drag
  * or hold it and the page follows the finger, a notch marking where reading was; it goes there on
  * release. [onScrub] is told where a finger is on it, null once it lets go.
  */
@@ -530,6 +548,16 @@ internal fun marginPageLabel(pageLabel: String?, lastPage: String?, progressPerc
         tapped && lastPage != null -> "${page.replace("–", " and ")} of $lastPage"
         else -> page
     }
+}
+
+/**
+ * The numbers under two facing pages, by where each ends. Counted pages ([BookPages]) are a length of
+ * text, not a side of paper, so both can end within the same one: facing pages still never share a number.
+ */
+internal fun facingPageNumbers(first: Int, second: Int): Pair<Int, Int> = when {
+    first < second -> first to second
+    second > 1 -> second - 1 to second
+    else -> 1 to 2
 }
 
 /** The chapter being read: an exact section match first, else the first entry in its resource. */

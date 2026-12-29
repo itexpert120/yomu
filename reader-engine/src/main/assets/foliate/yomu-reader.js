@@ -799,6 +799,8 @@ const reportLocation = detail => {
         page: screen * perScreen + perScreen - 1,
         pages: textScreens * perScreen,
         columns: perScreen,
+        // A chapter may end on a spread's first page, leaving the other one blank.
+        facing: perScreen > 1 && (screen < textScreens - 1 || r.lastFill > 0.5),
         scrolled,
         title: detail.tocItem?.label ?? null,
         // A section the contents don't list (a title page, the book's own contents page) by its

@@ -130,12 +130,21 @@ data class ReaderLocator(
     // The printed page on screen, from the book's page list: "112", or "112–113" across a spread.
     // Null when the book has no page list (or the engine can't place one).
     val pageLabel: String? = null,
+    // Two pages side by side; null for one.
+    val spread: ReaderSpread? = null,
     // How much text is left in the chapter and in the book, and how much lies before this point,
     // in KB of the book's text files (markup included): the unit reading-time estimates use.
     val chapterSizeLeft: Double? = null,
     val bookSizeLeft: Double? = null,
     val bookSizeRead: Double? = null,
 )
+
+/**
+ * An open book's two pages: [firstPageProgress] is how far through the book the one read first ends
+ * ([ReaderLocator.bookProgress] is the other's end), and [facing] whether the other has any text (a
+ * chapter may end on the first).
+ */
+data class ReaderSpread(val firstPageProgress: Double, val facing: Boolean)
 
 /** An entry of the book's page list (its printed page numbers): the [label] and where it starts. */
 data class ReaderPageTarget(val label: String, val locatorJson: String)

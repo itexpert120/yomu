@@ -181,6 +181,19 @@ data class ReadingExperienceState(
     /** The page on screen: its printed number, else its place by length. */
     val shownPage: String? get() = pageLabel?.trim()?.takeIf { it.isNotEmpty() } ?: page?.let(BookPages::number)
 
+    /** In a spread, the number of each page, the one read first at the front (null under a blank one); null for a single page. */
+    val spreadPages: List<String?>? get() {
+        val spread = locator?.spread ?: return null
+        val printed = pageLabel?.trim()?.takeIf { it.isNotEmpty() }
+        val numbers = when {
+            printed != null -> printed.substringBefore('–') to printed.substringAfter('–')
+            page == null || pageCount == null -> return null
+            !spread.facing -> BookPages.number(page).let { it to it }
+            else -> facingPageNumbers(BookPages.at(spread.firstPageProgress, pageCount), page).let { (first, second) -> BookPages.number(first) to BookPages.number(second) }
+        }
+        return listOf(numbers.first, numbers.second.takeIf { spread.facing })
+    }
+
     /** The last page's number, on the same count as [shownPage]. */
     val lastPage: String? get() = pageList.lastOrNull()?.label ?: pageCount?.let(BookPages::number)
 

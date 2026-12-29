@@ -380,6 +380,8 @@ class View {
                 : this.#rtl ? rootRect.right - contentRect.right : contentRect.left - rootRect.left
             const contentSize = contentStart + contentRect[side]
             const pageCount = Math.ceil(contentSize / this.#size)
+            // Open Reader: how far across its last screen the chapter reaches (0..1).
+            this.lastFill = contentSize / this.#size - (pageCount - 1)
             const expandedSize = pageCount * this.#size
             this.#element.style.padding = '0'
             this.#iframe.style[side] = `${expandedSize}px`
@@ -828,6 +830,10 @@ export class Paginator extends HTMLElement {
     }
     get size() {
         return this.#container.getBoundingClientRect()[this.sideProp]
+    }
+    // Open Reader: see View.expand.
+    get lastFill() {
+        return this.#view?.lastFill ?? 1
     }
     get viewSize() {
         return this.#view.element.getBoundingClientRect()[this.sideProp]

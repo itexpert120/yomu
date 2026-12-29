@@ -197,6 +197,13 @@ internal class ReadingPosition<T>(
     /** Whether [progression] of resource [href] is at or after the current position. */
     fun isForward(href: String, progression: Double?): Boolean = metrics(href, progression, null).bookProgress >= currentBookProgress()
 
+    /** How far through the book the first of two pages side by side ends; null with one page on screen. */
+    fun firstPageProgress(pagesOnScreen: Int): Double? {
+        val href = currentHref ?: return null
+        val last = page?.takeIf { pagesOnScreen == 2 && layout == ReaderLayout.Paged && it.href == href && it.index > 0 } ?: return null
+        return metrics(href, currentProgression, last.copy(index = last.index - 1)).bookProgress
+    }
+
     private fun currentBookProgress(): Double = currentHref?.let { metrics(it, currentProgression, page).bookProgress } ?: 0.0
 
     private fun metrics(href: String, locatorProgression: Double?, page: Page?): LogicalProgress {

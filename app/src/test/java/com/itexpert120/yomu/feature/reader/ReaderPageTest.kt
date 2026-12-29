@@ -5,6 +5,8 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderThemeMode
+import com.itexpert120.yomu.core.reader.ReaderLocator
+import com.itexpert120.yomu.core.reader.ReaderSpread
 import com.itexpert120.yomu.data.reader.withRecent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,5 +85,25 @@ class ReaderPageTest {
         assertEquals(listOf("Rain", "moon"), withRecent(listOf("moon", "rain"), " Rain "))
         assertEquals(5, withRecent(List(5) { "$it" }, "new").size)
         assertEquals(listOf("moon"), withRecent(listOf("moon"), "  "))
+    }
+
+    @Test
+    fun facingPagesNeverShareANumber() {
+        assertEquals(26 to 27, facingPageNumbers(26, 27))
+        assertEquals(26 to 28, facingPageNumbers(26, 28))
+        assertEquals(26 to 27, facingPageNumbers(27, 27))
+        assertEquals(1 to 2, facingPageNumbers(1, 1))
+    }
+
+    @Test
+    fun eachPageOfASpreadHasItsOwnNumber() {
+        val locator = ReaderLocator("{}", null, null, "a", spread = ReaderSpread(0.25, facing = true))
+        val state = ReadingExperienceState(title = "", locator = locator, page = 28, pageCount = 100)
+        assertEquals(listOf("26", "28"), state.spreadPages)
+        assertEquals(listOf("112", "113"), state.copy(pageLabel = "112–113").spreadPages)
+        // The chapter ends on the first page: the other is blank, and says nothing.
+        assertEquals(listOf("28", null), state.copy(locator = locator.copy(spread = ReaderSpread(0.25, facing = false))).spreadPages)
+        assertNull(state.copy(locator = locator.copy(spread = null)).spreadPages)
+        assertNull(state.copy(page = null, pageCount = null).spreadPages)
     }
 }

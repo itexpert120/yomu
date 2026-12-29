@@ -37,6 +37,7 @@ import com.itexpert120.yomu.core.reader.ReaderRenderState
 import com.itexpert120.yomu.core.reader.ReaderSearchResult
 import com.itexpert120.yomu.core.reader.ReaderSelection
 import com.itexpert120.yomu.core.reader.ReaderSession
+import com.itexpert120.yomu.core.reader.ReaderSpread
 import com.itexpert120.yomu.core.reader.ReaderTocItem
 import com.itexpert120.yomu.core.reader.isContentsFile
 import com.itexpert120.yomu.data.diagnostics.CrashLog
@@ -608,7 +609,10 @@ private class FoliateReaderSession(
             .apply { (snapshot.chapterTitle ?: title)?.let { put("title", it) } }
             .put("locations", locations)
         target = JSONObject().put("index", index).apply { if (cfi != null) put("cfi", cfi) else put("fraction", fraction) }
-        val readerLocator = snapshot.toReaderLocator(locator.toString()).copy(pageLabel = pageLabel)
+        val readerLocator = snapshot.toReaderLocator(locator.toString()).copy(
+            pageLabel = pageLabel,
+            spread = position.firstPageProgress(event.optInt("columns", 1))?.let { ReaderSpread(it, facing = event.optBoolean("facing", true)) },
+        )
         if (readerLocator != _currentLocator.value) _currentLocator.value = readerLocator
     }
 
