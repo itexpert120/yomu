@@ -1,6 +1,7 @@
 package com.itexpert120.yomu.reader.web
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
@@ -52,7 +53,8 @@ internal data class CurlShape(
         val max = leafWidth * fraction * looseness
         val lifted = (distance / (leafWidth * LIFT_RAMP_FRACTION)).coerceIn(0f, 1f)
         val landing = (hypot(pointX - turnedX, pointY - cornerY) / (leafWidth * LANDING_RAMP_FRACTION)).coerceIn(0f, 1f)
-        max * smooth(lifted) * smooth(landing)
+        // Loose from the first touch (a real page bends long before it creases), easing into full.
+        max * lifted * (2 - lifted) * smooth(landing)
     }
 
     /**
@@ -89,7 +91,7 @@ internal data class CurlShape(
          * the finger while the roll grows, so a short ramp made a small pull (and putting it back)
          * leap several times as fast as the finger.
          */
-        const val LIFT_RAMP_FRACTION = 0.32f
+        const val LIFT_RAMP_FRACTION = 0.45f
 
         /** The same toward the turned-over rest: short, so a single page's roll leaves the screen. */
         const val LANDING_RAMP_FRACTION = 0.12f
@@ -145,12 +147,19 @@ internal class CurlGrip(
      * for drags begun close to where they are going).
      */
     fun point(x: Float, y: Float): Pair<Float, Float> {
-        val t = (startAlong + (startX - x) / span).coerceIn(-0.05f, 1.05f)
-        val px = cornerX + (turnedX - cornerX) * t
+        val t = startAlong + (startX - x) / span
+        val wanted = (y - startY) * tilt
+        // How far the leaf is pulled from where it lay. A finger going steeply up or down asks for
+        // more tilt than so short a pull allows: the leaf then comes as near to the finger as it can,
+        // lifting with it, instead of lying flat until the finger also moves across.
+        val across = (turnedX - cornerX) * t * if (fromTurned) 1 else -1
+        val pull = if (fromTurned) (cornerX - turnedX) + across else across
+        val risen = abs(wanted)
+        val pulled = if (risen > lean * pull) (pull + lean * risen) / (1 + lean * lean) else pull
+        val px = if (fromTurned) turnedX + pulled else cornerX - pulled
         // The finger's height eases into what the bound paper allows, rather than hitting it.
         val cx = px.coerceIn(hinge - leafWidth, hinge + leafWidth)
         val (low, high) = heightRange(cx)
-        val wanted = (y - startY) * tilt
         val room = (if (wanted < 0) cornerY - low else high - cornerY) * HEADROOM
         val rise = if (room > 0f) room * tanh(wanted / room) else 0f
         return constrain(cx, cornerY + rise)
@@ -181,7 +190,8 @@ internal class CurlGrip(
 
     /**
      * The heights the free-edge point can be at, carried to [x]: what the bound paper allows, and
-     * near flat no more than the page is pulled, or a small pull would swing the fold round.
+     * near either rest no more than the page is away from it: a small pull would swing the fold
+     * round, and a page about to land would snap straight over its last few pixels.
      */
     private fun heightRange(x: Float): Pair<Float, Float> {
         val across = x - hinge
@@ -189,9 +199,15 @@ internal class CurlGrip(
             val length = hypot(leafWidth, cornerY - spineY)
             return sqrt((length * length - across * across).coerceAtLeast(0f))
         }
-        val leaning = (cornerX - x).coerceAtLeast(0f) * lean
-        val low = max(height - reach(height), cornerY - leaning)
-        val high = min(reach(0f), cornerY + leaning)
+        val away = min(cornerX - x, x - turnedX).coerceAtLeast(0f)
+
+        // Tilting also lifts the free edge on the far side of the point held: pulled down by its
+        // bottom corner, the page folds from the top. That far end may lift no more than about as
+        // much again as the page is pulled, or a page hardly pulled (so with hardly any roll yet)
+        // would lie folded over from top to bottom in a flat, sharp triangle.
+        fun leaning(farSide: Float) = away * if (farSide > 0f) min(lean, away / farSide) else lean
+        val low = max(height - reach(height), cornerY - leaning(height - cornerY))
+        val high = min(reach(0f), cornerY + leaning(cornerY))
         // Rounding can cross the two where they meet, at the rests.
         return min(low, cornerY) to max(high, cornerY)
     }

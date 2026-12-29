@@ -66,6 +66,75 @@ class PageCurlGeometryTest {
     }
 
     @Test
+    fun aCornerPulledSteeplyLiftsInsteadOfLyingFlat() {
+        for (hinge in listOf(0f, w)) {
+            for ((startY, dy) in listOf(h * 0.95f to -300f, h * 0.05f to 300f)) {
+                val from = hinge + 0.9f * w
+                val grip = CurlGrip(hinge, w, h, startX = from, startY = startY, fromTurned = false)
+                // Straight up, and even a little back past where it was taken.
+                for (dx in listOf(-20f, 0f, 20f)) {
+                    val (x, y) = grip.point(from + dx, startY + dy)
+                    val s = CurlShape(hinge, w, h, grip.cornerX, grip.cornerY, x, y)
+                    assertTrue("flat at $dx: ${s.distance}", s.distance > 80f)
+                    assertTrue("creased at $dx: ${s.radius}", s.radius > 10f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theFarEndNeverFoldsOverWithoutARoll() {
+        // Wherever the page is held and the finger goes: paper lifted well off the page has a roll.
+        for (hinge in listOf(0f, w)) {
+            for (grab in listOf(0.02f, 0.2f, 0.35f, 0.5f, 0.65f, 0.8f, 0.98f)) {
+                val from = hinge + 0.9f * w
+                val grip = CurlGrip(hinge, w, h, startX = from, startY = h * grab, fromTurned = false)
+                val full = CurlShape(hinge, w, h, hinge + w, h, hinge, h).radius
+                for (dx in -100..600 step 10) {
+                    for (dy in -700..700 step 20) {
+                        val (x, y) = grip.point(from - dx, h * grab + dy)
+                        val s = CurlShape(hinge, w, h, grip.cornerX, grip.cornerY, x, y)
+                        val lifted = listOf(0f, h).maxOf { (s.cornerX - s.axisX) * s.normalX + (it - s.axisY) * s.normalY }
+                        if (lifted > 0.15f * w) {
+                            assertTrue("$lifted px folded over a ${s.radius} px roll at $grab, $dx, $dy", s.radius > full * 0.25f)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aHeldPageNeverJumpsHoweverTheFingerWanders() {
+        for (fromTurned in listOf(false, true)) {
+            for (startY in listOf(h * 0.05f, h / 2, h * 0.95f)) {
+                val startX = if (fromTurned) 0.1f * w else 0.9f * w
+                val grip = CurlGrip(0f, w, h, startX, startY, fromTurned)
+                for (radius in listOf(30f, 150f, 400f)) {
+                    var last: Pair<Float, Float>? = null
+                    for (step in 0..720) {
+                        val a = Math.toRadians(step / 2.0)
+                        val here = grip.point(startX + radius * Math.cos(a).toFloat(), startY + radius * Math.sin(a).toFloat())
+                        last?.let { (x, y) ->
+                            val moved = hypot(here.first - x, here.second - y)
+                            val finger = radius * Math.toRadians(0.5).toFloat()
+                            assertTrue("jumped $moved for $finger", moved <= finger * 5f + 0.5f)
+                        }
+                        last = here
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aPageAboutToLandIsAlreadyNearlyStraight() {
+        val grip = CurlGrip(0f, w, h, startX = 0.9f * w, startY = h, fromTurned = false)
+        val (_, y) = grip.constrain(-0.95f * w, 0f)
+        assertTrue(h - y <= 0.05f * w)
+    }
+
+    @Test
     fun theFoldKeepsPaceWithASmallPull() {
         for (hinge in listOf(0f, w)) {
             var last = 0f

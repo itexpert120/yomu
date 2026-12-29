@@ -17,6 +17,7 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.Window
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
@@ -206,43 +207,48 @@ internal class FoliatePageCurl(
         capturing = true
         val asked = SystemClock.uptimeMillis()
         capturingAt = asked
-        runCatching {
-            PixelCopy.request(window, Rect(location[0], location[1], location[0] + width, location[1] + height), target, { result ->
-                if (result != PixelCopy.SUCCESS) {
-                    capturing = false
-                    return@request finishCapture(null)
-                }
-                val print = fingerprint(target)
-                // Still the page the turn is leaving: not worth a full-screen upload.
-                if (stale != null && samePrint(print, stale)) {
-                    capturing = false
-                    if (captureAgain) {
-                        captureAgain = false
-                        capture()
-                    } else {
-                        finishCapture(null)
-                    }
-                    return@request
-                }
+        val from = Rect(location[0], location[1], location[0] + width, location[1] + height)
+
+        fun done(shot: Bitmap?) {
+            capturing = false
+            if (captureAgain) {
+                captureAgain = false
+                capture()
+            } else {
+                finishCapture(shot)
+            }
+        }
+        // First a small copy, to see whether this page is already here. A full one is read back and
+        // uploaded whole, and the GPU's one thread draws nothing meanwhile: taken only for a new page.
+        val glance = glanceBitmap?.takeIf { it.width == width / GLANCE && it.height == height / GLANCE }
+            ?: Bitmap.createBitmap((width / GLANCE).coerceAtLeast(1), (height / GLANCE).coerceAtLeast(1), Bitmap.Config.ARGB_8888).also { glanceBitmap = it }
+        copy(window, from, glance) { seen ->
+            if (!seen) return@copy done(null)
+            val print = Print(glance)
+            // Still the page the turn is leaving.
+            if (stale != null && samePage(print, stale)) return@copy done(null)
+            val known = listOfNotNull(current, turn?.shot).firstOrNull { prints[it]?.sameAs(print) == true }
+            if (known != null) {
+                if (known !== current) adopt(known)
+                currentAt = asked
+                return@copy done(known)
+            }
+            copy(window, from, target) { copied ->
+                if (!copied) return@copy done(null)
                 surface.upload(target) { hw ->
-                    capturing = false
                     if (hw != null) {
                         prints[hw] = print
                         adopt(hw)
                         currentAt = asked
                     }
-                    if (captureAgain) {
-                        captureAgain = false
-                        capture()
-                    } else {
-                        finishCapture(hw)
-                    }
+                    done(hw)
                 }
-            }, main)
-        }.onFailure {
-            capturing = false
-            finishCapture(null)
+            }
         }
+    }
+
+    private fun copy(window: Window, from: Rect, to: Bitmap, then: (Boolean) -> Unit) {
+        runCatching { PixelCopy.request(window, from, to, { then(it == PixelCopy.SUCCESS) }, main) }.onFailure { then(false) }
     }
 
     private fun finishCapture(shot: Bitmap?) {
@@ -251,36 +257,37 @@ internal class FoliatePageCurl(
         waiting.forEach { it(shot) }
     }
 
-    // A coarse sample of each snapshot's pixels, to tell whether two snapshots show the same page.
-    private val prints = java.util.WeakHashMap<Bitmap, IntArray>()
+    /** A snapshot's page at a fraction of its size, to tell whether two show the same one. */
+    private class Print(glance: Bitmap) {
+        val width = glance.width
+        val height = glance.height
+        val pixels = IntArray(width * height).also { glance.getPixels(it, 0, width, 0, 0, width, height) }
+
+        fun sameAs(other: Print) = width == other.width && pixels.contentEquals(other.pixels)
+
+        /** The same but for a pixel or two between the rows [top] and [bottom]. */
+        fun sameAs(other: Print, top: Int, bottom: Int): Boolean {
+            if (width != other.width || height != other.height) return false
+            var differing = 0
+            for (i in top.coerceIn(0, height) * width until bottom.coerceIn(0, height) * width) {
+                if (pixels[i] != other.pixels[i] && ++differing > PRINT_TOLERANCE) return false
+            }
+            return true
+        }
+    }
+
+    private val prints = java.util.WeakHashMap<Bitmap, Print>()
+    private var glanceBitmap: Bitmap? = null
 
     // A page a snapshot is of no use for: the one the running turn is leaving.
-    private var rejected: IntArray? = null
+    private var rejected: Print? = null
 
-    private fun fingerprint(bitmap: Bitmap): IntArray {
-        val out = IntArray(PRINT_COLUMNS * PRINT_ROWS)
-        val w = bitmap.width
-        val h = bitmap.height
-        for (row in 0 until PRINT_ROWS) {
-            val y = ((row + 0.5f) * h / PRINT_ROWS).toInt().coerceIn(0, h - 1)
-            for (column in 0 until PRINT_COLUMNS) {
-                val x = ((column + 0.5f) * w / PRINT_COLUMNS).toInt().coerceIn(0, w - 1)
-                out[row * PRINT_COLUMNS + column] = bitmap.getPixel(x, y)
-            }
-        }
-        return out
-    }
+    /** Whether [a] and [b] show the same page of the book, whatever the app's margins round it say. */
+    private fun samePage(a: Bitmap, b: Bitmap): Boolean = a === b || samePage(prints[a] ?: return false, prints[b] ?: return false)
 
-    /** Whether [a] and [b] show the same page (a clock ticking in the footer aside). */
-    private fun samePage(a: Bitmap, b: Bitmap): Boolean {
-        return samePrint(prints[a] ?: return false, prints[b] ?: return false)
-    }
-
-    private fun samePrint(pa: IntArray, pb: IntArray): Boolean {
-        if (pa.size != pb.size) return false
-        var differing = 0
-        for (i in pa.indices) if (pa[i] != pb[i]) differing++
-        return differing <= pa.size / 200
+    private fun samePage(a: Print, b: Print): Boolean {
+        val top = (pageOffset().second / GLANCE).toInt() + 1
+        return a.sameAs(b, top, top + webView.height / GLANCE - 2)
     }
 
     // endregion
@@ -494,9 +501,9 @@ internal class FoliatePageCurl(
             if (turn === this && !returning) snapshotTarget(since)
         }
 
-        /** Tries again on the next frame. */
+        /** Tries again shortly, less and less often: two pages can simply look alike. */
         private fun retryTarget(since: Long) {
-            webView.postOnAnimation { snapshotTarget(since) }
+            main.postDelayed({ snapshotTarget(since) }, (SystemClock.uptimeMillis() - since).coerceIn(16L, 250L))
         }
 
         private fun snapshotTarget(since: Long) {
@@ -1189,9 +1196,9 @@ internal class FoliatePageCurl(
         /** When, after a jump, the app's margins have the new page's number. */
         const val MARGINS_AFTER_MS = 100L
 
-        // The snapshot fingerprint's grid.
-        const val PRINT_COLUMNS = 40
-        const val PRINT_ROWS = 64
+        /** A snapshot's print is this many times smaller, and may differ in this many pixels. */
+        const val GLANCE = 8
+        const val PRINT_TOLERANCE = 2
 
         // Springs (stiffness in 1/s²): a drag's settle carries the finger's speed; a tap's sweep is
         // a little softer, so it reads as a page turned, not snapped.
