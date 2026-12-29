@@ -11,7 +11,7 @@
         <intent
             android:action="com.itexpert120.yomu.shortcut.SEARCH"
             android:targetClass="com.itexpert120.yomu.MainActivity"
-            android:targetPackage="com.itexpert120.openreader" />
+            android:targetPackage="com.itexpert120.yomu" />
     </shortcut>
     <shortcut
         android:enabled="true"
@@ -22,7 +22,7 @@
         <intent
             android:action="com.itexpert120.yomu.shortcut.IMPORT"
             android:targetClass="com.itexpert120.yomu.MainActivity"
-            android:targetPackage="com.itexpert120.openreader" />
+            android:targetPackage="com.itexpert120.yomu" />
     </shortcut>
     <shortcut
         android:enabled="true"
@@ -33,6 +33,6 @@
         <intent
             android:action="com.itexpert120.yomu.shortcut.STATISTICS"
             android:targetClass="com.itexpert120.yomu.MainActivity"
-            android:targetPackage="com.itexpert120.openreader" />
+            android:targetPackage="com.itexpert120.yomu" />
     </shortcut>
 </shortcuts>

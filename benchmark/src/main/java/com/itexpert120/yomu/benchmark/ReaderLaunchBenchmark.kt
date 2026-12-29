@@ -48,7 +48,7 @@ class ReaderLaunchBenchmark(private val fixture: String, private val title: Stri
             iterations = 3,
             setupBlock = {
                 val import = Intent(Intent.ACTION_VIEW).apply {
-                    setClassName(APP_ID, "com.itexpert120.yomu.MainActivity")
+                    setClassName(APP_ID, "$APP_ID.MainActivity")
                     setDataAndType(uri, "application/epub+zip")
                     clipData = ClipData.newRawUri("Benchmark EPUB", uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -87,7 +87,7 @@ class ReaderLaunchBenchmark(private val fixture: String, private val title: Stri
     private fun required(selector: BySelector, timeout: Long = 10_000L): UiObject2 = checkNotNull(device.wait(Until.findObject(selector), timeout)) { "Required reader control/state missing: $selector" }
 
     companion object {
-        private const val APP_ID = "com.itexpert120.openreader"
+        private const val APP_ID = "com.itexpert120.yomu"
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")

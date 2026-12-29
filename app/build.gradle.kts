@@ -12,7 +12,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.itexpert120.openreader"
+        applicationId = "com.itexpert120.yomu"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
