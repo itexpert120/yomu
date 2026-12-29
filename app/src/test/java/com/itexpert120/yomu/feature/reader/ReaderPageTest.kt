@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.luminance
 import com.itexpert120.yomu.core.model.ReaderSettings
 import com.itexpert120.yomu.core.model.ReaderThemeMode
 import com.itexpert120.yomu.core.reader.ReaderLocator
+import com.itexpert120.yomu.core.reader.ReaderNeighbour
 import com.itexpert120.yomu.core.reader.ReaderSpread
 import com.itexpert120.yomu.data.reader.withRecent
 import org.junit.Assert.assertEquals
@@ -105,5 +106,24 @@ class ReaderPageTest {
         assertEquals(listOf("28", null), state.copy(locator = locator.copy(spread = ReaderSpread(0.25, facing = false))).spreadPages)
         assertNull(state.copy(locator = locator.copy(spread = null)).spreadPages)
         assertNull(state.copy(page = null, pageCount = null).spreadPages)
+    }
+
+    @Test
+    fun aChapterBesideAnotherHasItsOwnNameAndNumber() {
+        fun at(neighbour: ReaderNeighbour?, facing: Boolean = true) = ReadingExperienceState(
+            title = "Book",
+            chapterTitle = "Two",
+            locator = ReaderLocator("{}", null, null, "a", spread = ReaderSpread(0.27, facing, neighbour)),
+            page = 28,
+            pageCount = 100,
+        )
+        val next = at(ReaderNeighbour("Three", first = false))
+        assertEquals(listOf("28", "29"), next.spreadPages)
+        assertEquals(listOf("Two", "Three"), next.spreadTitles)
+        val previous = at(ReaderNeighbour("One", first = true))
+        assertEquals(listOf("27", "28"), previous.spreadPages)
+        assertEquals(listOf("One", "Two"), previous.spreadTitles)
+        assertEquals(listOf("Two", "Two"), at(null).spreadTitles)
+        assertEquals(listOf("Two", null), at(null, facing = false).spreadTitles)
     }
 }

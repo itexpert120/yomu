@@ -120,7 +120,7 @@ const applyAlignment = doc => {
 }
 const applyAlignmentEverywhere = () => {
     for (const { doc } of view.renderer?.getContents() ?? []) applyAlignment(doc)
-    for (const { doc } of preview?.el?.getContents?.() ?? []) applyAlignment(doc)
+    for (const { doc } of previewContents()) applyAlignment(doc)
 }
 
 /**
@@ -247,6 +247,8 @@ const readerCSS = s => {
             widows: 2;
             hanging-punctuation: allow-end last;
         }
+        /* A spread's first page left to the chapter before (see Paginator.lead). */
+        html[data-yomu-lead]::before { content: '' !important; display: block !important; height: 1px; break-after: column; }
         ${font}
         /* The browser's own "bolder" only reaches 400 from a text weight under 350. */
         :where(b, strong) { font-weight: 700; }
@@ -313,6 +315,8 @@ const maxInlineSize = () => {
 // turned on by a setting (no resize to lay it out again) stayed a single column.
 const configureColumns = renderer => {
     const spread = spreads()
+    // Laid out anew, a chapter begins on a spread's first page again.
+    renderer.lead = 0
     renderer.setAttribute('gap', gapFor(spread))
     renderer.setAttribute('max-column-count', spread ? '2' : '1')
     renderer.setAttribute('max-inline-size', spreadInlineSize(spread))
@@ -325,8 +329,9 @@ const spreadInlineSize = spread => {
     return spread ? `${Math.min(parseFloat(size), Math.floor(innerWidth / 2))}px` : size
 }
 addEventListener('resize', () => {
+    view.renderer?.holdPlace?.()
     if (view.renderer) configureColumns(view.renderer)
-    dropPreview()
+    dropPreviews()
 })
 
 const configure = renderer => {
@@ -458,6 +463,10 @@ view.addEventListener('load', ({ detail: { doc, index } }) => {
         doc.head.append(external)
         setTimeout(() => report('csp-test', { bookScriptsRan: globalThis.__bookScripts }), 500)
     }
+    listenForTaps(doc)
+})
+
+const listenForTaps = doc => {
     doc.addEventListener('click', e => {
         if (doc.getSelection()?.type === 'Range') return
         if (e.target.closest?.('a[href]')) return
@@ -474,7 +483,7 @@ view.addEventListener('load', ({ detail: { doc, index } }) => {
         else onPageTap(e.screenX)
     })
     listenForLongPresses(doc)
-})
+}
 
 /**
  * A tap at [x] (CSS px from the page's left). Paged: the outer thirds turn the page (left and right
@@ -517,28 +526,38 @@ view.addEventListener('relocate', ({ detail }) => {
     followCrossing(detail)
     reportLocation(detail)
     applyTurnMode()
-    // Painted: the app may snapshot it (the page under a running curl).
+    reportSettled()
+})
+/** Once painted, the app may snapshot the page (the one under a running curl). */
+const reportSettled = () => {
     const seq = ++settledSeq
     requestAnimationFrame(() => requestAnimationFrame(() => {
         if (seq === settledSeq) report('settled', { seq })
     }))
-})
+}
 
 // --- Paged: turning into the adjacent section ---
 // foliate turns a page by sliding its columns; at a section's last (or first) page the turn slides
 // on to the blank padding page past the text, then loads the next section in place. Loaded only
 // then, it arrived a beat after the old page had gone, on a blank page.
 //
-// So the adjacent section is laid out ahead in a second, hidden paginator (the preview), with the
+// So the adjacent sections are laid out ahead in hidden paginators of their own (previews), with the
 // reader's settings and the same box: the next one while the reader is on a section's last pages,
 // the previous one (at its end) on its first pages. As the outgoing page slides away (foliate's
-// slide, a tap's or the finger's) the preview follows it in from the same side, its offset bound to
+// slide, a tap's or the finger's) the preview follows it in from the same side, its place bound to
 // the outgoing scroll position, so the two move as one turn. Once it covers the page, it stays there
 // while foliate loads the same section underneath, and steps aside once that has laid out: being the
 // same layout, nothing changes on screen. A turn that would cross before the preview is ready waits
 // for it (up to PREVIEW_WAIT_MS), the outgoing page staying put; past that it falls back to sliding
 // the section in once loaded. RTL books turn the other way; with animations off the turn is a cut
 // straight to the preview.
+//
+// In a spread no page is left empty between two chapters: one that ends on a spread's first page has
+// the next begin on the second. That next chapter is laid out with its first column empty (its
+// `lead`), and whichever of the two foliate holds, the preview of the other lies over the empty half
+// of the screen, clipped to it: the next one's first screen beside this one's last, or the previous
+// one's last beside this one's first. A turn from there scrolls the preview along with the page
+// until it covers the screen. A chapter that would fit on that one page keeps a spread of its own.
 
 const TURN_MS = 300
 // foliate's page-turn curve (easeOutQuad).
@@ -550,9 +569,13 @@ const PREVIEW_WAIT_MS = 1500
 let crossing = null // { from, shift, timer }: the fallback crossing, without a preview
 let lastSection = null
 
-// { el, from, index, forward, ready, loading, holding }: the preview of the section after (forward)
-// or before section `from`.
-let preview = null
+// The previews, by what they are for: the section after this one, the one before it, and `beyond`,
+// the one before that, where the previous one is a single page already on screen beside this one.
+//   { key, el, from, index, lead, facing, range, screen, ready, loading, holding, timer }
+const previews = { next: null, prev: null, beyond: null }
+const previewElements = {}
+// Section index -> the lead it was last read with, so going back finds the same pages.
+const leads = new Map()
 
 const currentIndex = () => view.renderer?.getContents()?.[0]?.index
 const horizontalPages = () => {
@@ -560,59 +583,140 @@ const horizontalPages = () => {
     return r && !r.scrolled && r.scrollProp === 'scrollLeft'
 }
 
-const previewElement = () => {
-    if (preview?.el) return preview.el
+const livePreviews = () => Object.values(previews).filter(Boolean)
+const heldPreview = () => livePreviews().find(p => p.holding)
+const previewContents = () => livePreviews().flatMap(p => (p.ready && p.el.getContents()) || [])
+
+/** Whether the section in [r] ends on a spread's first page, leaving the second to the next one. */
+const endsOnFirstPage = r => columns() === 2 && r.lastFill > 0 && r.lastFill <= 0.5
+
+/** Whether the section in [r] ends on the page this one leaves empty before its beginning. */
+const endsBeside = r => view.renderer.lead === 1 && endsOnFirstPage(r)
+
+/** The preview at rest beside this section's page: the next one's first page, or the previous one's last. */
+const companion = () => {
+    const r = view.renderer
+    if (!horizontalPages() || !(r.pages > 2)) return null
+    const p = r.page === r.pages - 2 && previews.next?.facing ? previews.next
+        : r.page === 1 && previews.prev?.facing ? previews.prev : null
+    return p?.ready && !p.holding && p.from === currentIndex() ? p : null
+}
+/** The sections on screen: foliate's own, and the one beside it. */
+const shownContents = () => [...view.renderer?.getContents() ?? [], ...companion()?.el.getContents() ?? []]
+
+const previewElement = key => {
+    if (previewElements[key]) return previewElements[key]
     const el = document.createElement('foliate-paginator')
-    el.id = 'yomu-preview'
+    el.className = 'yomu-preview'
     el.bookDir = view.book.dir
     el.sections = view.book.sections
+    el.swipeTarget = view.renderer
     // As foliate's view does for its own renderer: the book's language and direction, unless set.
     el.addEventListener('load', ({ detail: { doc, index } }) => {
         doc.documentElement.lang ||= view.language?.canonical ?? ''
         if (!view.language?.isCJK) doc.documentElement.dir ||= view.language?.direction ?? ''
         applyAlignment(doc)
+        for (const h of anchorTextHighlights(index, doc)) highlights.set(h.cfi, h)
         markPictures(doc, index)
+        // Beside this chapter's last page it is read like any other.
+        view.handleLinks(doc, index)
+        listenForTaps(doc)
+        doc.addEventListener('keydown', keepPagesStill)
     })
     // The section's highlights too, so none appears only once the reader's own page takes over.
     el.addEventListener('create-overlayer', ({ detail: { doc, index, attach } }) => {
         const overlayer = new Overlayer()
         attach(overlayer)
-        for (const h of highlights.values()) {
-            if (h.index !== index) continue
-            try {
-                overlayer.add(h.cfi, view.resolveNavigation(h.cfi).anchor(doc), drawHighlight, { style: h.style, color: h.color, note: h.note })
-            } catch {
-                // One that doesn't resolve here is drawn once the page takes over.
-            }
-        }
+        for (const h of highlights.values()) if (h.index === index) drawOnPreview({ overlayer, doc }, h)
+        drawSearchHits({ index, overlayer, doc })
+        doc.addEventListener('click', e => {
+            const [value] = overlayer.hitTest(e)
+            if (value) onHighlightTap(value)
+        })
+    })
+    el.addEventListener('relocate', ({ detail }) => {
+        const p = previews[key]
+        if (p?.el !== el) return
+        p.range = detail.range
+        // Laid out again (a font, a picture), foliate goes back to the page it opened at.
+        if (p.ready && p.screen) el.scrubTo(p.screen * el.size)
     })
     // Above the reader's page, under the app's own overlays.
     view.after(el)
     configure(el)
-    return el
+    return previewElements[key] = el
 }
 
-/** Lays out the section after (or before) the one being read in the preview, if it isn't already. */
-const preparePreview = forward => {
-    if (!horizontalPages() || preview?.holding) return null
+const drawOnPreview = ({ overlayer, doc }, h) => {
+    try {
+        overlayer.add(h.cfi, view.resolveNavigation(h.cfi).anchor(doc), drawHighlight, { style: h.style, color: h.color, note: h.note })
+    } catch {
+        // One that doesn't resolve here is drawn once the page takes over.
+    }
+}
+
+/** What preview [key] should hold for the page being read: { index, lead }, or null for nothing. */
+const previewWanted = key => {
+    const r = view.renderer
+    if (key === 'next') {
+        const index = adjacentIndex(1)
+        return index == null ? null : { index, lead: endsOnFirstPage(r) ? 1 : 0 }
+    }
+    const { prev } = previews
+    if (key === 'beyond' && !(prev?.ready && prev.facing && prev.el.pages <= 3)) return null
+    const index = adjacentIndex(-1, key === 'beyond' ? prev.index : undefined)
+    return index == null ? null : { index, lead: leads.get(index) ?? 0 }
+}
+
+/** Lays out the section preview [key] is for, if it isn't already. */
+const preparePreview = key => {
+    if (!horizontalPages() || heldPreview()) return null
     const from = currentIndex()
-    const index = from == null ? null : adjacentIndex(forward ? 1 : -1)
-    if (index == null) return null
-    if (preview && preview.from === from && preview.index === index) return preview
-    const el = previewElement()
-    const p = { el, from, index, forward, ready: false, holding: false }
-    preview = p
-    hidePreview()
+    const wanted = from == null ? null : previewWanted(key)
+    if (!wanted) return null
+    const old = previews[key]
+    if (old && old.from === from && old.index === wanted.index && old.lead === wanted.lead) {
+        // This chapter may have been come to again, by a turn that left its first page free.
+        if (key === 'prev' && old.ready) old.facing = endsBeside(old.el)
+        return old
+    }
+    const el = previewElement(key)
+    const forward = key === 'next'
+    const p = { key, el, from, forward, ...wanted, facing: false, ready: false, holding: false }
+    if (old) hidePreview(old)
+    previews[key] = p
     p.loading = (async () => {
         try {
-            await el.goTo({ index, anchor: forward ? 0 : 1 })
+            await old?.loading
+            if (previews[key] !== p) return
+            const anchor = forward ? 0 : 1
+            await el.goTo({ index: p.index, anchor, lead: p.lead })
             const doc = el.getContents()?.[0]?.doc
             if (doc?.fonts) await within(doc.fonts.ready, 1500)
             // Its pictures marked before it can slide in (see markPictures).
             await within(picturesMarked(doc), PICTURES_BUDGET_MS * 3)
             await nextFrame()
             await nextFrame()
-            if (preview === p) p.ready = true
+            if (previews[key] !== p) return
+            if (forward && p.lead) {
+                // On one page beside this one, a turn on would have nothing of it left to show.
+                p.facing = el.pages - 2 >= 2
+                if (!p.facing) {
+                    await el.goTo({ index: p.index, anchor, lead: 0 })
+                    await nextFrame()
+                    if (previews[key] !== p) return
+                }
+            } else if (key === 'prev') {
+                p.facing = endsBeside(el)
+            }
+            p.ready = true
+            placePreviews()
+            if (key === 'prev' && p.facing && view.renderer.page <= 2) preparePreview('beyond')
+            if (companion() === p) {
+                if (spoken) drawSpeech()
+                if (shown && !scrub && view.lastLocation) reportLocation(view.lastLocation)
+                reportSettled()
+            }
         } catch (e) {
             report('error', { message: 'preview: ' + String(e?.stack ?? e) })
         }
@@ -624,87 +728,130 @@ const preparePreview = forward => {
 const prepareAdjacent = () => {
     const r = view.renderer
     if (!horizontalPages() || !(r.pages > 2)) return
-    if (r.page >= r.pages - 3) preparePreview(true)
-    else if (r.page <= 2) preparePreview(false)
+    if (r.page >= r.pages - 3) preparePreview('next')
+    if (r.page <= 2) {
+        preparePreview('prev')
+        preparePreview('beyond')
+    }
 }
 
-const hidePreview = () => {
-    const el = preview?.el
-    if (!el) return
-    el.style.visibility = 'hidden'
-    el.style.transform = ''
+const hidePreview = p => {
+    p.el.style.visibility = 'hidden'
+    p.el.style.transform = ''
+    p.el.style.clipPath = ''
+    p.el.classList.remove('facing')
 }
 
 /**
- * Keeps the preview beside the outgoing page as it slides (a turn, a swipe, a snap back): fully off
- * screen while the reader's page is on text, fully on once it is on the blank padding page.
+ * Shows [p] moved [x] px sideways, scrolled to [screen] (null: where it is), without the [clip] part
+ * (0..1) of it that lies over the page's own text.
  */
-const followTurn = () => {
-    const p = preview
+const posePreview = (p, { x = 0, screen = null, clip = 0, side = 1, rest = false }) => {
+    if (screen != null) {
+        p.screen = screen
+        p.el.scrubTo(screen * p.el.size)
+    }
+    const { style } = p.el
+    style.transform = x ? `translateX(${x}px)` : ''
+    style.clipPath = clip > 0 ? `inset(0 ${side > 0 ? 0 : clip * 100}% 0 ${side > 0 ? clip * 100 : 0}%)` : ''
+    style.visibility = 'visible'
+    p.el.classList.toggle('facing', rest)
+}
+
+/**
+ * Keeps the previews in step with the page as it turns (a tap's slide, a swipe, a snap back): off
+ * screen or beside the page while it is on text, over it once it is on the blank padding page.
+ */
+const placePreviews = () => {
     const r = view.renderer
-    if (!p?.ready || p.holding || crossing || !horizontalPages() || currentIndex() !== p.from) return
+    if (crossing || heldPreview()) return
+    if (!horizontalPages()) return livePreviews().forEach(hidePreview)
     const size = r.size
     if (!(size > 0) || !(r.pages > 2)) return
-    // How far the turn into the padding page has gone, 0..1.
-    const progress = Math.min(1, Math.max(0, p.forward
-        ? (r.start - (r.pages - 2) * size) / size
-        : (size - r.start) / size))
-    if (progress <= 0.001) {
-        hidePreview()
-        return
+    const from = currentIndex()
+    const at = r.start / size
+    for (const p of livePreviews()) {
+        if (!p.ready) continue
+        if (p.from !== from) {
+            hidePreview(p)
+            continue
+        }
+        // How far the turn past the section's last (or first) screen has gone, 0..1; negative before it.
+        const past = p.forward ? at - (r.pages - 2) : 1 - at
+        // The next page comes in from the right (from the left in a right-to-left book).
+        const side = (p.forward ? 1 : -1) * (view.book?.dir === 'rtl' ? -1 : 1)
+        if (!p.facing) {
+            if (past <= 0.001) hidePreview(p)
+            else if (past >= 0.999) return holdPreview(p, null)
+            else posePreview(p, { x: side * (1 - past) * size })
+            continue
+        }
+        const last = p.el.pages - 2
+        const beside = p.forward ? 1 : last
+        if (past <= -0.999) hidePreview(p)
+        else if (past <= 0.001) {
+            const rest = past > -0.001
+            posePreview(p, { x: rest ? 0 : -side * past * size, screen: beside, clip: 0.5, side, rest })
+        } else if (!p.forward && last <= 1) {
+            // All of it is on screen already: it leaves with the page, and `beyond` comes in.
+            if (past >= 0.999) hidePreview(p)
+            else posePreview(p, { x: -side * past * size, screen: beside, clip: 0.5, side })
+        } else if (past >= 0.999) return holdPreview(p, beside + (p.forward ? 1 : -1))
+        else posePreview(p, { screen: beside + (p.forward ? past : -past), clip: Math.max(0, 0.5 - past), side })
     }
-    // Forward, the next page comes in from the right (from the left in a right-to-left book).
-    const side = (p.forward ? 1 : -1) * (view.book?.dir === 'rtl' ? -1 : 1)
-    if (progress >= 0.999) {
-        holdPreview(p.forward)
-        return
-    }
-    p.el.style.transform = `translateX(${side * (1 - progress) * size}px)`
-    p.el.style.visibility = 'visible'
 }
 
 /** The turn has reached the padding page: the preview covers it until foliate has the section. */
-const holdPreview = forward => {
-    const p = preview
-    if (!p?.ready || p.forward !== forward || currentIndex() !== p.from) return false
+const holdPreview = (p, screen) => {
     p.holding = true
-    p.el.style.transform = ''
-    p.el.style.visibility = 'visible'
+    p.landing = screen == null ? null : { screen: p.forward ? screen : -2 }
+    for (const other of livePreviews()) if (other !== p) hidePreview(other)
+    posePreview(p, { screen })
     p.timer = setTimeout(() => {
         // The section never came: show the reader's page again.
-        if (preview === p && p.holding) releasePreview(p)
+        if (p.holding) releasePreview(p)
     }, CROSSING_TIMEOUT_MS)
-    return true
 }
 
 const releasePreview = p => {
     clearTimeout(p.timer)
     p.holding = false
-    hidePreview()
+    hidePreview(p)
+}
+
+/** What foliate loads as a turn crosses (see Paginator.turnTarget): just what the preview shows. */
+const turnTarget = dir => {
+    const p = heldPreview()
+    const anchor = dir < 0 ? 1 : 0
+    if (p && p.forward === dir > 0) return { index: p.index, lead: p.forward && !p.facing ? 0 : p.lead, anchor: p.landing ?? anchor }
+    const index = adjacentIndex(dir)
+    return { index, lead: dir < 0 ? leads.get(index) ?? 0 : 0, anchor }
 }
 
 const followCrossing = detail => {
     const r = view.renderer
     const index = detail.section?.current
-    const p = preview
-    if (p?.holding) {
+    if (horizontalPages()) leads.set(index, r.lead)
+    placePreviews()
+    const p = heldPreview()
+    if (p) {
         // foliate has laid the section out where the preview shows it: swap once it has settled.
         if (index === p.index && r.page >= 1 && r.page <= r.pages - 2) {
             Promise.all([settled(), within(picturesOnPage(), PICTURES_BUDGET_MS)]).then(() => {
-                if (preview !== p || !p.holding) return
+                if (!p.holding) return
                 releasePreview(p)
                 // Ready for a turn straight back.
                 prepareAdjacent()
+                placePreviews()
             })
         }
     } else if (crossing) {
         if (index !== crossing.from && r.page >= 1 && r.page <= r.pages - 2) finishCrossing(crossing)
     } else if (!r.scrolled && index === lastSection && r.pages > 2 && (r.page <= 0 || r.page >= r.pages - 1)) {
-        const forward = r.page > 0
-        if (!holdPreview(forward)) beginCrossing(forward ? 1 : -1, index)
+        beginCrossing(r.page > 0 ? 1 : -1, index)
     }
     lastSection = index
-    if (!preview?.holding && !crossing) prepareAdjacent()
+    if (!heldPreview() && !crossing) prepareAdjacent()
 }
 
 const beginCrossing = (dir, from) => {
@@ -730,37 +877,44 @@ const finishCrossing = async c => {
     view.animate([{ transform: `translateX(${c.shift}px)` }, { transform: 'translateX(0)' }], { duration: TURN_MS, easing: EASE_TURN })
 }
 
-/** Waits (a while at most) for the preview a turn [forward] from here would cross into. */
-const awaitPreview = async forward => {
-    const p = preparePreview(forward)
+/** Waits (a while at most) for preview [key], which the turn from here would show. */
+const awaitPreview = async key => {
+    const p = preparePreview(key)
     if (!p || p.ready) return
     await within(p.loading, PREVIEW_WAIT_MS)
 }
 
 /**
- * Turns that would cross into the adjacent section wait for its preview first, so the incoming
- * page can follow the outgoing one: a tap or key at a section's last (or first) page, and a swipe
- * released past it.
+ * Turns that would show an adjacent section wait for its preview first, so the incoming page can
+ * follow the outgoing one: a tap or key at a section's last (or first) page or onto one that has the
+ * other section beside it, and a swipe released past it.
  */
 const guardTurns = renderer => {
-    const atLast = () => renderer.page >= renderer.pages - 2
-    const atFirst = () => renderer.page <= 1
+    const forward = async () => {
+        const { page, pages } = renderer
+        if (page >= pages - 2 || (page === pages - 3 && endsOnFirstPage(renderer))) await awaitPreview('next')
+    }
+    const back = async () => {
+        const { page, lead } = renderer
+        if (page <= 1 || (page === 2 && lead)) await awaitPreview('prev')
+        if (page <= 1 && lead) await awaitPreview('beyond')
+    }
     const next = renderer.next.bind(renderer)
     const prev = renderer.prev.bind(renderer)
     const snap = renderer.snap.bind(renderer)
     renderer.next = async distance => {
-        if (horizontalPages() && atLast()) await awaitPreview(true)
+        if (horizontalPages()) await forward()
         return next(distance)
     }
     renderer.prev = async distance => {
-        if (horizontalPages() && atFirst()) await awaitPreview(false)
+        if (horizontalPages()) await back()
         return prev(distance)
     }
     renderer.snap = async (vx, vy) => {
         if (horizontalPages() && renderer.pages > 2) {
             const size = renderer.size
-            if (renderer.start > (renderer.pages - 2) * size + 1) await awaitPreview(true)
-            else if (renderer.start < size - 1) await awaitPreview(false)
+            if (renderer.start > (renderer.pages - 2) * size + 1) await awaitPreview('next')
+            else if (renderer.start < size - 1) await back()
         }
         return snap(vx, vy)
     }
@@ -788,18 +942,25 @@ const reportLocation = detail => {
     // Counted in pages, not screens: a spread shows two, and `page` is the last one in view, so
     // what's left is what's after this screen.
     const perScreen = columns()
+    // The page left empty before the chapter isn't one of its own.
+    const lead = scrolled ? 0 : r.lead ?? 0
+    // The chapter on the spread's other page, when it isn't this one.
+    const beside = scrolled ? null : companion()
+    const neighbour = beside ? { index: beside.index, first: !beside.forward }
+        : lead && screen === 0 ? { index: adjacentIndex(-1), first: true } : null
     report('relocate', {
-        pageLabel: printedPages(detail, perScreen),
+        pageLabel: printedPages(detail, perScreen, beside),
         index: detail.section?.current,
         lastIndex: lastPageShown(detail.section?.current),
         fraction: Math.min(1, Math.max(0, fraction)),
         measured: Math.min(1, Math.max(0, measured)),
         total: detail.fraction,
         cfi: detail.cfi,
-        page: screen * perScreen + perScreen - 1,
-        pages: textScreens * perScreen,
+        page: screen * perScreen + perScreen - 1 - lead,
+        pages: textScreens * perScreen - lead,
         columns: perScreen,
         // A chapter may end on a spread's first page, leaving the other one blank.
+        neighbour,
         facing: perScreen > 1 && (screen < textScreens - 1 || r.lastFill > 0.5),
         scrolled,
         title: detail.tocItem?.label ?? null,
@@ -830,9 +991,14 @@ const sectionHeading = index => {
     return heading ? heading.slice(0, 80) : null
 }
 
-const printedPages = (detail, perScreen) => {
+const printedPages = (detail, perScreen, beside) => {
     const start = detail.pageItem?.label?.trim()
     if (!start) return null
+    if (beside) {
+        const other = beside.range && view.getProgressOf(beside.index, beside.range)?.pageItem?.label?.trim()
+        if (!other || other === start) return start
+        return beside.forward ? `${start}–${other}` : `${other}–${start}`
+    }
     if (perScreen < 2 || !detail.range) return start
     try {
         const end = detail.range.cloneRange()
@@ -891,12 +1057,13 @@ const sameLook = (a, b) => a.color === b.color && a.style === b.style && !!a.not
 view.addEventListener('draw-annotation', ({ detail: { draw, annotation } }) => {
     draw(drawHighlight, { style: annotation.style, color: annotation.color, note: annotation.note })
 })
-view.addEventListener('show-annotation', ({ detail: { value } }) => {
+view.addEventListener('show-annotation', ({ detail: { value } }) => onHighlightTap(value))
+const onHighlightTap = value => {
     const highlight = highlights.get(value)
     if (!highlight) return
     highlightTapped = true
     report('highlight-tap', { id: highlight.id })
-})
+}
 // A chapter's highlights are drawn when it loads (foliate draws only into loaded chapters).
 view.addEventListener('create-overlay', ({ detail: { index } }) => {
     for (const h of highlights.values()) {
@@ -1122,7 +1289,7 @@ globalThis.yomuSetHighlights = async list => {
     await loadBook()
     textHighlights = list.filter(h => !h.cfi && h.text?.highlight)
     const next = new Map(list.filter(h => h.cfi).map(h => [h.cfi, h]))
-    for (const { index, doc } of view.renderer?.getContents() ?? []) {
+    for (const { index, doc } of [...view.renderer?.getContents() ?? [], ...previewContents()]) {
         for (const h of anchorTextHighlights(index, doc)) next.set(h.cfi, h)
     }
     for (const cfi of highlights.keys()) {
@@ -1136,6 +1303,11 @@ globalThis.yomuSetHighlights = async list => {
         }
         const old = highlights.get(h.cfi)
         if (!old || !sameLook(old, h)) view.addAnnotation(annotationOf(h)).catch(() => {})
+    }
+    for (const content of previewContents()) {
+        if (!content.overlayer) continue
+        for (const cfi of highlights.keys()) content.overlayer.remove(cfi)
+        for (const h of next.values()) if (h.index === content.index) drawOnPreview(content, h)
     }
     highlights = next
 }
@@ -1169,7 +1341,7 @@ const languageOf = node => {
 
 /** The current text selection: { index, cfi, text, before, after, language }, or null. */
 globalThis.yomuSelection = () => {
-    for (const { doc, index } of view.renderer?.getContents() ?? []) {
+    for (const { doc, index } of shownContents()) {
         const sel = doc.getSelection()
         if (!sel || sel.rangeCount === 0 || sel.isCollapsed) continue
         const range = sel.getRangeAt(0)
@@ -1219,7 +1391,7 @@ globalThis.yomuAlive = () => {
 }
 
 globalThis.yomuClearSelection = () => {
-    for (const { doc } of view.renderer?.getContents() ?? []) doc.getSelection()?.removeAllRanges()
+    for (const { doc } of shownContents()) doc.getSelection()?.removeAllRanges()
 }
 
 // --- Footnotes ---
@@ -1566,7 +1738,7 @@ const drawSearchHits = ({ index, overlayer, doc }) => {
 
 /** Underlines [cfis] (replacing the previous set; [] clears them). */
 globalThis.yomuSetSearchHits = cfis => {
-    for (const { index, overlayer } of view.renderer?.getContents() ?? []) {
+    for (const { index, overlayer } of [...view.renderer?.getContents() ?? [], ...previewContents()]) {
         for (const cfi of searchHits.get(index) ?? []) overlayer?.remove(SEARCH_KEY + cfi)
     }
     searchHits = new Map()
@@ -1581,7 +1753,7 @@ globalThis.yomuSetSearchHits = cfis => {
         if (!searchHits.has(index)) searchHits.set(index, [])
         searchHits.get(index).push(cfi)
     }
-    for (const content of view.renderer?.getContents() ?? []) drawSearchHits(content)
+    for (const content of [...view.renderer?.getContents() ?? [], ...previewContents()]) drawSearchHits(content)
 }
 
 // The overlay is attached right after this event, so draw once it is.
@@ -1806,7 +1978,7 @@ let speechFollows = true
 let speechMoving = 0
 
 const drawSpeech = () => {
-    for (const { index, overlayer, doc } of view.renderer?.getContents() ?? []) {
+    for (const { index, overlayer, doc } of [...view.renderer?.getContents() ?? [], ...previewContents()]) {
         if (!overlayer) continue
         for (const [part, alpha] of [['sentence', '55'], ['word', '88']]) {
             const cfi = spoken?.index === index ? spoken[part] : null
@@ -1827,8 +1999,9 @@ view.addEventListener('create-overlay', () => Promise.resolve().then(() => spoke
 
 /** The word being spoken in the chapter on screen, and the text on screen; null when either isn't there. */
 const speechOnPage = () => {
-    const content = view.renderer?.getContents()?.find(c => c.index === spoken?.index)
-    const page = view.lastLocation?.range
+    const beside = companion()
+    const content = shownContents().find(c => c.index === spoken?.index)
+    const page = content && content.index === beside?.index ? beside.range : view.lastLocation?.range
     if (!content || !page) return null
     try {
         const word = view.resolveNavigation(spoken.at).anchor(content.doc)
@@ -1951,8 +2124,7 @@ globalThis.yomuSetSafeArea = area => {
 }
 
 const isScrolled = () => settings.flow === 'scrolled' && view.renderer?.scrolled
-const adjacentIndex = dir => {
-    const current = view.renderer?.getContents()?.[0]?.index
+const adjacentIndex = (dir, current = currentIndex()) => {
     const sections = view.book?.sections ?? []
     if (current == null) return null
     for (let i = current + dir; i >= 0 && i < sections.length; i += dir) {
@@ -1964,7 +2136,7 @@ const atEdge = dir => {
     const r = view.renderer
     return dir > 0 ? r.viewSize - r.end <= 2 : r.start <= 1
 }
-const hasSelection = () => (view.renderer?.getContents() ?? [])
+const hasSelection = () => shownContents()
     .some(({ doc }) => doc.getSelection()?.type === 'Range')
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -2204,7 +2376,7 @@ const applyColors = next => {
     const css = `${colorCSS(settings)}
         html { transition: ${fades ? `${over('background-color')}, ${over('color')}` : 'none'} !important; }
         a:any-link { transition: ${over('color')} !important; }`
-    for (const renderer of [view.renderer, preview?.el]) {
+    for (const renderer of [view.renderer, ...Object.values(previewElements)]) {
         if (typeof renderer?.setColors !== 'function') continue
         renderer.setColors(css, readerCSS(settings), settings.colors.page, over('background-color'))
         for (const { doc, index } of renderer.getContents?.() ?? []) markPictures(doc, index)
@@ -2223,7 +2395,8 @@ globalThis.yomuApplySettings = async next => {
         applyPageColor()
         if (view.renderer) configure(view.renderer)
         applyAlignmentEverywhere()
-        dropPreview()
+        dropPreviews()
+        prepareAdjacent()
         // Turned dark (or adapting turned on): mark what's already on the page.
         for (const { doc, index } of view.renderer?.getContents() ?? []) markPictures(doc, index)
     }
@@ -2252,17 +2425,21 @@ const crossfade = async change => {
     setTimeout(() => { if (turn === fading) view.style.transition = '' }, FADE_MS + 40)
 }
 
-/** Forgets the laid-out preview (the settings or the page size changed); the next relocate makes another. */
-const dropPreview = () => {
-    const p = preview
-    if (!p || p.holding) return
-    preview = null
-    try {
-        p.el.destroy()
-    } catch {
-        // It never loaded a section.
+/** Forgets the laid-out previews (the settings or the page size changed); the next relocate makes others. */
+const dropPreviews = () => {
+    leads.clear()
+    for (const [key, el] of Object.entries(previewElements)) {
+        // One covering a turn goes once that turn is over.
+        if (previews[key]?.holding) continue
+        previews[key] = null
+        delete previewElements[key]
+        try {
+            el.destroy()
+        } catch {
+            // It never loaded a section.
+        }
+        el.remove()
     }
-    p.el.remove()
 }
 
 const commonPrefix = (a, b) => {
@@ -2335,9 +2512,10 @@ const progressAnchor = progress => () => {
     const textScreens = Math.max(1, r.pages - 2)
     if (textScreens <= 1) return 0
     const perScreen = columns()
-    const pages = textScreens * perScreen
+    const lead = r.lead ?? 0
+    const pages = textScreens * perScreen - lead
     const page = Math.min(pages - 1, Math.max(0, Math.round(p * pages - 1)))
-    return Math.floor(page / perScreen) / (textScreens - 1)
+    return Math.floor((page + lead) / perScreen) / (textScreens - 1)
 }
 
 const goTo = target => {
@@ -2453,7 +2631,9 @@ const loadBook = () => bookLoad ??= (async () => {
     }
     await view.open(book)
     view.renderer.addEventListener('scroll', showScrollbar)
-    view.renderer.addEventListener('scroll', followTurn)
+    view.renderer.addEventListener('scroll', placePreviews)
+    view.renderer.addEventListener('load', placePreviews)
+    view.renderer.turnTarget = turnTarget
     view.renderer.addEventListener('relocate', e => onSpeechRelocate(e.detail.reason))
     if (typeof view.renderer.snap === 'function') guardTurns(view.renderer)
     report('view-open')
@@ -2504,6 +2684,10 @@ const open = async ({ start, settings: initial }) => {
     // stay (decided within the budget; any still undecided stay hidden until they are).
     await settled()
     await within(picturesOnPage(), PICTURES_BUDGET_MS)
+    // The next chapter too, where the book opens on a page that has it beside it.
+    if (horizontalPages() && endsOnFirstPage(view.renderer) && view.renderer.page === view.renderer.pages - 2) {
+        await within(preparePreview('next')?.loading, 600)
+    }
     shown = true
     // Tell the app how pages turn here now: the first page's relocate came before `shown` and
     // reported nothing, and until the app hears it neither the curl nor foliate's swipe would turn.

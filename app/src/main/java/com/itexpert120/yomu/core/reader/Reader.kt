@@ -142,9 +142,13 @@ data class ReaderLocator(
 /**
  * An open book's two pages: [firstPageProgress] is how far through the book the one read first ends
  * ([ReaderLocator.bookProgress] is the other's end), and [facing] whether the other has any text (a
- * chapter may end on the first).
+ * chapter may end on the first). [neighbour] is the other chapter's page, where one ends and the next
+ * begins on facing pages.
  */
-data class ReaderSpread(val firstPageProgress: Double, val facing: Boolean)
+data class ReaderSpread(val firstPageProgress: Double, val facing: Boolean, val neighbour: ReaderNeighbour? = null)
+
+/** The page of another chapter beside this one's: its chapter's [title], and whether it is read [first]. */
+data class ReaderNeighbour(val title: String?, val first: Boolean)
 
 /** An entry of the book's page list (its printed page numbers): the [label] and where it starts. */
 data class ReaderPageTarget(val label: String, val locatorJson: String)

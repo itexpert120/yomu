@@ -57,6 +57,7 @@ internal object ReaderSettingsSync {
             "pageTurn",
             "layoutFollowsScreen",
             "immersivePages",
+            "showChapterTitle",
             "volumeKeysTurnPages",
         ),
     )

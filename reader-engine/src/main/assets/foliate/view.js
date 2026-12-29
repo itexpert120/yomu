@@ -342,12 +342,13 @@ export class View extends HTMLElement {
         if (!this.language.isCJK)
             doc.documentElement.dir ||= this.language.direction ?? ''
 
-        this.#handleLinks(doc, index)
+        this.handleLinks(doc, index)
         this.#cursorAutohider.cloneFor(doc.documentElement)
 
         this.#emit('load', { doc, index })
     }
-    #handleLinks(doc, index) {
+    // Open Reader: public, for the page of the next chapter shown beside this one's last.
+    handleLinks(doc, index) {
         const { book } = this
         const section = book.sections[index]
         doc.addEventListener('click', e => {

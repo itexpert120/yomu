@@ -52,10 +52,12 @@ foliate-view, .yomu-stand-in {
 .yomu-stand-in {
     pointer-events: none;
 }
-/* The adjacent section laid out ahead, shown only while a page turn crosses into it. */
-#yomu-preview {
+/* An adjacent section laid out ahead: shown while a page turn crosses into it, and beside this one
+   where a spread's other page is its own (it then takes touches: `.facing`). */
+.yomu-preview {
     position: absolute;
     inset: 0;
     visibility: hidden;
     pointer-events: none;
 }
+.yomu-preview.facing { pointer-events: auto; }

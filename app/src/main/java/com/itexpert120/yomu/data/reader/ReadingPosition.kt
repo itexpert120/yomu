@@ -204,6 +204,11 @@ internal class ReadingPosition<T>(
         return metrics(href, currentProgression, last.copy(index = last.index - 1)).bookProgress
     }
 
+    /** The title of the section that resource [resourceIndex] begins in, or with [atEnd] ends in. */
+    fun titleOf(resourceIndex: Int, atEnd: Boolean): String? = sections.lastOrNull {
+        it.resourceIndex < resourceIndex || (it.resourceIndex == resourceIndex && (atEnd || it.startProgression <= 1e-6))
+    }?.title
+
     private fun currentBookProgress(): Double = currentHref?.let { metrics(it, currentProgression, page).bookProgress } ?: 0.0
 
     private fun metrics(href: String, locatorProgression: Double?, page: Page?): LogicalProgress {

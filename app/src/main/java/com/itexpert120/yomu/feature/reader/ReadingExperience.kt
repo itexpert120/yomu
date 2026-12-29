@@ -187,11 +187,26 @@ data class ReadingExperienceState(
         val printed = pageLabel?.trim()?.takeIf { it.isNotEmpty() }
         val numbers = when {
             printed != null -> printed.substringBefore('–') to printed.substringAfter('–')
+
             page == null || pageCount == null -> return null
+
             !spread.facing -> BookPages.number(page).let { it to it }
+
+            // Another chapter's page beside this one's: the one before or after it.
+            spread.neighbour != null -> (if (spread.neighbour.first) facingPageNumbers(page, page) else page to page + 1)
+                .let { (first, second) -> BookPages.number(first) to BookPages.number(second) }
+
             else -> facingPageNumbers(BookPages.at(spread.firstPageProgress, pageCount), page).let { (first, second) -> BookPages.number(first) to BookPages.number(second) }
         }
         return listOf(numbers.first, numbers.second.takeIf { spread.facing })
+    }
+
+    /** In a spread, the name of the chapter each page belongs to, as [spreadPages]; null for a single page. */
+    val spreadTitles: List<String?>? get() {
+        val spread = locator?.spread ?: return null
+        val own = chapterTitle ?: title
+        val neighbour = spread.neighbour ?: return listOf(own, own.takeIf { spread.facing })
+        return if (neighbour.first) listOf(neighbour.title, own) else listOf(own, neighbour.title)
     }
 
     /** The last page's number, on the same count as [shownPage]. */

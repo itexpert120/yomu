@@ -891,6 +891,10 @@ private fun ReaderPagesGroup(settings: ReaderSettings, onUpdateSettings: (Reader
         if (paged) row { ReaderSwitchRow("Tap the edges to turn", settings.tapNavigation) { onUpdateSettings(settings.copy(tapNavigation = it)) } }
         row { ReaderSwitchRow("Volume keys turn pages", settings.volumeKeysTurnPages) { onUpdateSettings(settings.copy(volumeKeysTurnPages = it)) } }
         if (paged) row { ReaderSwitchRow("Two pages in landscape", settings.twoPageSpread) { onUpdateSettings(settings.copy(twoPageSpread = it)) } }
+        // Immersive pages have no words at rest to choose from.
+        if (paged && !settings.immersivePages) {
+            row { ReaderSwitchRow("Chapter name on the page", settings.showChapterTitle) { onUpdateSettings(settings.copy(showChapterTitle = it)) } }
+        }
         if (paged) row { ReaderSwitchRow("Immersive pages", settings.immersivePages) { onUpdateSettings(settings.copy(immersivePages = it)) } }
         if (!paged) row { ReaderSwitchRow("Scrollbar", settings.showScrollbar) { onUpdateSettings(settings.copy(showScrollbar = it)) } }
     }

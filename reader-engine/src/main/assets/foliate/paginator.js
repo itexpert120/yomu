@@ -311,14 +311,17 @@ class View {
             [vertical ? 'max-height' : 'max-width']: `${columnWidth}px`,
             'margin': 'auto',
         })
+        doc.documentElement.removeAttribute('data-yomu-lead')
         this.setImageSize()
         this.expand()
     }
-    columnize({ width, height, gap, columnWidth }) {
+    columnize({ width, height, gap, columnWidth, lead }) {
         const vertical = this.#vertical
         this.#size = vertical ? height : width
 
         const doc = this.document
+        // Open Reader: see Paginator.lead; the reader's own CSS leaves the first column empty for it.
+        doc.documentElement.toggleAttribute('data-yomu-lead', !!lead)
         setStylesImportant(doc.documentElement, {
             'box-sizing': 'border-box',
             'column-width': `${Math.trunc(columnWidth)}px`,
@@ -471,6 +474,15 @@ export class Paginator extends HTMLElement {
     #touchState
     #touchScrolled
     #lastVisibleRange
+    #lead = 0
+    #spread = false
+    /**
+     * Open Reader: what the next turn past the section's end ([dir] 1) or start (-1) loads:
+     * { index, anchor, lead }. Null for the adjacent section's nearest page.
+     */
+    turnTarget = null
+    /** Open Reader: the paginator a touch or a selection here turns instead of this one. */
+    swipeTarget = null
     constructor() {
         super()
         this.#root.innerHTML = `<style>
@@ -613,7 +625,7 @@ export class Paginator extends HTMLElement {
             if (detail.reason === 'selection') setSelectionTo(this.#anchor, 0)
             else if (detail.reason === 'navigation') {
                 if (this.#anchor === 1) setSelectionTo(detail.range, 1)
-                else if (typeof this.#anchor === 'number')
+                else if (typeof this.#anchor === 'number' || this.#anchor.screen)
                     setSelectionTo(detail.range, -1)
                 else setSelectionTo(this.#anchor, -1)
             }
@@ -623,9 +635,9 @@ export class Paginator extends HTMLElement {
             const selRange = sel.getRangeAt(0)
             const backward = selectionIsBackward(sel)
             if (backward && selRange.compareBoundaryPoints(Range.START_TO_START, range) < 0)
-                this.prev()
+                (this.swipeTarget ?? this).prev()
             else if (!backward && selRange.compareBoundaryPoints(Range.END_TO_END, range) > 0)
-                this.next()
+                (this.swipeTarget ?? this).next()
         }, 700)
         this.addEventListener('load', ({ detail: { doc } }) => {
             let isPointerSelecting = false
@@ -646,10 +658,10 @@ export class Paginator extends HTMLElement {
                     const selRange = sel.getRangeAt(0).cloneRange()
                     const backward = selectionIsBackward(sel)
                     if (!backward) selRange.collapse()
-                    this.#scrollToAnchor(selRange)
+                    if (!this.swipeTarget) this.#scrollToAnchor(selRange)
                 }
             })
-            doc.addEventListener('focusin', e => this.scrolled ? null :
+            doc.addEventListener('focusin', e => this.scrolled || this.swipeTarget ? null :
                 // NOTE: `requestAnimationFrame` is needed in WebKit
                 requestAnimationFrame(() => this.#scrollToAnchor(e.target)))
         })
@@ -765,6 +777,7 @@ export class Paginator extends HTMLElement {
         const gap = -g / (g - 1) * size
 
         const flow = this.getAttribute('flow')
+        this.#spread = false
         if (flow === 'scrolled') {
             // FIXME: vertical-rl only, not -lr
             this.setAttribute('dir', vertical ? 'rtl' : 'ltr')
@@ -786,6 +799,7 @@ export class Paginator extends HTMLElement {
         // columns keep their width (so line breaks and page counts don't change): a single page keeps
         // its margins exactly; a spread's outer margins narrow and its gutter widens by the same room.
         const pageGap = edge ? width / divisor - columnWidth : gap
+        this.#spread = !vertical && divisor === 2
         this.setAttribute('dir', rtl ? 'rtl' : 'ltr')
 
         const marginalDivisor = vertical
@@ -805,7 +819,7 @@ export class Paginator extends HTMLElement {
         this.#header.replaceChildren(...heads)
         this.#footer.replaceChildren(...feet)
 
-        return { height, width, margin, gap: pageGap, columnWidth }
+        return { height, width, margin, gap: pageGap, columnWidth, lead: this.lead }
     }
     render() {
         if (!this.#view) return
@@ -830,6 +844,16 @@ export class Paginator extends HTMLElement {
     }
     get size() {
         return this.#container.getBoundingClientRect()[this.sideProp]
+    }
+    /**
+     * Open Reader: 1 when the section begins on a spread's second page, the first left empty for the
+     * end of the section before it; else 0. Setting it takes effect at the next layout.
+     */
+    get lead() {
+        return this.#spread ? this.#lead : 0
+    }
+    set lead(lead) {
+        this.#lead = lead
     }
     // Open Reader: see View.expand.
     get lastFill() {
@@ -874,10 +898,7 @@ export class Paginator extends HTMLElement {
 
         this.#scrollToPage(page, 'snap').then(() => {
             const dir = page <= 0 ? -1 : page >= pages - 1 ? 1 : null
-            if (dir) return this.#goTo({
-                index: this.#adjacentIndex(dir),
-                anchor: dir < 0 ? () => 1 : () => 0,
-            })
+            if (dir) return this.#goTo(this.#turnTarget(dir))
         })
     }
     #onTouchStart(e) {
@@ -913,7 +934,7 @@ export class Paginator extends HTMLElement {
         state.vx = dx / dt
         state.vy = dy / dt
         this.#touchScrolled = true
-        this.scrollBy(dx, dy)
+        ;(this.swipeTarget ?? this).scrollBy(dx, dy)
     }
     #onTouchEnd() {
         // Open Reader: only a drag needs snapping to a page. After a tap, the snap (a frame later)
@@ -927,7 +948,7 @@ export class Paginator extends HTMLElement {
         // anything that doesn't work
         requestAnimationFrame(() => {
             if (globalThis.visualViewport.scale === 1)
-                this.snap(this.#touchState.vx, this.#touchState.vy)
+                (this.swipeTarget ?? this).snap(this.#touchState.vx, this.#touchState.vy)
         })
     }
     // allows one to process rects as if they were LTR and horizontal
@@ -1032,6 +1053,12 @@ export class Paginator extends HTMLElement {
         }
         const { pages } = this
         if (!pages) return
+        // Open Reader: a screen by its number, from the end when negative.
+        if (anchor?.screen) {
+            const { screen } = anchor
+            await this.#scrollToPage(Math.max(1, Math.min(pages - 2, screen > 0 ? screen : pages - 1 + screen)), reason)
+            return
+        }
         const textPages = pages - 2
         const newPage = Math.round(anchor * (textPages - 1))
         await this.#scrollToPage(newPage + 1, reason)
@@ -1043,7 +1070,7 @@ export class Paginator extends HTMLElement {
      */
     holdPlace() {
         const range = this.#lastVisibleRange
-        if (typeof this.#anchor !== 'number' || this.#anchor === 0) return
+        if ((typeof this.#anchor !== 'number' && !this.#anchor?.screen) || this.#anchor === 0) return
         if (!range || range.collapsed || range.startContainer.ownerDocument !== this.#view?.document) return
         this.#anchor = range
     }
@@ -1074,8 +1101,14 @@ export class Paginator extends HTMLElement {
         this.dispatchEvent(new CustomEvent('relocate', { detail }))
     }
     async #display(promise) {
-        const { index, src, anchor, onLoad, select } = await promise
+        const { index, src, anchor, onLoad, select, lead } = await promise
         this.#index = index
+        if (src) this.#lead = lead ?? 0
+        else if (lead != null && lead !== this.#lead) {
+            this.#lead = lead
+            this.#anchor = 0
+            this.render()
+        }
         const hasFocus = this.#view?.document?.hasFocus()
         if (src) {
             const view = this.#createView()
@@ -1107,8 +1140,11 @@ export class Paginator extends HTMLElement {
     #canGoToIndex(index) {
         return index >= 0 && index <= this.sections.length - 1
     }
-    async #goTo({ index, anchor, select}) {
-        if (index === this.#index) await this.#display({ index, anchor, select })
+    #turnTarget(dir) {
+        return this.turnTarget?.(dir) ?? { index: this.#adjacentIndex(dir), anchor: dir < 0 ? () => 1 : () => 0 }
+    }
+    async #goTo({ index, anchor, select, lead }) {
+        if (index === this.#index) await this.#display({ index, anchor, select, lead })
         else {
             const oldIndex = this.#index
             const onLoad = detail => {
@@ -1117,7 +1153,7 @@ export class Paginator extends HTMLElement {
                 this.dispatchEvent(new CustomEvent('load', { detail }))
             }
             await this.#display(Promise.resolve(this.sections[index].load())
-                .then(src => ({ index, src, anchor, onLoad, select }))
+                .then(src => ({ index, src, anchor, onLoad, select, lead }))
                 .catch(e => {
                     console.warn(e)
                     console.warn(new Error(`Failed to load section ${index}`))
@@ -1168,10 +1204,7 @@ export class Paginator extends HTMLElement {
         this.#locked = true
         const prev = dir === -1
         const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
-        if (shouldGo) await this.#goTo({
-            index: this.#adjacentIndex(dir),
-            anchor: prev ? () => 1 : () => 0,
-        })
+        if (shouldGo) await this.#goTo(this.#turnTarget(dir))
         if (shouldGo || !this.hasAttribute('animated')) await wait(100)
         this.#locked = false
     }

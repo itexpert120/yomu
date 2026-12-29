@@ -348,4 +348,18 @@ class ReadingPositionTest {
         assertEquals(0.375, position.firstPageProgress(2)!!, 1e-9)
         assertEquals(null, position.firstPageProgress(1))
     }
+
+    @Test
+    fun aNeighbouringChapterIsNamedByTheEndThatShows() {
+        val position = ReadingPosition(
+            listOf(section("one", 0), section("two", 1), section("two and a half", 1, 0.5), section("three", 3)),
+            listOf("a", "b", "c", "d"),
+            listOf(1, 1, 1, 1),
+            ReaderLayout.Paged,
+        )
+        assertEquals("two", position.titleOf(1, atEnd = false))
+        assertEquals("two and a half", position.titleOf(1, atEnd = true))
+        assertEquals("two and a half", position.titleOf(2, atEnd = false))
+        assertEquals("three", position.titleOf(3, atEnd = false))
+    }
 }

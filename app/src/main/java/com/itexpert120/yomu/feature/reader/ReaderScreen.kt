@@ -416,9 +416,10 @@ fun ReaderScreen(
                                         ?: chapterRemainingLabel(reading.settings.layout, reading.chapterPagesLeft, reading.chapterProgression),
                                     kind = "left",
                                 )
+                            } else if (marginWords && !tapped && !reading.settings.showChapterTitle) {
+                                MarginWords(null, kind = "title")
                             } else {
-                                val title = reading.chapterTitle ?: reading.title
-                                MarginWords(title, kind = "title", pages = reading.locator?.spread?.let { listOf(title, title.takeIf { _ -> it.facing }) })
+                                MarginWords(reading.chapterTitle ?: reading.title, kind = "title", pages = reading.spreadTitles)
                             },
                             bottom = MarginWords(
                                 marginPageLabel(

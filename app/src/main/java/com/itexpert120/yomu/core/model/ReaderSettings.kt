@@ -163,6 +163,8 @@ data class ReaderSettings(
     // Paged books without the chapter's name and page number in the margins: the text takes their
     // room, and a tap brings them back over the page (as a scrolling page always has it).
     val immersivePages: Boolean = false,
+    // Paged: the chapter's name in the top margin while reading. Off, only a tap shows it.
+    val showChapterTitle: Boolean = true,
 ) {
     /** How paged turns move: a curl unless something else was chosen. */
     val turn: ReaderPageTurn get() = pageTurn ?: if (pageCurl == false) ReaderPageTurn.Slide else ReaderPageTurn.Curl

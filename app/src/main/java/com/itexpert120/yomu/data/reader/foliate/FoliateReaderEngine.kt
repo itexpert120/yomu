@@ -28,6 +28,7 @@ import com.itexpert120.yomu.core.reader.ReaderEngine
 import com.itexpert120.yomu.core.reader.ReaderHighlight
 import com.itexpert120.yomu.core.reader.ReaderImage
 import com.itexpert120.yomu.core.reader.ReaderLocator
+import com.itexpert120.yomu.core.reader.ReaderNeighbour
 import com.itexpert120.yomu.core.reader.ReaderOpenRequest
 import com.itexpert120.yomu.core.reader.ReaderOpenResult
 import com.itexpert120.yomu.core.reader.ReaderOpenTrace
@@ -611,9 +612,19 @@ private class FoliateReaderSession(
         target = JSONObject().put("index", index).apply { if (cfi != null) put("cfi", cfi) else put("fraction", fraction) }
         val readerLocator = snapshot.toReaderLocator(locator.toString()).copy(
             pageLabel = pageLabel,
-            spread = position.firstPageProgress(event.optInt("columns", 1))?.let { ReaderSpread(it, facing = event.optBoolean("facing", true)) },
+            spread = spreadOf(event, snapshot.bookProgress),
         )
         if (readerLocator != _currentLocator.value) _currentLocator.value = readerLocator
+    }
+
+    private fun spreadOf(event: JSONObject, progress: Double): ReaderSpread? {
+        val columns = event.optInt("columns", 1)
+        val neighbour = event.optJSONObject("neighbour")?.takeIf { columns == 2 }?.let {
+            val first = it.optBoolean("first")
+            ReaderNeighbour(position.titleOf(it.optInt("index", -1), atEnd = first), first)
+        }
+        val firstPage = position.firstPageProgress(columns) ?: progress.takeIf { neighbour != null } ?: return null
+        return ReaderSpread(firstPage, facing = neighbour != null || event.optBoolean("facing", true), neighbour = neighbour)
     }
 
     /** The page list's entries as locators: their section's href, plus the fragment they point at. */
