@@ -33,13 +33,66 @@ class PageCurlGeometryTest {
     }
 
     @Test
-    fun aDragFromAnywhereTurnsTheWholePageByTheFarEdge() {
-        val grip = CurlGrip(0f, w, h, startX = 600f, startY = 1300f, fromTurned = false)
+    fun aDragFromTheEdgeTurnsTheWholePageByTheFarEdge() {
+        val grip = CurlGrip(0f, w, h, startX = 900f, startY = 1300f, fromTurned = false)
         assertEquals(h, grip.cornerY)
-        val (x0, _) = grip.point(600f, 1300f)
+        val (x0, _) = grip.point(900f, 1300f)
         assertEquals(w, x0, 0.5f)
         val (x1, _) = grip.point(0f, 1300f)
         assertEquals(-w, x1, w * 0.06f)
+    }
+
+    @Test
+    fun theLeafNeverRacesAheadOfTheFinger() {
+        // A spread swiped from its far page, and a single page from near its spine or its free edge.
+        val spread = CurlGrip(w, w, h, startX = 200f, startY = h / 2, fromTurned = false)
+        assertTrue(2 * w - spread.point(100f, h / 2).first <= 150f)
+        val single = CurlGrip(0f, w, h, startX = 100f, startY = h / 2, fromTurned = false)
+        assertTrue(w - single.point(0f, h / 2).first <= 250f)
+        val back = CurlGrip(0f, w, h, startX = 900f, startY = h / 2, fromTurned = true)
+        assertTrue(back.point(1000f, h / 2).first + w <= 250f)
+    }
+
+    @Test
+    fun aSmallPullNeverSwingsTheFoldRound() {
+        for (startY in listOf(0f, h / 2, h)) {
+            val grip = CurlGrip(w, w, h, startX = 1.8f * w, startY = startY, fromTurned = false)
+            for (dy in listOf(-300f, 300f)) {
+                val (x, y) = grip.point(1.8f * w - 20f, startY + dy)
+                val s = CurlShape(w, w, h, grip.cornerX, grip.cornerY, x, y)
+                assertTrue("normal ${s.normalX}", s.normalX > 0.8f)
+            }
+        }
+    }
+
+    @Test
+    fun theFoldKeepsPaceWithASmallPull() {
+        for (hinge in listOf(0f, w)) {
+            var last = 0f
+            for (px in 5..400 step 5) {
+                val s = CurlShape(hinge, w, h, hinge + w, h / 2, hinge + w - px, h / 2)
+                assertTrue("fold leapt at $px", s.axisOffset - last <= 5f * 2f)
+                assertTrue("fold went back at $px", s.axisOffset >= last)
+                last = s.axisOffset
+            }
+        }
+    }
+
+    @Test
+    fun aLeafCaughtInTheAirStaysWhereItIs() {
+        for (fromTurned in listOf(false, true)) {
+            val grip = CurlGrip(w, w, h, startX = 1500f, startY = 300f, fromTurned = fromTurned, startAlong = 0.4f, heldY = h)
+            val (x, y) = grip.point(1500f, 300f)
+            assertEquals(2 * w - 0.4f * 2 * w, x, 0.5f)
+            assertEquals(h, y, 0.5f)
+        }
+    }
+
+    @Test
+    fun aTurnLetGoKeepsThePointsOwnSpeed() {
+        val grip = CurlGrip(0f, w, h, startX = 900f, startY = h / 2, fromTurned = false)
+        val (vx, _) = grip.pointVelocity(500f, h / 2, -1000f, 0f)
+        assertEquals(-1000f * 2 * w / 900f, vx, 10f)
     }
 
     @Test
@@ -105,6 +158,9 @@ class PageCurlGeometryTest {
         assertTrue(grip.commits(pointX = 200f, velocityX = 0f, minFling = 100f))
         assertTrue(grip.commits(pointX = 950f, velocityX = -2000f, minFling = 100f))
         assertFalse(grip.commits(pointX = 200f, velocityX = 2000f, minFling = 100f))
+        // Past a third, but on its way back: put back. A slow creep onward is no fling.
+        assertFalse(grip.commits(pointX = 200f, velocityX = 250f, minFling = 100f))
+        assertFalse(grip.commits(pointX = 950f, velocityX = -400f, minFling = 100f))
         val back = CurlGrip(0f, w, h, startX = 50f, startY = 700f, fromTurned = true)
         assertEquals(-w, back.rest(commit = false).first)
         assertEquals(w, back.rest(commit = true).first)

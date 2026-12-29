@@ -1,7 +1,6 @@
 package com.itexpert120.yomu.reader.web
 
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -50,9 +49,8 @@ internal data class CurlShape(
         // turned-back page lies flat enough to read instead of showing only its margin.
         val fraction = if (hinge > 0f) SPREAD_RADIUS_FRACTION else MAX_RADIUS_FRACTION
         val max = leafWidth * fraction * looseness
-        val ramp = leafWidth * RADIUS_RAMP_FRACTION
-        val lifted = (distance / ramp).coerceIn(0f, 1f)
-        val landing = (hypot(pointX - turnedX, pointY - cornerY) / ramp).coerceIn(0f, 1f)
+        val lifted = (distance / (leafWidth * LIFT_RAMP_FRACTION)).coerceIn(0f, 1f)
+        val landing = (hypot(pointX - turnedX, pointY - cornerY) / (leafWidth * LANDING_RAMP_FRACTION)).coerceIn(0f, 1f)
         max * smooth(lifted) * smooth(landing)
     }
 
@@ -85,8 +83,15 @@ internal data class CurlShape(
         const val MAX_RADIUS_FRACTION = 0.14f
         const val SPREAD_RADIUS_FRACTION = 0.065f
 
-        /** Over how much travel (from flat, or from landing) the radius grows to its full size. */
-        const val RADIUS_RAMP_FRACTION = 0.12f
+        /**
+         * Over how much travel from flat the radius grows to its full size. The fold runs ahead of
+         * the finger while the roll grows, so a short ramp made a small pull (and putting it back)
+         * leap several times as fast as the finger.
+         */
+        const val LIFT_RAMP_FRACTION = 0.32f
+
+        /** The same toward the turned-over rest: short, so a single page's roll leaves the screen. */
+        const val LANDING_RAMP_FRACTION = 0.12f
 
         private fun smooth(t: Float) = t * t * (3 - 2 * t)
     }
@@ -106,30 +111,40 @@ internal class CurlGrip(
     private val startY: Float,
     /** True when the leaf starts turned over (back a page on a single page: it comes back in). */
     private val fromTurned: Boolean,
+    /** Where the leaf is as the finger takes it, 0 flat .. 1 turned over: elsewhere when caught in the air. */
+    private val startAlong: Float = if (fromTurned) 1f else 0f,
+    /** The height a leaf caught in the air is already held at. */
+    heldY: Float? = null,
 ) {
     val cornerX: Float = hinge + leafWidth
-    val cornerY: Float = when {
+    val cornerY: Float = heldY ?: when {
         startY < height * CORNER_BAND -> 0f
         startY > height * (1 - CORNER_BAND) -> height
         else -> startY
     }
-    private val tilt = if (cornerY == 0f || cornerY == height) CORNER_TILT else MIDDLE_TILT
+    private val byCorner = cornerY == 0f || cornerY == height
+    private val tilt = if (byCorner) CORNER_TILT else MIDDLE_TILT
+    private val lean = if (byCorner) CORNER_LEAN else MIDDLE_LEAN
     private val turnedX = 2 * hinge - cornerX
+
+    /**
+     * How far the finger goes for a whole turn: what is left of the screen its way, but never so
+     * little that the leaf races ahead of it (a swipe begun mid-screen, or on the far page of a
+     * spread, as thumbs do on a tablet).
+     */
+    private val span = max(
+        if (fromTurned) cornerX - startX else startX,
+        (cornerX - turnedX) * if (hinge > 0f) SPREAD_MIN_SPAN else SINGLE_MIN_SPAN,
+    )
 
     /**
      * The point for a finger at ([x], [y]). Turning over, the finger's way from where it began to the
      * far edge of the screen (canonical 0) carries the point from the free edge to its turned-over
-     * rest, so the curl keeps up with the finger wherever the drag began; coming back in, the way
-     * from where it began to the near edge brings it back.
+     * rest; coming back in, the way from where it began to the near edge brings it back (see [span]
+     * for drags begun close to where they are going).
      */
     fun point(x: Float, y: Float): Pair<Float, Float> {
-        val t = if (!fromTurned) {
-            val span = max(startX, MIN_SPAN)
-            ((startX - x) / span)
-        } else {
-            val span = max(cornerX - startX, MIN_SPAN)
-            1f - (x - startX) / span
-        }.coerceIn(-0.05f, 1.05f)
+        val t = (startAlong + (startX - x) / span).coerceIn(-0.05f, 1.05f)
         val px = cornerX + (turnedX - cornerX) * t
         // The finger's height eases into what the bound paper allows, rather than hitting it.
         val cx = px.coerceIn(hinge - leafWidth, hinge + leafWidth)
@@ -150,15 +165,32 @@ internal class CurlGrip(
         return x to py.coerceIn(low, high)
     }
 
-    /** The heights the free-edge point can be at, carried to [x]. */
+    /**
+     * The point's velocity for a finger at ([x], [y]) moving at ([vx], [vy]): the point covers more
+     * ground than the finger, so a turn let go at the finger's own speed would visibly brake.
+     */
+    fun pointVelocity(x: Float, y: Float, vx: Float, vy: Float): Pair<Float, Float> {
+        val (x0, y0) = point(x, y)
+        val (x1, y1) = point(x + vx * VELOCITY_STEP, y + vy * VELOCITY_STEP)
+        return (x1 - x0) / VELOCITY_STEP to (y1 - y0) / VELOCITY_STEP
+    }
+
+    /** How far through the turn a point at [x] is, 0 flat .. 1 turned over. */
+    fun along(x: Float): Float = ((cornerX - x) / (cornerX - turnedX)).coerceIn(0f, 1f)
+
+    /**
+     * The heights the free-edge point can be at, carried to [x]: what the bound paper allows, and
+     * near flat no more than the page is pulled, or a small pull would swing the fold round.
+     */
     private fun heightRange(x: Float): Pair<Float, Float> {
         val across = x - hinge
         fun reach(spineY: Float): Float {
             val length = hypot(leafWidth, cornerY - spineY)
             return sqrt((length * length - across * across).coerceAtLeast(0f))
         }
-        val low = height - reach(height)
-        val high = reach(0f)
+        val leaning = (cornerX - x).coerceAtLeast(0f) * lean
+        val low = max(height - reach(height), cornerY - leaning)
+        val high = min(reach(0f), cornerY + leaning)
         // Rounding can cross the two where they meet, at the rests.
         return min(low, cornerY) to max(high, cornerY)
     }
@@ -168,13 +200,14 @@ internal class CurlGrip(
 
     /**
      * Whether letting go turns the page (or, coming back in, lands it): a fling along the turn, else
-     * past a third of the way. [velocityX] in canonical px/s; [minFling] the platform's fling speed.
+     * past a third of the way. Moving back at all quickly puts it back. [velocityX] in canonical
+     * px/s; [minFling] the platform's fling speed.
      */
     fun commits(pointX: Float, velocityX: Float, minFling: Float): Boolean {
-        val travel = cornerX - turnedX
-        val along = (cornerX - pointX) / travel // 0 flat .. 1 turned
+        val along = along(pointX)
         val toward = if (fromTurned) velocityX else -velocityX
-        if (abs(velocityX) > minFling * FLING_FACTOR) return toward > 0
+        if (toward > minFling * FLING_FACTOR) return true
+        if (toward < -minFling * RETURN_FACTOR) return false
         return if (fromTurned) along < 1 - COMMIT_SHARE else along > COMMIT_SHARE
     }
 
@@ -187,11 +220,20 @@ internal class CurlGrip(
         const val MIDDLE_TILT = 0.5f
 
         const val COMMIT_SHARE = 0.33f
-        const val FLING_FACTOR = 3f
+        const val FLING_FACTOR = 6f
+        const val RETURN_FACTOR = 2f
 
         /** How much of the height the paper allows a drag uses, leaving the roll room. */
         const val HEADROOM = 0.9f
-        private const val MIN_SPAN = 48f
+
+        /** How far the free edge may rise or fall for each px it is pulled. */
+        const val CORNER_LEAN = 0.7f
+        const val MIDDLE_LEAN = 0.35f
+
+        /** The least finger travel for a whole turn, as a share of the free edge's own. */
+        const val SPREAD_MIN_SPAN = 0.7f
+        const val SINGLE_MIN_SPAN = 0.42f
+        private const val VELOCITY_STEP = 0.004f
     }
 }
 
