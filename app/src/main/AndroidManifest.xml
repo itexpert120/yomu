@@ -33,9 +33,13 @@
         </intent>
     </queries>
 
+    <!-- appCategory: says this isn't a game. Xiaomi's HyperOS is reported to cap what it takes for one
+         at 60 Hz, whatever the window asks for. It sorts an app by its package name when it is
+         installed, so this may not free an app already on its list. -->
     <application
         android:name=".YomuApplication"
         android:allowBackup="false"
+        android:appCategory="productivity"
         android:enableOnBackInvokedCallback="true"
         tools:targetApi="33"
         android:dataExtractionRules="@xml/data_extraction_rules"
