@@ -73,7 +73,7 @@ class MainActivity :
                 (!contentReady && SystemClock.uptimeMillis() - splashStart < SPLASH_CONTENT_WAIT_MS)
         }
         enableYomuEdgeToEdge()
-        window.runAtFullFrameRate()
+        runAtFullFrameRate()
         // Cold start from an external "Open with"/share, or a launcher quick action.
         if (savedInstanceState == null) handleExternalIntent(intent)
         setContent {
