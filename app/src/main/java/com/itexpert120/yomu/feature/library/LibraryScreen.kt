@@ -52,7 +52,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itexpert120.yomu.core.designsystem.LocalStackPlacesHeight
-import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
 import com.itexpert120.yomu.core.designsystem.StackHeaderFadeDistance
 import com.itexpert120.yomu.core.designsystem.StackHeaderSpring
 import com.itexpert120.yomu.core.designsystem.StackTitleRow
@@ -69,9 +68,11 @@ import com.itexpert120.yomu.core.designsystem.YomuWidthClass
 import com.itexpert120.yomu.core.designsystem.bleedHorizontally
 import com.itexpert120.yomu.core.designsystem.icons.StackIcons
 import com.itexpert120.yomu.core.designsystem.stackPageBottom
+import com.itexpert120.yomu.core.designsystem.yomuPaneRoom
 import com.itexpert120.yomu.core.designsystem.yomuPinnedHeaderRule
 import com.itexpert120.yomu.core.designsystem.yomuSteadyAdaptiveCells
 import com.itexpert120.yomu.core.designsystem.yomuToGridEnd
+import com.itexpert120.yomu.core.designsystem.yomuUnderPane
 import com.itexpert120.yomu.core.model.LibraryViewMode
 import com.itexpert120.yomu.core.model.SortMode
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
@@ -130,10 +131,11 @@ fun LibraryScreen(
         onHold = { onToggleSelect(it.id) },
     )
 
-    YomuAppSurface {
-        val fullExtra = with(LocalDensity.current) { LocalYomuWidthMove.current.fullExtra().toDp() }
-        // From the full width, so the gutter and density are the same beside a book pane.
-        val wide = YomuWidthClass.fromWidth(maxWidth + fullExtra).isWide
+    // The part of the page's end a book pane floats over: its rows run on under it.
+    val room = yomuPaneRoom()
+    YomuAppSurface(Modifier.yomuUnderPane()) {
+        // The full width, so the gutter and density are the same beside a book pane.
+        val wide = YomuWidthClass.fromWidth(maxWidth).isWide
         val gutter = if (wide) 40.dp else 24.dp
 
         val shelfPage: @Composable (String, Boolean) -> Unit = { key, child ->
@@ -143,6 +145,7 @@ fun LibraryScreen(
                 grid = gridStates.getOrPut(key) { LazyGridState() },
                 title = if (key == LibraryTabKeys.DEFAULT && !child) "Library" else state.tab(key)?.label.orEmpty(),
                 gutter = gutter,
+                room = room,
                 wide = wide,
                 onBack = onLibraryBack.takeIf { child },
                 onOpenCollection = onOpenShelf,
@@ -170,8 +173,8 @@ fun LibraryScreen(
         val shelf = state.place.shelf
         when {
             !state.isLoading && state.totalCount == 0 -> Column(Modifier.fillMaxSize()) {
-                Box(Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) { StackTitleRow("Library", gutter = gutter) }
-                EmptyLibrary(onImport, onHaveSyncWords, Modifier.weight(1f))
+                Box(Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) { StackTitleRow("Library", gutter = gutter, endPadding = room + gutter) }
+                EmptyLibrary(onImport, onHaveSyncWords, Modifier.weight(1f).padding(end = room))
             }
 
             else -> YomuPageStack(
@@ -197,6 +200,7 @@ fun LibraryScreen(
                 onSelectAll = onSelectAll,
                 onDeselectAll = onDeselectAll,
                 gutter = gutter,
+                room = room,
             )
         }
         val selectionBar: @Composable (Modifier) -> Unit = { modifier ->
@@ -210,7 +214,7 @@ fun LibraryScreen(
             )
         }
         AnimatedVisibility(visible = selecting, enter = fadeIn(fade), exit = fadeOut(fade), modifier = Modifier.align(Alignment.BottomCenter)) {
-            selectionBar(Modifier)
+            selectionBar(Modifier.padding(end = room))
         }
         ImportNotice(
             importing = state.isImporting,
@@ -219,7 +223,7 @@ fun LibraryScreen(
             canRetry = state.canRetryImport,
             onRetry = onRetryImport,
             aboveSelectionBar = selecting,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(end = room),
         )
     }
 
@@ -259,6 +263,7 @@ private fun ShelfPage(
     grid: LazyGridState,
     title: String,
     gutter: Dp,
+    room: Dp,
     wide: Boolean,
     onBack: (() -> Unit)?,
     onOpenCollection: (String) -> Unit,
@@ -277,10 +282,10 @@ private fun ShelfPage(
     val small = state.viewMode == LibraryViewMode.CompactGrid || state.viewMode == LibraryViewMode.CoverOnlyGrid
 
     Column(Modifier.fillMaxSize()) {
-        if (!large) PageHeader(title = title, onBack = onBack, scrolledUnder = { grid.canScrollBackward }, actions = headerActions)
+        if (!large) PageHeader(title = title, onBack = onBack, room = room, scrolledUnder = { grid.canScrollBackward }, actions = headerActions)
         Box(Modifier.weight(1f)) {
             if (state.isLoading) {
-                LibrarySkeleton(PaddingValues(start = gutter, end = gutter, top = statusTop + 100.dp))
+                LibrarySkeleton(PaddingValues(start = gutter, end = room + gutter, top = statusTop + 100.dp))
             } else {
                 LazyVerticalGrid(
                     state = grid,
@@ -294,7 +299,7 @@ private fun ShelfPage(
                         .fillMaxSize()
                         .semantics { testTagsAsResourceId = true }
                         .testTag("library-grid"),
-                    contentPadding = PaddingValues(start = gutter, end = gutter, top = if (large) statusTop else 12.dp, bottom = bottom),
+                    contentPadding = PaddingValues(start = gutter, end = room + gutter, top = if (large) statusTop else 12.dp, bottom = bottom),
                     horizontalArrangement = Arrangement.spacedBy(if (small) 18.dp else 24.dp),
                     verticalArrangement = Arrangement.spacedBy(if (list) 0.dp else 26.dp),
                 ) {
@@ -345,9 +350,10 @@ private fun ShelfPage(
                                 actions = actions,
                                 coverWidth = if (small) 104.dp else 140.dp,
                                 gutter = gutter,
+                                room = room,
                                 onOpen = { onOpenCollection(collection.key) },
-                                modifier = Modifier
-                                    .bleedHorizontally(gutter)
+                                modifier = (if (wide && !list) Modifier.yomuToGridEnd() else Modifier)
+                                    .bleedHorizontally(gutter, end = room + gutter)
                                     .animateItem(
                                         fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                                         placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
@@ -366,6 +372,7 @@ private fun ShelfPage(
                     progress = remember(grid, fade) { { grid.headerScroll(fade) / fade } },
                     gutter = gutter,
                     endPadding = gutter - 12.dp,
+                    paneRoom = room,
                     actions = headerActions,
                 )
             }
@@ -392,6 +399,7 @@ private fun GridHeaderSnap(grid: LazyGridState, fade: Float) {
 private fun PageHeader(
     title: String,
     onBack: () -> Unit,
+    room: Dp,
     scrolledUnder: () -> Boolean,
     actions: @Composable RowScope.() -> Unit,
 ) {
@@ -403,6 +411,7 @@ private fun PageHeader(
             // Under the row of places on a wide window, which stays.
             .padding(top = LocalStackPlacesHeight.current ?: 0.dp)
             .heightIn(min = if (LocalStackPlacesHeight.current == null) 64.dp else 56.dp)
+            .padding(end = room)
             .padding(horizontal = if (LocalStackPlacesHeight.current == null) 12.dp else 28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -428,6 +437,7 @@ private fun CollectionShelf(
     actions: LibraryBookActions,
     coverWidth: Dp,
     gutter: Dp,
+    room: Dp,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -438,7 +448,7 @@ private fun CollectionShelf(
         } else {
             LazyRow(
                 // Room at the bottom for the covers' shadow and captions.
-                contentPadding = PaddingValues(start = gutter, end = gutter, bottom = 8.dp),
+                contentPadding = PaddingValues(start = gutter, end = room + gutter, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 items(books, key = { it.id }) { book ->

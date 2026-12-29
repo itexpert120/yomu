@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -26,12 +27,9 @@ class YomuWidthMove(val fullExtra: () -> Int) {
     /** The room a narrowed grid's columns leave at its end, as its own size keeps them from filling it. */
     internal var leftoverPx = 0
 
-    /** Bumped each time the container is laid out at a new width. */
-    var generation = 0
-
     /**
-     * While the container's visible end is moving (clipped short of its laid-out end), how far in
-     * px that visible end stands inside the laid-out one; 0 at rest. Read while drawing.
+     * While what covers the container's end is moving, how far in px the uncovered end stands inside
+     * the laid-out one; 0 at rest. Read while drawing.
      */
     var endShift: () -> Float = { 0f }
 
@@ -42,7 +40,7 @@ class YomuWidthMove(val fullExtra: () -> Int) {
 /**
  * Keeps an element that sits at its container's end edge (a title row's actions) at the
  * container's visible end while that end moves ([YomuWidthMove.endShift]): it slides with the edge
- * 1:1, in the draw phase, so a moving clip never cuts it off, and is back in its laid-out place at
+ * 1:1, in the draw phase, so the pane never covers it, and is back in its laid-out place at
  * rest. The shift is set with the element's placement, so it is right from the frame the container
  * is laid out at another width, and none is left over from the layout before.
  */
@@ -55,6 +53,29 @@ fun Modifier.yomuFollowVisibleEnd(): Modifier = composed {
             placeable.placeWithLayer(0, 0) { translationX = move.endShift() * if (rtl) 1f else -1f }
         }
     }
+}
+
+/**
+ * A page that runs on under the floating pane beside it, laid out at the full width: what scrolls in
+ * it is seen in the pane's margins and round its corners instead of ending in a straight cut. It
+ * keeps [yomuPaneRoom] clear at its end for whatever has to stay in view.
+ */
+fun Modifier.yomuUnderPane(): Modifier = composed {
+    val move = LocalYomuWidthMove.current
+    layout { measurable, constraints ->
+        val extra = if (constraints.hasBoundedWidth) move.fullExtra() else 0
+        val placeable = measurable.measure(
+            if (extra > 0) constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra) else constraints,
+        )
+        layout(placeable.width - extra, placeable.height) { placeable.placeRelative(0, 0) }
+    }
+}
+
+/** How much of a [yomuUnderPane] page's end the pane covers at rest; 0 without one. */
+@Composable
+fun yomuPaneRoom(): Dp {
+    val move = LocalYomuWidthMove.current
+    return with(LocalDensity.current) { move.fullExtra().toDp() }
 }
 
 /** A full-width row of a [yomuSteadyAdaptiveCells] grid that reaches the grid's end, not its last column's. */

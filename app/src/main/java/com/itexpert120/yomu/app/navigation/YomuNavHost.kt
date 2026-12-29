@@ -411,6 +411,8 @@ private fun LibraryLayer(
     val backToHome = backMotion.backInProgress && (homeOnTop || navController.previousBackStackEntry?.destination?.hasRoute<Home>() == true)
     val shown = backToHome ||
         readerEntrance.libraryUnder ||
+        // Also under a page going back to a book beside the library, from the gesture's first frame.
+        (pane.openness != null && backMotion.backInProgress) ||
         visible.any { it.destination.hasRoute<Home>() || (pane.openness != null && it.destination.hasRoute<BookDetails>()) }
     val besidePane = top?.hasRoute<BookDetails>() == true && pane.openness != null
     val back = rememberNavigationEventDispatcherOwner(enabled = homeOnTop)
@@ -449,46 +451,36 @@ private fun LibraryLayer(
                 }
                 .graphicsLayer { swap()?.let { returnByBack(it.pull, it.gone) } },
         ) {
-            // Beside a pane the library ends where the pane begins. Its visible edge is a clip that follows the pane's edge every frame (a back
-            // gesture scrubbing it 1:1); nothing in it changes size, and with its gutter and cell size
-            // held (LibraryScreen, yomuSteadyAdaptiveCells) a relayout only changes how many covers
-            // fit in a row — the covers in view keep their places.
+            // Beside a pane the library is laid out in the room the pane leaves; its rows of covers run
+            // on under the floating pane (yomuUnderPane), so nothing is ever cut at the pane's edge.
+            // Nothing in it changes size: with its gutter and cell size held (LibraryScreen,
+            // yomuSteadyAdaptiveCells) a relayout only changes how many covers fit in a row.
             val roomPx = with(density) { (bookPaneWidth(maxWidth) + YomuFloatingPanelMargin).toPx() }
             val fullPx = constraints.maxWidth
-            val laidOut = remember { IntArray(1) }
             val moving by remember(pane) { derivedStateOf { pane.openness != null && pane.moving() } }
-            val widthMove = remember(fullPx) { YomuWidthMove { (fullPx - laidOut[0]).coerceAtLeast(0) } }
 
             // Always from the library's full width (px), never from the node's own (already
             // narrowed) size, or the pane's room would be taken off twice.
             fun edge(): Int = libraryVisibleEdge(fullPx, roomPx, pane.openness?.invoke() ?: 0f)
+            // While the pane moves the library is laid out at its full width (the wider of the move's
+            // two ends): opening, it keeps that layout under the incoming pane until it settles
+            // narrow; closing — from when a back is let go, never while the finger only pulls the
+            // pane — it is wide at once, the extra columns arriving under the pane. So the move
+            // itself never lays the library out again.
+            val room by remember(pane, fullPx, roomPx) { derivedStateOf { if (moving) 0 else fullPx - edge() } }
+            val widthMove = remember(pane, fullPx, roomPx) { YomuWidthMove { room } }
             // While the pane moves, how far the visible end stands inside the (full) layout: what an
             // end-aligned element shifts by to ride the moving edge (yomuFollowVisibleEnd).
             widthMove.roomPx = roomPx
-            widthMove.endShift = { if (moving) (laidOut[0] - edge()).coerceAtLeast(0).toFloat() else 0f }
+            widthMove.endShift = { if (moving) (fullPx - edge()).toFloat() else 0f }
             Box(
                 Modifier
                     .fillMaxSize()
                     .layout { measurable, constraints ->
                         val full = constraints.maxWidth
-                        // While the pane moves the library is laid out at its full width (the wider of
-                        // the move's two ends): opening, it keeps that layout under the incoming pane
-                        // until it settles narrow; closing — from when a back is let go, never while
-                        // the finger only pulls the pane — it is wide at once, the extra columns arriving under the pane, so the clip
-                        // edge uncovers sheet and covers as the pane leaves, never desk. The pane is
-                        // never read while it moves, so the move itself never re-lays out the library.
-                        val width = if (moving) full else edge().coerceAtMost(full)
-                        if (width != laidOut[0]) widthMove.generation++
-                        laidOut[0] = width
+                        val width = (full - room).coerceAtLeast(0)
                         val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                         layout(full, placeable.height) { placeable.placeRelative(0, 0) }
-                    }
-                    // At rest the library is laid out to exactly the room beside the pane: no clip.
-                    // Moving, it is laid out at full width and seen up to the pane's edge. The clip is
-                    // the layer's, so a frame of the move only sets it; nothing in the library is drawn again.
-                    .graphicsLayer {
-                        clip = moving
-                        shape = if (moving) VisibleStart(edge().toFloat()) else RectangleShape
                     }
                     .drawWithContent { if (shown) drawContent() }
                     .then(if (shown && (homeOnTop || besidePane)) Modifier else Modifier.clearAndSetSemantics { }),
@@ -497,13 +489,6 @@ private fun LibraryLayer(
             }
         }
     }
-}
-
-/** The first [width] px of a layer, from its start edge. */
-private data class VisibleStart(private val width: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = Outline.Rectangle(
-        if (layoutDirection == LayoutDirection.Rtl) Rect(size.width - width, 0f, size.width, size.height) else Rect(0f, 0f, width, size.height),
-    )
 }
 
 /** The library layer's lifecycle (see [LibraryLayer]). */

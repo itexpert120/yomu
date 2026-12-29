@@ -281,6 +281,8 @@ fun StackTopHeader(
     gutter: Dp = 24.dp,
     background: Color = YomuTheme.stack.desk,
     endPadding: Dp? = null,
+    // How much of its end a floating pane covers ([yomuPaneRoom]).
+    paneRoom: Dp = 0.dp,
     navigation: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -297,12 +299,12 @@ fun StackTopHeader(
                 .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .height(height),
         ) {
-            if (shown && actions != null && maxWidth >= StackPlacesActionsWidth) {
+            if (shown && actions != null && maxWidth - paneRoom >= StackPlacesActionsWidth) {
                 Row(
                     Modifier
                         .align(Alignment.CenterEnd)
                         .yomuFollowVisibleEnd()
-                        .padding(end = end + StackPlacesGear)
+                        .padding(end = paneRoom + end + StackPlacesGear)
                         .graphicsLayer { alpha = progress().coerceIn(0f, 1f) },
                     verticalAlignment = Alignment.CenterVertically,
                     content = actions,

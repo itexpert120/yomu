@@ -107,6 +107,17 @@ internal class BackMotion {
         return swap
     }
 
+    /**
+     * The page leaving on [of] has gone: every page is at rest again. Without this the page returned
+     * to kept whatever it was last drawn with, small and shaded, if the clock's end was never drawn.
+     */
+    fun rest(of: State<Float>) {
+        if (clock !== of) return
+        popping = false
+        tapPop = false
+        clock = null
+    }
+
     // Pops the top page; called once a back taken during [opening] has been let go.
     var popSettled: () -> Unit = {}
 
@@ -220,7 +231,10 @@ internal fun AnimatedContentScope.BackPreviewFrame(
     if (leaving && slides) SideEffect { motion.clock = clock }
     // The leaving page is removed once its pop has played out.
     DisposableEffect(Unit) {
-        onDispose { if (motion.released) motion.gestureInFlight = false }
+        onDispose {
+            if (motion.released) motion.gestureInFlight = false
+            motion.rest(clock)
+        }
     }
     // A back gesture begun while a page is still opening can't be previewed: NavHost would seek a
     // transition that is already running toward that page, which leaves the page frozen under the
@@ -254,8 +268,8 @@ internal fun AnimatedContentScope.BackPreviewFrame(
             // The page returned to keeps its own colour to every edge, whatever size it is drawn at.
             .drawWithContent {
                 val swap = if (leaving) null else motion.swap()
-                val fill = backdrop.color.takeOrElse { stack.desk }
-                if (swap != null) drawRect(fill)
+                // A pane has the library beside it, not its own colour.
+                if (swap != null && slides) drawRect(backdrop.color.takeOrElse { stack.desk })
                 drawContent()
                 if (swap != null) drawRect(Color.Black.copy(alpha = backShade(swap.pull, swap.gone, stack.isDark)))
             }

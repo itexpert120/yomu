@@ -49,7 +49,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.itexpert120.yomu.core.designsystem.LocalStackPlacesHeight
-import com.itexpert120.yomu.core.designsystem.LocalYomuWidthMove
 import com.itexpert120.yomu.core.designsystem.StackHeaderFadeDistance
 import com.itexpert120.yomu.core.designsystem.StackHeaderSnap
 import com.itexpert120.yomu.core.designsystem.StackTitleRow
@@ -71,7 +70,9 @@ import com.itexpert120.yomu.core.designsystem.rememberStackHeaderFling
 import com.itexpert120.yomu.core.designsystem.stackCoverShadow
 import com.itexpert120.yomu.core.designsystem.stackPageBottom
 import com.itexpert120.yomu.core.designsystem.yomuOpeningCover
+import com.itexpert120.yomu.core.designsystem.yomuPaneRoom
 import com.itexpert120.yomu.core.designsystem.yomuPressable
+import com.itexpert120.yomu.core.designsystem.yomuUnderPane
 import com.itexpert120.yomu.data.collections.LibraryTabKeys
 
 /** Home: the books you are in, each on a card in its own colour, then what is next. */
@@ -88,9 +89,10 @@ fun HomeScreen(
     onOpenSettings: (() -> Unit)? = null,
 ) {
     val stack = YomuTheme.stack
-    YomuAppSurface {
-        val fullExtra = with(LocalDensity.current) { LocalYomuWidthMove.current.fullExtra().toDp() }
-        val wide = YomuWidthClass.fromWidth(maxWidth + fullExtra).isWide
+    // The part of the page's end a book pane floats over: its rows run on under it.
+    val room = yomuPaneRoom()
+    YomuAppSurface(Modifier.yomuUnderPane()) {
+        val wide = YomuWidthClass.fromWidth(maxWidth).isWide
         val gutter = if (wide) 40.dp else 24.dp
         val navBottom = stackPageBottom()
         val gear: @Composable () -> Unit = {
@@ -101,9 +103,9 @@ fun HomeScreen(
         if (!state.isLoading && state.totalCount == 0) {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
-                    StackTitleRow("Home", gutter = gutter, endPadding = gutter - 12.dp) { gear() }
+                    StackTitleRow("Home", gutter = gutter, endPadding = room + gutter - 12.dp) { gear() }
                 }
-                EmptyLibrary(onImport, onHaveSyncWords, Modifier.weight(1f))
+                EmptyLibrary(onImport, onHaveSyncWords, Modifier.weight(1f).padding(end = room))
             }
         } else {
             Column(
@@ -113,7 +115,7 @@ fun HomeScreen(
                     .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                     .padding(bottom = navBottom + 24.dp),
             ) {
-                StackTitleRow("Home", gutter = gutter, endPadding = gutter - 12.dp, pinned = true) { gear() }
+                StackTitleRow("Home", gutter = gutter, endPadding = room + gutter - 12.dp, pinned = true) { gear() }
                 Spacer(Modifier.height(16.dp))
                 val inProgress = listOfNotNull(state.current) + state.reading
                 if (inProgress.isNotEmpty()) {
@@ -121,6 +123,7 @@ fun HomeScreen(
                         books = inProgress,
                         state = state,
                         gutter = gutter,
+                        room = room,
                         coverWidth = if (wide) 148.dp else 124.dp,
                         onContinue = onOpenReader,
                         onOpenDetails = onOpenDetails,
@@ -130,7 +133,7 @@ fun HomeScreen(
                     YomuEmptyState(
                         title = "Nothing in progress",
                         body = "The book you are reading will be here.",
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(end = room),
                         actions = {
                             YomuButton(
                                 "Open library",
@@ -147,6 +150,7 @@ fun HomeScreen(
                         books = state.toRead,
                         coverWidth = if (wide) 164.dp else 148.dp,
                         gutter = gutter,
+                        room = room,
                         onOpenShelf = { onOpenShelf(LibraryTabKeys.TO_READ) },
                         onOpenDetails = onOpenDetails,
                         // With nothing left to read the row is where the next books come from.
@@ -161,6 +165,7 @@ fun HomeScreen(
                 progress = remember(scroll, fade) { { scroll.value / fade } },
                 gutter = gutter,
                 endPadding = gutter - 12.dp,
+                paneRoom = room,
             ) { gear() }
         }
 
@@ -170,7 +175,7 @@ fun HomeScreen(
             notice = state.importNotice,
             canRetry = state.canRetryImport,
             onRetry = onRetryImport,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(end = room),
         )
     }
 }
@@ -181,6 +186,7 @@ private fun ContinueCards(
     books: List<LibraryBook>,
     state: LibraryUiState,
     gutter: Dp,
+    room: Dp,
     coverWidth: Dp,
     onContinue: (String) -> Unit,
     onOpenDetails: (String) -> Unit,
@@ -192,11 +198,11 @@ private fun ContinueCards(
     LaunchedEffect(books.first().id) { row.scrollToItem(0) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // The next card shows at the edge when there is one.
-        val card = (maxWidth - gutter * 2 - if (books.size > 1) 8.dp else 0.dp).coerceAtMost(440.dp)
+        val card = (maxWidth - room - gutter * 2 - if (books.size > 1) 8.dp else 0.dp).coerceAtMost(440.dp)
         LazyRow(
             state = row,
             flingBehavior = rememberSnapFlingBehavior(row, SnapPosition.Start),
-            contentPadding = PaddingValues(start = gutter, end = gutter, top = 6.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = gutter, end = room + gutter, top = 6.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(books, key = { it.id }) { book ->
@@ -326,6 +332,7 @@ private fun BookRow(
     books: List<LibraryBook>,
     coverWidth: Dp,
     gutter: Dp,
+    room: Dp,
     onOpenShelf: () -> Unit,
     onOpenDetails: (String) -> Unit,
     // Ends the row with an import tile.
@@ -340,7 +347,7 @@ private fun BookRow(
         LazyRow(
             state = row,
             // Room at the bottom for the covers' shadow and captions.
-            contentPadding = PaddingValues(start = gutter, end = gutter, bottom = 8.dp),
+            contentPadding = PaddingValues(start = gutter, end = room + gutter, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             items(books, key = { it.id }) { book ->

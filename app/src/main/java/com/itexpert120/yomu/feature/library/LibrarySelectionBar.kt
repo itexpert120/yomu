@@ -63,6 +63,8 @@ internal fun LibrarySelectionHeader(
     onDeselectAll: () -> Unit,
     gutter: Dp,
     modifier: Modifier = Modifier,
+    // How much of its end a floating pane covers.
+    room: Dp = 0.dp,
 ) {
     val stack = YomuTheme.stack
     Row(
@@ -72,7 +74,7 @@ internal fun LibrarySelectionHeader(
             .pointerInput(Unit) { detectTapGestures { } }
             .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
             .height(72.dp)
-            .padding(start = gutter - 12.dp, end = gutter - 12.dp, top = 8.dp),
+            .padding(start = gutter - 12.dp, end = room + gutter - 12.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

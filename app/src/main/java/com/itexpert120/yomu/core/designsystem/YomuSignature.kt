@@ -437,17 +437,18 @@ enum class YomuSheetPresentation { Sheet, Dialog, Side, Floating }
 val LocalYomuSheetPresentation = staticCompositionLocalOf { YomuSheetPresentation.Sheet }
 
 /** Lets a row reach [amount] past its parent's padding on both sides (for edge-aligned icon buttons). */
-internal fun Modifier.bleedHorizontally(amount: Dp): Modifier = layout { measurable, constraints ->
-    val extra = amount.roundToPx()
+internal fun Modifier.bleedHorizontally(amount: Dp, end: Dp = amount): Modifier = layout { measurable, constraints ->
+    val start = amount.roundToPx()
+    val extra = start + end.roundToPx()
     if (!constraints.hasBoundedWidth) {
         val placeable = measurable.measure(constraints)
         return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
     val placeable = measurable.measure(
         constraints.copy(
-            minWidth = constraints.minWidth + extra * 2,
-            maxWidth = constraints.maxWidth + extra * 2,
+            minWidth = constraints.minWidth + extra,
+            maxWidth = constraints.maxWidth + extra,
         ),
     )
-    layout(placeable.width - extra * 2, placeable.height) { placeable.place(-extra, 0) }
+    layout(placeable.width - extra, placeable.height) { placeable.placeRelative(-start, 0) }
 }
