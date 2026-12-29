@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -32,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -60,15 +58,11 @@ fun StackPlaces(
     val stack = YomuTheme.stack
     BoxWithConstraints(modifier.fillMaxWidth().height(height)) {
         // Laid out at the start and drawn where the visible width puts it, so while a book pane
-        // narrows the library the words keep to the middle of what is left, frame by frame.
+        // narrows the library the words go straight to their place beside it, frame by frame with
+        // the pane's edge and nothing of their own: a spring on top of the pane's overshot.
         val move = LocalYomuWidthMove.current
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val density = LocalDensity.current
-        val fullWidth = constraints.maxWidth
-        val centred by remember(move, fullWidth, density) {
-            derivedStateOf { fullWidth - move.endShift() >= with(density) { CentredFrom.toPx() } }
-        }
-        val centring by animateFloatAsState(if (centred) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "placesCentring")
+        val laidOutWidth = constraints.maxWidth
         // The pill glides between the words; where each word lies is only read while drawing.
         val bounds = remember(places) { mutableStateListOf(*Array(places.size) { Rect.Zero }) }
         val at by animateFloatAsState(selected.toFloat(), MaterialTheme.motionScheme.defaultSpatialSpec(), label = "placePill")
@@ -76,8 +70,14 @@ fun StackPlaces(
             Modifier
                 .align(Alignment.CenterStart)
                 .graphicsLayer {
-                    val middle = (fullWidth - move.endShift() - size.width) / 2
-                    val start = lerp((PlacesGutter - PlaceInset).toPx(), middle, centring)
+                    val start = placesStart(
+                        visible = laidOutWidth - move.endShift(),
+                        full = (laidOutWidth + move.fullExtra()).toFloat(),
+                        room = move.roomPx,
+                        words = size.width,
+                        margin = (PlacesGutter - PlaceInset).toPx(),
+                        centredFrom = CentredFrom.toPx(),
+                    )
                     translationX = if (rtl) -start else start
                 }
                 .widthIn(max = maxWidth - PlacesGutter - GearRoom)
@@ -126,6 +126,17 @@ fun StackPlaces(
             tint = stack.ink,
         )
     }
+}
+
+/**
+ * Where the words start, in px, with [visible] of the [full] width on screen, which rests either
+ * whole or [room] narrower beside a book pane. At rest they stand in the middle, or at the [margin]
+ * in a width under [centredFrom]; between the two they are as far along as the pane's edge is.
+ */
+internal fun placesStart(visible: Float, full: Float, room: Float, words: Float, margin: Float, centredFrom: Float): Float {
+    fun at(width: Float) = if (width >= centredFrom) ((width - words) / 2).coerceAtLeast(margin) else margin
+    if (room <= 0f) return at(full)
+    return lerp(at(full - room), at(full), ((visible - (full - room)) / room).coerceIn(0f, 1f))
 }
 
 /** From this width the places stand in the middle with room on both sides for a screen's actions. */

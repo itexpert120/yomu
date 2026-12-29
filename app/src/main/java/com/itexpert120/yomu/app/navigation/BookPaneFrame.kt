@@ -22,8 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -47,8 +45,9 @@ internal fun libraryVisibleEdge(fullPx: Int, roomPx: Float, openness: Float): In
 /**
  * How far a book pane beside the library (medium widths and up) is open, [openness] 0..1, read
  * every frame while the library lays out, so the library's edge follows the pane's edge exactly —
- * opening, closing and through a back gesture 1:1 — and whether the pane is [moving] (its move or
- * a gesture is running), which holds the library grid's column count still until the move ends.
+ * opening and closing — and whether the pane is [moving], which holds the library grid's column
+ * count still until the move ends. A finger pulling the pane back isn't a move yet: the library
+ * holds still until the pane is let go.
  * The book's frame publishes both; only the page that set them can clear them, so a book swapped
  * into the pane (two book pages briefly composed) never leaves the library full width.
  */
@@ -77,10 +76,10 @@ internal class BookPaneSpace {
 
 /**
  * The book's page as navigation frames it. In a window with room for both ([bookPaneBesideLibrary])
- * it is list-detail: the book is a pane that slides in at the end edge on the slow spatial spring
+ * it is list-detail: the book is a pane that slides in at the end edge on the default spatial spring
  * while the library column narrows beside it ([BookPaneSpace]); nothing overlaps or dims, and the
- * library stays in use (another book swaps the pane in place). Closing reverses both, a back gesture
- * scrubbing them ([BackSwap]). Everywhere else the book is a page like any other: navigation pushes
+ * library stays in use (another book swaps the pane in place). Closing reverses both; a back
+ * gesture first draws the pane some of the way out with the finger ([BackSwap]). Everywhere else the book is a page like any other: navigation pushes
  * it in and [BackPreviewFrame] takes it away, and this frame draws it where it is.
  *
  * [content] is told whether the library is beside it, and whether the book is on screen to stay
@@ -117,15 +116,16 @@ internal fun AnimatedContentScope.BookPaneFrame(
         if (!entering) return@LaunchedEffect
         withFrameNanos { }
         withFrameNanos { }
-        arriving.animateTo(0f, slowSpring)
+        arriving.animateTo(0f, scheme.defaultSpatialSpec())
     }
     val swap = remember { BackSwap(BackSwap.PanelStiffness) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     // Which move is running is decided by navigation in the same pass, so it is read while
     // drawing: closing onto the library (also while a cancelled back gesture retraces), or
-    // opening beside it. 0..1 of the pane's travel away from rest.
-    fun travel(): Float {
+    // opening beside it. 0..1 of the way from rest to gone, that of the library's edge; a finger
+    // on a back doesn't count yet.
+    fun gone(): Float {
         val leaving = transition.targetState == EnterExitState.PostExit
         return when {
             leaving && motion.popping -> {
@@ -139,11 +139,18 @@ internal fun AnimatedContentScope.BookPaneFrame(
         }
     }
 
+    // The pane's own travel: a back draws it out with the finger, and it goes on from there.
+    fun travel(): Float {
+        val gone = gone()
+        return if (motion.popping) panePulled(swap.pull, gone) else gone
+    }
+
     // The library beside a pane follows its edge every frame (one push), and holds its grid's
-    // columns still while the pane moves.
+    // columns still while the pane moves. Another book swapped into the pane, or the reader opening
+    // over it, moves nothing.
     val token = remember { Any() }
-    val openness = remember { { (1f - travel()).coerceIn(0f, 1f) } }
-    val moving = remember { { transition.currentState != transition.targetState || arriving.isRunning } }
+    val openness = remember { { (1f - gone()).coerceIn(0f, 1f) } }
+    val moving = remember { { gone() > 0f } }
     DisposableEffect(paneMode) {
         if (paneMode) pane.publish(token, openness, moving) else pane.release(token)
         onDispose { pane.release(token) }
@@ -157,18 +164,19 @@ internal fun AnimatedContentScope.BookPaneFrame(
                 .graphicsLayer {
                     if (!paneMode) return@graphicsLayer
                     translationX = paneWidthPx * travel() * (if (rtl) -1f else 1f)
-                    // A back gesture draws it in against its edge before it goes.
-                    val pulled = 1f - PanePullShrink * if (motion.popping) swap.pull else 0f
-                    if (pulled < 1f) compositingStrategy = CompositingStrategy.Offscreen
-                    scaleX = pulled
-                    scaleY = pulled
-                    transformOrigin = TransformOrigin(if (rtl) 0f else 1f, 0.5f)
                 },
         ) { content(paneMode, transition.targetState == EnterExitState.Visible) }
     }
 }
 
-private const val PanePullShrink = 0.07f
+/** How much of its way out a finger can pull the pane before letting go. */
+private const val PanePullShare = 0.25f
+
+/** How far out the pane is, 0..1: pulled so far by the finger, then [gone] the rest of the way. */
+internal fun panePulled(pull: Float, gone: Float): Float {
+    val pulled = PanePullShare * pull.coerceIn(0f, 1f)
+    return pulled + (1f - pulled) * gone.coerceIn(0f, 1f)
+}
 
 /** Whether this window shows a book as a pane beside the library, rather than as a page. */
 @Composable

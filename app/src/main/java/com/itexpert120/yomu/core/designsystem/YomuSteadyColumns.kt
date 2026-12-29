@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
@@ -35,18 +34,27 @@ class YomuWidthMove(val fullExtra: () -> Int) {
      * px that visible end stands inside the laid-out one; 0 at rest. Read while drawing.
      */
     var endShift: () -> Float = { 0f }
+
+    /** How many px narrower than its full width the container rests once it is narrowed. */
+    var roomPx = 0f
 }
 
 /**
  * Keeps an element that sits at its container's end edge (a title row's actions) at the
  * container's visible end while that end moves ([YomuWidthMove.endShift]): it slides with the edge
  * 1:1, in the draw phase, so a moving clip never cuts it off, and is back in its laid-out place at
- * rest.
+ * rest. The shift is set with the element's placement, so it is right from the frame the container
+ * is laid out at another width, and none is left over from the layout before.
  */
 fun Modifier.yomuFollowVisibleEnd(): Modifier = composed {
     val move = LocalYomuWidthMove.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    graphicsLayer { translationX = move.endShift() * if (rtl) 1f else -1f }
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0) { translationX = move.endShift() * if (rtl) 1f else -1f }
+        }
+    }
 }
 
 /** A full-width row of a [yomuSteadyAdaptiveCells] grid that reaches the grid's end, not its last column's. */

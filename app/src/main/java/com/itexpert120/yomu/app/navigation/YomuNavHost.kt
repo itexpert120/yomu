@@ -23,13 +23,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -459,6 +464,7 @@ private fun LibraryLayer(
             fun edge(): Int = libraryVisibleEdge(fullPx, roomPx, pane.openness?.invoke() ?: 0f)
             // While the pane moves, how far the visible end stands inside the (full) layout: what an
             // end-aligned element shifts by to ride the moving edge (yomuFollowVisibleEnd).
+            widthMove.roomPx = roomPx
             widthMove.endShift = { if (moving) (laidOut[0] - edge()).coerceAtLeast(0).toFloat() else 0f }
             Box(
                 Modifier
@@ -467,8 +473,8 @@ private fun LibraryLayer(
                         val full = constraints.maxWidth
                         // While the pane moves the library is laid out at its full width (the wider of
                         // the move's two ends): opening, it keeps that layout under the incoming pane
-                        // until it settles narrow; closing — and from a back gesture's first frame —
-                        // it is wide at once, the extra columns arriving under the pane, so the clip
+                        // until it settles narrow; closing — from when a back is let go, never while
+                        // the finger only pulls the pane — it is wide at once, the extra columns arriving under the pane, so the clip
                         // edge uncovers sheet and covers as the pane leaves, never desk. The pane is
                         // never read while it moves, so the move itself never re-lays out the library.
                         val width = if (moving) full else edge().coerceAtMost(full)
@@ -477,27 +483,27 @@ private fun LibraryLayer(
                         val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                         layout(full, placeable.height) { placeable.placeRelative(0, 0) }
                     }
-                    .drawWithContent {
-                        if (!shown) return@drawWithContent
-                        // At rest the library is laid out to exactly the room beside the pane: no clip.
-                        if (!moving) {
-                            drawContent()
-                            return@drawWithContent
-                        }
-                        // Moving: this node is the library laid out at full width, from the start
-                        // edge; the visible part is the first [visible] px, up to the pane's edge.
-                        val visible = edge().toFloat().coerceAtMost(size.width)
-                        val rtl = layoutDirection == LayoutDirection.Rtl
-                        clipRect(left = if (rtl) size.width - visible else 0f, right = if (rtl) size.width else visible) {
-                            this@drawWithContent.drawContent()
-                        }
+                    // At rest the library is laid out to exactly the room beside the pane: no clip.
+                    // Moving, it is laid out at full width and seen up to the pane's edge. The clip is
+                    // the layer's, so a frame of the move only sets it; nothing in the library is drawn again.
+                    .graphicsLayer {
+                        clip = moving
+                        shape = if (moving) VisibleStart(edge().toFloat()) else RectangleShape
                     }
+                    .drawWithContent { if (shown) drawContent() }
                     .then(if (shown && (homeOnTop || besidePane)) Modifier else Modifier.clearAndSetSemantics { }),
             ) {
                 CompositionLocalProvider(LocalYomuWidthMove provides widthMove) { content() }
             }
         }
     }
+}
+
+/** The first [width] px of a layer, from its start edge. */
+private data class VisibleStart(private val width: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = Outline.Rectangle(
+        if (layoutDirection == LayoutDirection.Rtl) Rect(size.width - width, 0f, size.width, size.height) else Rect(0f, 0f, width, size.height),
+    )
 }
 
 /** The library layer's lifecycle (see [LibraryLayer]). */
